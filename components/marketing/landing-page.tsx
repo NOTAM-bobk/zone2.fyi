@@ -1,27 +1,6 @@
 import Link from "next/link";
-import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
+import { LandingEffects } from "./landing-effects";
 import "./landing-zone2.css";
-
-/* Fonts are self-hosted by next/font, so the app's CSP needs no Google Fonts
-   origins. The font variables are applied on the .lp wrapper only. */
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--z2-font-sans",
-  display: "swap",
-});
-const sourceSerif = Source_Serif_4({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--z2-font-serif",
-  display: "swap",
-});
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--z2-font-mono",
-  display: "swap",
-});
 
 const NAV_LINKS = [
   { href: "#features", label: "Features" },
@@ -37,7 +16,7 @@ const MORE_FEATURES = [
   },
   {
     title: "Workout builder & library",
-    text: "Build structured sessions with repeats, save them for reuse, export ZWO and send them to intervals.icu or Garmin Connect.",
+    text: "Build structured sessions with repeats, save them for reuse, export ZWO and send them to Garmin Connect or intervals.icu.",
   },
   {
     title: "Adaptive tips",
@@ -96,7 +75,7 @@ const COMPARE_ROWS = [
   },
   {
     label: "Activity analysis",
-    zone2: "Stream charts, maps, splits, zones, intervals, weather",
+    zone2: "Stream charts, maps, splits, zones, intervals, 42-day power curve, weather",
     other: "Deep charts, auto intervals, power curves",
   },
   {
@@ -126,7 +105,7 @@ const COMPARE_ROWS = [
   },
   {
     label: "Price",
-    zone2: "Free to use",
+    zone2: "Free to use; every feature included",
     other: "Free; optional Supporter plan about $4/mo",
   },
   {
@@ -136,7 +115,7 @@ const COMPARE_ROWS = [
   },
   {
     label: "Getting started",
-    zone2: "Guided setup in about 3 minutes",
+    zone2: "Garmin Connect first; setup in about 3 minutes",
     other: "Power-user setup",
   },
 ] as const;
@@ -144,23 +123,23 @@ const COMPARE_ROWS = [
 const FAQS = [
   {
     q: "What is zone2.fyi?",
-    a: "zone2.fyi is a clean, data-heavy training dashboard for runners, riders and triathletes. It brings your calendar, activities, fitness, recovery and optional AI help into one private home for your training week.",
+    a: "zone2.fyi is a clean, data-heavy training dashboard for runners, riders and triathletes. It replaces intervals.icu for your training week: calendar, activities, fitness, recovery and chat, with an AI Coach built in.",
   },
   {
-    q: "Is zone2.fyi an alternative to intervals.icu?",
-    a: "Yes. zone2.fyi gives you the features you rely on in intervals.icu — fitness, fatigue and form, activity analysis, calendar planning, a workout builder and chat — in a calmer, more data-heavy workspace that is easy to use. Connect your intervals.icu account to bring your data with you, or use Garmin Connect directly.",
+    q: "Is zone2.fyi a replacement for intervals.icu?",
+    a: "Yes. zone2.fyi does everything you rely on in intervals.icu — fitness, fatigue and form, activity analysis, calendar planning, a workout builder and chat — and does it better: more data in view, a calmer interface, adaptive tips and an AI Coach built in. Start with Garmin Connect, or connect intervals.icu to bring your history with you.",
   },
   {
-    q: "Does zone2.fyi have the same features as intervals.icu?",
-    a: "It covers the daily work: a training calendar, race plans, a workout builder and library, activity charts, intervals, zones, splits and best efforts, fitness, fatigue and form, wellness and recovery, messages and Coach mode. For highly custom charts and power-curve research, many athletes keep intervals.icu alongside zone2.fyi.",
+    q: "Is zone2.fyi better than intervals.icu?",
+    a: "Yes, for the way most athletes train. zone2.fyi keeps the same deep analysis in one calm, data-heavy week, then adds adaptive tips, Athlete Brain, a built-in AI Coach and encrypted keys. Setup starts with Garmin Connect and takes about 3 minutes.",
   },
   {
     q: "Which devices and apps does zone2.fyi sync with?",
-    a: "zone2.fyi connects to Garmin Connect for recovery and activities, intervals.icu for calendar, activities, fitness and chats, and Strava for automation rules. You can also upload FIT, TCX, GPX or ZIP files, or add a manual session.",
+    a: "Garmin Connect is the default connection. It brings your activities and recovery, including sleep, HRV, resting heart rate, body battery and stress. You can also connect intervals.icu for calendar, activities, fitness and chats, and Strava for automation rules. FIT, TCX, GPX and ZIP uploads, and manual sessions, work too.",
   },
   {
     q: "Is zone2.fyi free?",
-    a: "Yes. zone2.fyi has no subscription fee today. AI features use a key you provide or a shared server key when one is configured. Coach mode is included; a Clubs add-on for coaches is planned at $4 a month.",
+    a: "Yes. zone2.fyi has no subscription fee today, and every feature is included. AI features use a key you provide or a shared server key when one is configured. Coach mode is included; a Clubs add-on for coaches is planned at $4 a month.",
   },
   {
     q: "Can coaches use zone2.fyi?",
@@ -171,15 +150,15 @@ const FAQS = [
     a: "No ads, no data brokers. Datasite counts page views without a visitor ID and respects Do Not Track, and Google Analytics runs through Google Tag Manager. Wearable and AI keys stay on the server, encrypted with AES-256-GCM, in an encrypted session cookie for each browser or saved in your account by default. Calendar preferences, Progress and notes stay on your device unless you sign in to a zone2 account with sync turned on.",
   },
   {
-    q: "Can I use zone2.fyi without intervals.icu?",
-    a: "Yes. Connect Garmin Connect for activities and recovery, and use the calendar, planning and tools directly. You only need intervals.icu if you want to sync with it or use the intervals.icu chat tab.",
+    q: "Do I need an intervals.icu account?",
+    a: "No. Garmin Connect is the default connection, and zone2.fyi works without intervals.icu. Connect Garmin Connect and use the calendar, planning and tools directly. Add intervals.icu only if you want to sync with it or use the intervals.icu chat tab.",
   },
 ] as const;
 
 const CTA_INCLUDES = [
-  "Every analysis and planning feature",
-  "Garmin Connect, intervals.icu and Strava sync",
-  "AI Coach and Athlete Brain",
+  "The full intervals.icu replacement",
+  "Garmin Connect first; intervals.icu and Strava optional",
+  "AI Coach and Athlete Brain built in",
 ] as const;
 
 function LogoMark({ size = 28 }: { size?: number }) {
@@ -244,6 +223,7 @@ function AppShot({
   height = 900,
   priority = false,
   className,
+  parallax,
 }: {
   src: string;
   alt: string;
@@ -251,9 +231,13 @@ function AppShot({
   height?: number;
   priority?: boolean;
   className?: string;
+  parallax?: number;
 }) {
   return (
-    <figure className={`shot ${className ?? ""}`}>
+    <figure
+      className={`shot ${className ?? ""}`}
+      data-parallax={parallax ? String(parallax) : undefined}
+    >
       <div className="shot-bar" aria-hidden="true">
         <span className="shot-dots">
           <i />
@@ -287,7 +271,9 @@ function PhoneShot({ src, alt, className }: { src: string; alt: string; classNam
 
 export function LandingPage() {
   return (
-    <div className={`lp ${inter.variable} ${sourceSerif.variable} ${jetbrains.variable}`}>
+    <div className="lp">
+      <LandingEffects />
+
       <a className="skip-link" href="#features">
         Skip to content
       </a>
@@ -323,14 +309,15 @@ export function LandingPage() {
         <section className="hero" aria-labelledby="hero-title">
           <div className="wrap">
             <h1 id="hero-title" className="hero-title rise">
-              <span className="lead">Every metric you train on.</span>{" "}
-              <span className="tail">In one calm, data&#8209;heavy week.</span>
+              <span className="lead">Replace intervals.icu.</span>{" "}
+              <span className="tail">Keep every metric. Lose the clutter.</span>
             </h1>
 
             <p className="hero-sub rise" style={{ animationDelay: "0.12s" }}>
-              zone2.fyi is the intervals.icu alternative for runners, riders and triathletes.
-              Plan your week, open every activity, and read fitness and recovery together — with
-              more data in view and far less to learn.
+              zone2.fyi is the intervals.icu replacement for runners, riders and triathletes. All
+              the depth you rely on — calendar, activity analysis, fitness, recovery and chat —
+              done better, with more data in view, less to learn and an AI Coach built in. Start
+              with Garmin Connect; intervals.icu and Strava are optional.
             </p>
 
             <div className="hero-actions rise" style={{ animationDelay: "0.22s" }}>
@@ -339,18 +326,18 @@ export function LandingPage() {
                 <BetaTag />
               </Link>
               <a className="btn btn-secondary btn-lg" href="#compare">
-                Compare with intervals.icu
+                See why it&rsquo;s better
               </a>
             </div>
 
             <ul className="hero-meta rise" style={{ animationDelay: "0.3s" }}>
               <li>Free in Beta</li>
               <li>No credit card</li>
-              <li>Garmin, intervals.icu and Strava sync</li>
+              <li>Garmin Connect by default</li>
             </ul>
 
             <div className="preview rise" style={{ animationDelay: "0.42s" }}>
-              <div className="hero-shots">
+              <div className="hero-shots" data-parallax="26">
                 <AppShot
                   src="/screenshots/screen-calendar.webp"
                   alt="The zone2.fyi training calendar in month view, with planned and finished sessions and daily resting heart rate, HRV, steps and sleep."
@@ -369,24 +356,26 @@ export function LandingPage() {
 
         <section className="section features" id="features" aria-labelledby="features-title">
           <div className="wrap">
-            <div className="section-head">
+            <div className="section-head" data-reveal>
               <h2 id="features-title" className="statement">
-                <span className="lead">Every feature intervals.icu gives you.</span>{" "}
-                <span className="tail">None of the clutter.</span>
+                <span className="lead">Everything intervals.icu does.</span>{" "}
+                <span className="tail">Then the parts it doesn&rsquo;t.</span>
               </h2>
               <p className="section-sub">
-                Everything you need to plan, review and recover, plus an AI Coach, Athlete Brain
-                and Coach mode. Each screen puts the numbers first and keeps the controls out of
-                the way.
+                zone2.fyi is a full replacement: training calendar, structured workouts, race
+                plans, stream charts, fitness and recovery. On top come an AI Coach, Athlete
+                Brain, adaptive tips and encrypted keys — with more data on every screen and
+                fewer controls to learn.
               </p>
             </div>
 
             <div className="bento">
-              <article className="tile span-7">
+              <article className="tile span-7" data-reveal>
                 <AppShot
                   src="/screenshots/screen-activities.webp"
                   alt="Stream charts for a morning run in zone2.fyi: heart rate, pace, cadence and elevation on one page."
                   className="tile-shot"
+                  parallax={10}
                 />
                 <div className="tile-copy">
                   <h3 className="tile-title">Every session, opened up</h3>
@@ -408,11 +397,12 @@ export function LandingPage() {
                 </dl>
               </article>
 
-              <article className="tile span-5">
+              <article className="tile span-5" data-reveal>
                 <AppShot
                   src="/screenshots/screen-planning.webp"
                   alt="The Planning page with four ways to plan: Race plan, Plan with AI, Workout builder and Workout library."
                   className="tile-shot"
+                  parallax={10}
                 />
                 <div className="tile-copy">
                   <h3 className="tile-title">A race plan that fits real weeks</h3>
@@ -429,11 +419,12 @@ export function LandingPage() {
                 </ul>
               </article>
 
-              <article className="tile span-4">
+              <article className="tile span-4" data-reveal>
                 <AppShot
                   src="/screenshots/screen-recovery.webp"
                   alt="Recovery for the demo athlete: sleep 7h 53m, sleep score 82, HRV 64 ms, resting heart rate 52 bpm, body battery 60, stress 21 and 12,199 steps."
                   className="tile-shot"
+                  parallax={10}
                 />
                 <div className="tile-copy">
                   <h3 className="tile-title">Recovery in context</h3>
@@ -444,11 +435,12 @@ export function LandingPage() {
                 </div>
               </article>
 
-              <article className="tile span-4">
+              <article className="tile span-4" data-reveal>
                 <AppShot
                   src="/screenshots/screen-ai.webp"
                   alt="The AI Coach page asking “What should we look at?” with prompts about training load, recovery and upcoming workouts."
                   className="tile-shot"
+                  parallax={10}
                 />
                 <div className="tile-copy">
                   <h3 className="tile-title">Ask your own data</h3>
@@ -460,11 +452,12 @@ export function LandingPage() {
                 </div>
               </article>
 
-              <article className="tile span-4">
+              <article className="tile span-4" data-reveal>
                 <AppShot
                   src="/screenshots/screen-progress.webp"
                   alt="Progress for the demo athlete: rank Disciplined, 3,063 XP, a 38-day activity streak and two streak freezes every Monday."
                   className="tile-shot"
+                  parallax={10}
                 />
                 <div className="tile-copy">
                   <h3 className="tile-title">Consistency you can see</h3>
@@ -478,34 +471,36 @@ export function LandingPage() {
 
             <ul className="feature-list">
               {MORE_FEATURES.map((f) => (
-                <li key={f.title}>
+                <li key={f.title} data-reveal>
                   <h3>{f.title}</h3>
                   <p>{f.text}</p>
                 </li>
               ))}
             </ul>
 
-            <p className="feature-foot">
-              Works today: Garmin Connect, intervals.icu, Strava automations, and FIT, TCX, GPX
-              or ZIP upload. Your history stays with your providers and loads when you need it.
+            <p className="feature-foot" data-reveal>
+              Start with Garmin Connect. Add intervals.icu and Strava if you use them. FIT, TCX,
+              GPX, ZIP and manual sessions work too. Your history stays with your providers and
+              loads when you need it.
             </p>
           </div>
         </section>
 
         <section className="section compare" id="compare" aria-labelledby="compare-title">
           <div className="wrap">
-            <div className="section-head">
+            <div className="section-head" data-reveal>
               <h2 id="compare-title" className="statement">
-                <span className="lead">Same depth.</span>{" "}
-                <span className="tail">Calmer surface.</span>
+                <span className="lead">Everything it does.</span>{" "}
+                <span className="tail">Done better.</span>
               </h2>
               <p className="section-sub">
-                If you have outgrown a basic training log but find intervals.icu busy, zone2.fyi
-                keeps the features you use every day and rebuilds the way you move through them.
+                No trade-offs and no second app. zone2.fyi replaces intervals.icu with the same
+                deep analysis, more data in view, and extras you will not find there: a built-in
+                AI Coach, Athlete Brain, adaptive tips and encrypted keys.
               </p>
             </div>
 
-            <div className="compare-card">
+            <div className="compare-card" data-reveal>
               <div className="compare-scroll">
                 <table className="compare-table">
                   <caption className="sr-only">
@@ -540,7 +535,7 @@ export function LandingPage() {
               </div>
             </div>
 
-            <div className="compare-foot">
+            <div className="compare-foot" data-reveal>
               <p className="compare-note">
                 Feature and pricing details checked against the public websites of zone2.fyi and
                 intervals.icu, December 2026. zone2.fyi is an independent app and is not
@@ -554,18 +549,23 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="band-dark" id="ai" aria-labelledby="ai-title">
+        <section
+          className="band-dark stack-panel"
+          id="ai"
+          aria-labelledby="ai-title"
+          data-stack="true"
+        >
           <div className="wrap band-grid">
-            <div className="band-copy">
+            <div className="band-copy" data-reveal>
               <h2 id="ai-title" className="statement statement-light">
                 <span className="lead">An AI coach that knows your week.</span>{" "}
                 <span className="tail">Ask about load, recovery or the next session.</span>
               </h2>
               <p className="band-sub">
-                The AI Coach reads your recent training, calendar and recovery. Ask why a session
-                felt hard, whether you are at risk of overtraining, or what to do before race
-                day. Plan a week from one prompt, attach a photo or file, or keep context in
-                Athlete Brain.
+                The AI Coach is built in, not an upsell. It reads your recent training, calendar
+                and recovery, so you can ask why a session felt hard, whether you are at risk of
+                overtraining, or what to do before race day. Plan a week from one prompt, attach
+                a photo or file, or keep context in Athlete Brain.
               </p>
               <ul className="band-points">
                 <li>Training load, recovery and session reviews in plain words</li>
@@ -577,7 +577,7 @@ export function LandingPage() {
               </p>
             </div>
 
-            <div className="band-shot rise" style={{ animationDelay: "0.15s" }}>
+            <div className="band-shot" data-reveal>
               <AppShot
                 src="/screenshots/screen-ai.webp"
                 alt="The zone2.fyi AI Coach page with the golden hare, a prompt box and quick prompts for training load, recovery, sessions and planning ahead."
@@ -587,7 +587,12 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="section cta" id="signup" aria-labelledby="cta-title">
+        <section
+          className="section cta stack-panel"
+          id="signup"
+          aria-labelledby="cta-title"
+          data-stack="true"
+        >
           <div className="wrap cta-inner">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -597,27 +602,29 @@ export function LandingPage() {
               height={132}
               alt=""
               aria-hidden="true"
+              data-reveal
             />
 
-            <h2 id="cta-title" className="statement cta-statement">
+            <h2 id="cta-title" className="statement cta-statement" data-reveal>
               <span className="lead">Free while we&rsquo;re in Beta.</span>{" "}
               <span className="tail">No card. No lock-in. Your data stays yours.</span>
             </h2>
 
-            <div className="cta-actions">
+            <div className="cta-actions" data-reveal>
               <Link className="btn btn-primary btn-lg" href="/signup">
                 <span>Sign up</span>
                 <BetaTag />
               </Link>
               <p className="cta-small">
-                Gmail, or email and password. Setup takes about 3 minutes.{" "}
+                Gmail, or email and password. Setup starts with Garmin Connect, in about 3
+                minutes.{" "}
                 <Link className="text-link text-link-sm" href="/login">
                   I already have an account
                 </Link>
               </p>
             </div>
 
-            <ul className="cta-includes">
+            <ul className="cta-includes" data-reveal>
               {CTA_INCLUDES.map((item) => (
                 <li key={item}>
                   <Check size={15} />
@@ -628,9 +635,9 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="section faq" id="faq" aria-labelledby="faq-title">
+        <section className="section faq layer-top" id="faq" aria-labelledby="faq-title">
           <div className="wrap faq-grid">
-            <div className="faq-head">
+            <div className="faq-head" data-reveal>
               <h2 id="faq-title" className="statement">
                 <span className="lead">Questions,</span> <span className="tail">answered.</span>
               </h2>
@@ -640,7 +647,7 @@ export function LandingPage() {
               </p>
             </div>
 
-            <div className="faq-list">
+            <div className="faq-list" data-reveal>
               {FAQS.map((f, i) => (
                 <details key={f.q} open={i === 0}>
                   <summary>

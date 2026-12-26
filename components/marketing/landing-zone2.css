@@ -1,6 +1,7 @@
 /* zone2.fyi landing page styles.
    Scoped under .lp so the app shell and content pages keep their own theme.
-   Tokens follow DESIGN.md; layout, type and motion follow the Apple design skill. */
+   Tokens follow DESIGN.md. Type is Allo, the app's typeface; layout, type and
+   motion follow the Apple design skill. */
 
 .lp {
   --canvas: #faf9f5;
@@ -28,9 +29,9 @@
   --radius-xl: 16px;
   --radius-full: 9999px;
 
-  --font-sans: var(--z2-font-sans), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  --font-serif: var(--z2-font-serif), "Iowan Old Style", Georgia, "Times New Roman", serif;
-  --font-mono: var(--z2-font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "Allo", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
   --ease: cubic-bezier(0.28, 0.11, 0.32, 1);
   --wrap: 1280px;
@@ -49,7 +50,6 @@
   font-family: var(--font-sans);
   font-size: 17px;
   line-height: 1.5;
-  font-feature-settings: "cv05", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -368,9 +368,10 @@
 }
 
 .lp .statement .tail {
-  font-family: var(--font-serif);
-  font-weight: 400;
-  letter-spacing: -0.02em;
+  font-family: var(--font-sans);
+  font-weight: 340;
+  letter-spacing: -0.022em;
+  color: var(--charcoal);
 }
 
 .lp .section-sub {
@@ -404,9 +405,9 @@
 }
 
 .lp .hero-title .tail {
-  font-family: var(--font-serif);
-  font-weight: 400;
-  letter-spacing: -0.024em;
+  font-family: var(--font-sans);
+  font-weight: 320;
+  letter-spacing: -0.03em;
   color: var(--charcoal);
 }
 
@@ -1388,11 +1389,152 @@
   }
 }
 
+/* ---------- Scroll effects ---------- */
+
+.lp.is-enhanced [data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 26px, 0);
+  transition:
+    opacity 0.9s var(--ease),
+    transform 0.9s var(--ease);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.lp.is-enhanced [data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+
+.lp.is-enhanced [data-parallax] {
+  transform: translate3d(0, var(--parallax-y, 0px), 0);
+  will-change: transform;
+}
+
+.lp.is-enhanced .bento > [data-reveal]:nth-child(2) {
+  --reveal-delay: 65ms;
+}
+
+.lp.is-enhanced .bento > [data-reveal]:nth-child(3) {
+  --reveal-delay: 130ms;
+}
+
+.lp.is-enhanced .bento > [data-reveal]:nth-child(4) {
+  --reveal-delay: 195ms;
+}
+
+.lp.is-enhanced .bento > [data-reveal]:nth-child(5) {
+  --reveal-delay: 260ms;
+}
+
+.lp.is-enhanced .feature-list > [data-reveal]:nth-child(2n) {
+  --reveal-delay: 70ms;
+}
+
+.lp.is-enhanced .band-shot {
+  --reveal-delay: 130ms;
+}
+
+.lp.is-enhanced .compare-foot {
+  --reveal-delay: 100ms;
+}
+
+.lp.is-enhanced .cta-inner > [data-reveal]:nth-child(2) {
+  --reveal-delay: 80ms;
+}
+
+.lp.is-enhanced .cta-inner > [data-reveal]:nth-child(3) {
+  --reveal-delay: 170ms;
+}
+
+.lp.is-enhanced .cta-inner > [data-reveal]:nth-child(4) {
+  --reveal-delay: 250ms;
+}
+
+.lp.is-enhanced .faq-list {
+  --reveal-delay: 90ms;
+}
+
+/* Panels stack: each later panel scrolls over the pinned one, which eases
+   back and dims. Only on roomy desktop viewports; phones keep normal flow. */
+@media (min-width: 941px) and (min-height: 720px) {
+  .lp.is-enhanced .stack-panel {
+    position: sticky;
+    top: 0;
+    overflow: hidden;
+    border-radius: 28px 28px 0 0;
+    transform-origin: 50% 0;
+    transform: scale(calc(1 - var(--cover, 0) * 0.055))
+      translate3d(0, calc(var(--cover, 0) * -18px), 0);
+  }
+
+  /* The panel stays opaque so the layer behind never shows through; only its
+     content dims while the next panel covers it. */
+  .lp.is-enhanced .stack-panel > .wrap {
+    filter: brightness(calc(1 - var(--cover, 0) * 0.42));
+  }
+
+  .lp.is-enhanced .band-dark.stack-panel {
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    min-height: 100svh;
+    margin-top: 0;
+    padding: 84px 0;
+  }
+
+  .lp.is-enhanced .cta.stack-panel {
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    min-height: 100svh;
+    padding: 84px 0;
+    background: var(--canvas);
+    border-top: 1px solid var(--hairline);
+    box-shadow: 0 -34px 70px -44px rgba(20, 20, 19, 0.3);
+  }
+
+  .lp.is-enhanced .faq.layer-top {
+    position: relative;
+    z-index: 4;
+    padding-top: 104px;
+    background: var(--canvas);
+    border-radius: 28px 28px 0 0;
+    border-top: 1px solid var(--hairline);
+    box-shadow: 0 -34px 70px -44px rgba(20, 20, 19, 0.3);
+  }
+
+  .lp .footer {
+    position: relative;
+    z-index: 5;
+  }
+}
+
 /* ---------- Reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {
   .lp .rise {
     animation: none;
+  }
+
+  .lp.is-enhanced [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .lp.is-enhanced [data-parallax] {
+    transform: none;
+  }
+
+  .lp.is-enhanced .stack-panel {
+    position: static;
+    min-height: 0;
+    border-radius: 0;
+    transform: none;
+  }
+
+  .lp.is-enhanced .stack-panel > .wrap {
+    filter: none;
   }
 
   .lp .faq-plus,
