@@ -1700,17 +1700,6 @@
   }
 }
 
-/* Touch screens at wider widths (landscape phones, small tablets). */
-@media (pointer: coarse) {
-  .lp .brand {
-    min-height: 44px;
-  }
-
-  .lp .btn-nav {
-    height: 44px;
-  }
-}
-
 /* Smooth anchor scrolling only on the landing page. */
 @media (prefers-reduced-motion: no-preference) {
   html:has(.lp) {

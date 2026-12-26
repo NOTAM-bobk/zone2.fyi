@@ -438,7 +438,7 @@ export function ActivitiesView({
                     aria-pressed={active}
                     onClick={() => selectRangeMode(option.value)}
                     className={cn(
-                      "inline-flex h-11 items-center rounded-lg border px-3 text-xs transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-2.5",
+                      "inline-flex h-9 items-center rounded-lg border px-3 text-xs transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-2.5",
                       active
                         ? "border-transparent bg-on-surface font-semibold text-surface shadow-panel"
                         : "border-outline bg-transparent font-medium text-muted hover:border-outline-strong hover:bg-surface-muted hover:text-on-surface",

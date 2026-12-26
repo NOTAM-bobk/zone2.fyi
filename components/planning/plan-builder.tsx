@@ -524,7 +524,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
             </PlanningStep>
 
             <div className="mt-6 border-t border-outline pt-5">
-              <Button type="submit" disabled={!todayKey} className="h-11 px-5 sm:h-10">
+              <Button type="submit" disabled={!todayKey} className="h-10 px-5">
                 <Sparkles
                   aria-hidden="true"
                   className="size-4"

@@ -7,7 +7,7 @@ import { SPORT_GROUPS, type SportGroupId } from "@/lib/sports";
 import { cn } from "@/lib/utils";
 
 const ROW_CLASS =
-  "flex h-11 w-full items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9";
+  "flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9";
 
 /**
  * Inline sport filter rows: "All sports" plus one toggle per sport group.

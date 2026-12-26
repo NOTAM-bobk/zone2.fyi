@@ -68,7 +68,7 @@ export function ActivityIntervalStrip({
             aria-pressed={selected}
             title={getIntervalName(interval, index)}
             className={cn(
-              "tnum inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[0.8125rem] transition-colors sm:h-8 sm:px-3",
+              "tnum inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] transition-colors",
               selected
                 ? "border-on-surface/25 bg-surface-container text-on-surface"
                 : "border-outline text-on-surface hover:bg-surface-container",
@@ -93,7 +93,7 @@ export function ActivityIntervalStrip({
         <button
           type="button"
           onClick={onShowAll}
-          className="inline-flex h-11 shrink-0 items-center rounded-full px-3.5 text-[0.8125rem] font-medium text-muted transition-colors hover:bg-surface-container hover:text-on-surface sm:h-8 sm:px-3"
+          className="inline-flex h-8 shrink-0 items-center rounded-full px-3 text-[0.8125rem] font-medium text-muted transition-colors hover:bg-surface-container hover:text-on-surface"
         >
           +{hidden} more
         </button>
