@@ -5,15 +5,25 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  Bell,
   Check,
   ChevronRight,
   Clock,
   Footprints,
+  LoaderCircle,
   MessageCircle,
   RefreshCw,
+  Send,
   UsersRound,
 } from "lucide-react";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button } from "@/components/ui/button";
+import { useNotificationPermission } from "@/hooks/use-notification-permission";
+import {
+  getBrowserNotificationPermission,
+  requestBrowserNotificationPermission,
+  showBrowserNotification,
+} from "@/lib/browser-notifications";
 import { useActivitiesRange } from "@/hooks/use-activities";
 import {
   useCoachOverview,
@@ -93,6 +103,15 @@ export function AccountNotifications({
 }) {
   const today = useTodayKey();
   const unitSystem = useUnitSystem(intervalsConnected);
+  const { preferences, setPreference } = usePreferences();
+  const permission = useNotificationPermission();
+  const [notifBusy, setNotifBusy] = useState(false);
+  const [notifNotice, setNotifNotice] = useState<{
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
+  const browserNotificationsOn =
+    preferences.notificationsEnabled && permission === "granted";
 
   const range = useMemo(
     () => (today ? { from: addDays(today, -14), to: today } : null),
@@ -252,6 +271,90 @@ export function AccountNotifications({
     }
   }
 
+  // The native browser prompt opens only from this click, never on load.
+  async function enableBrowserNotifications() {
+    if (notifBusy) return;
+    setNotifNotice(null);
+    const current = getBrowserNotificationPermission();
+    if (current === "unsupported") {
+      setNotifNotice({
+        tone: "error",
+        text: "This browser does not support notifications.",
+      });
+      return;
+    }
+    if (current === "denied") {
+      setNotifNotice({
+        tone: "error",
+        text: "Notifications are blocked for this site. Allow them in your browser settings, then try again.",
+      });
+      return;
+    }
+    setNotifBusy(true);
+    try {
+      const result = await requestBrowserNotificationPermission();
+      if (result === "granted") {
+        setPreference({ notificationsEnabled: true });
+        setNotifNotice({
+          tone: "success",
+          text: "Browser notifications are on for this device.",
+        });
+      } else if (result === "denied") {
+        setPreference({ notificationsEnabled: false });
+        setNotifNotice({
+          tone: "error",
+          text: "Notifications are blocked. Allow them in your browser settings, then try again.",
+        });
+      } else if (result === "unsupported") {
+        setNotifNotice({
+          tone: "error",
+          text: "This browser does not support notifications.",
+        });
+      } else {
+        setPreference({ notificationsEnabled: false });
+        setNotifNotice({
+          tone: "error",
+          text: "Permission was not given. Try again and choose Allow.",
+        });
+      }
+    } catch {
+      setNotifNotice({
+        tone: "error",
+        text: "Could not ask the browser for permission. Try again.",
+      });
+    } finally {
+      setNotifBusy(false);
+    }
+  }
+
+  async function sendTestBrowserNotification() {
+    if (notifBusy) return;
+    setNotifNotice(null);
+    setNotifBusy(true);
+    try {
+      const shown = await showBrowserNotification(
+        "zone2.fyi notifications are on",
+        {
+          body: "You will get updates for activities, reminders, notes, and planned sessions.",
+          tag: "mytempo-test",
+        },
+      );
+      setNotifNotice(
+        shown
+          ? {
+              tone: "success",
+              text: "Test notification sent. Check your device notifications.",
+            }
+          : {
+              tone: "error",
+              text: "The browser did not show the test notification.",
+            },
+      );
+    } finally {
+      setNotifBusy(false);
+    }
+  }
+
   return (
     <div>
       <div className="flex items-center gap-2 border-b border-outline px-3.5 py-3">
@@ -338,6 +441,99 @@ export function AccountNotifications({
             ))}
           </ul>
         )}
+      </section>
+
+      <section
+        aria-labelledby="account-notif-browser"
+        className="border-t border-outline px-2 py-3"
+      >
+        <div className="flex items-center justify-between gap-2 px-2 pb-1">
+          <h3
+            id="account-notif-browser"
+            className="flex items-center gap-1.5 text-xs font-semibold text-on-surface"
+          >
+            <Bell
+              aria-hidden="true"
+              className="size-3.5 text-muted"
+              strokeWidth={1.8}
+            />
+            Browser notifications
+          </h3>
+          <Link
+            href="/settings"
+            onClick={onNavigate}
+            className={SECTION_LINK_CLASS}
+          >
+            Notification settings
+          </Link>
+        </div>
+
+        {permission === "unknown" ? null : browserNotificationsOn ? (
+          <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+            <p className="text-xs leading-relaxed text-muted">
+              On for this device. Updates arrive while zone2.fyi is open.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 shrink-0"
+              disabled={notifBusy}
+              onClick={() => void sendTestBrowserNotification()}
+            >
+              <Send aria-hidden="true" className="size-3.5" />
+              Send test
+            </Button>
+          </div>
+        ) : permission === "unsupported" ? (
+          <p className="px-2 py-1.5 text-xs leading-relaxed text-muted">
+            This browser does not support notifications. Try a newer browser,
+            or add zone2.fyi to your home screen on a phone.
+          </p>
+        ) : permission === "denied" ? (
+          <p className="px-2 py-1.5 text-xs leading-relaxed text-muted">
+            Notifications are blocked for this site. Allow them in your browser
+            settings, then try again.
+          </p>
+        ) : (
+          <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+            <p className="text-xs leading-relaxed text-muted">
+              Turn on browser notifications for activities, reminders, notes,
+              and planned sessions. Your browser asks for permission first.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 shrink-0"
+              disabled={notifBusy}
+              onClick={() => void enableBrowserNotifications()}
+            >
+              {notifBusy ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-3.5 animate-spin motion-reduce:animate-none"
+                />
+              ) : (
+                <Bell aria-hidden="true" className="size-3.5" />
+              )}
+              Turn on
+            </Button>
+          </div>
+        )}
+
+        {notifNotice ? (
+          <p
+            role="status"
+            className={
+              notifNotice.tone === "error"
+                ? "mx-2 mt-1.5 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-[0.7rem] leading-relaxed text-error"
+                : "mx-2 mt-1.5 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-[0.7rem] leading-relaxed text-muted"
+            }
+          >
+            {notifNotice.text}
+          </p>
+        ) : null}
       </section>
 
       {showCoaching ? (
