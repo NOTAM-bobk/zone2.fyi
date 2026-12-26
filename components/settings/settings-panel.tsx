@@ -74,6 +74,27 @@ import type { UnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 const SOURCE_CODE_URL = "https://github.com/NOTAM-bobk/mytempo.me";
+const INSTAGRAM_URL = "https://www.instagram.com/zone2.fyi/";
+
+/** Outline Instagram glyph, drawn with the same stroke as the lucide icons. */
+function InstagramLogo({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  );
+}
 
 type ConnectionMeta = {
   id: ProviderId;
@@ -1547,6 +1568,23 @@ export function SettingsPanel({
             </div>
           ))}
         </nav>
+
+        <div className="hidden border-t border-outline px-3 py-3 md:block">
+          <a
+            href={INSTAGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-on-surface/80 transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+          >
+            <InstagramLogo className="size-4 shrink-0 text-muted" />
+            Follow on Instagram
+            <ExternalLink
+              aria-hidden="true"
+              className="ml-auto size-3.5 shrink-0 text-muted"
+              strokeWidth={1.75}
+            />
+          </a>
+        </div>
       </aside>
 
       <div
@@ -1559,6 +1597,22 @@ export function SettingsPanel({
           </h2>
           <div key={section} className="space-y-8">
             {renderSection(section)}
+          </div>
+          <div className="mt-8 border-t border-outline pt-5 md:hidden">
+            <a
+              href={INSTAGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2.5 rounded-lg text-sm font-medium text-on-surface underline decoration-outline-strong underline-offset-4 transition-colors duration-150 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <InstagramLogo className="size-4 shrink-0 text-muted" />
+              Follow on Instagram
+              <ExternalLink
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted"
+                strokeWidth={1.75}
+              />
+            </a>
           </div>
         </div>
       </div>
