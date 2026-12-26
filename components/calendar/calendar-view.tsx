@@ -57,7 +57,7 @@ import {
 import { useCoachCalendarEvents } from "@/hooks/use-coach";
 import { useCoachActivityShare } from "@/hooks/use-coach-activity-share";
 import { useEventMutations } from "@/hooks/use-planning";
-import { usePhoneView } from "@/hooks/use-phone-view";
+import { useDefaultCalendarView } from "@/hooks/use-phone-view";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
@@ -215,14 +215,7 @@ export function CalendarView({
     useCalendarState();
   const { calendar: importedCalendar } = useImportedCalendar();
 
-  const phoneView = usePhoneView();
-  // Phones open on Agenda until a view is picked: the seven-column month grid
-  // is too narrow to read there. Picking a view in Calendar options saves it
-  // to the device and wins from then on.
-  const defaultView =
-    phoneView && preferences.defaultCalendarView === "month"
-      ? "agenda"
-      : preferences.defaultCalendarView;
+  const defaultView = useDefaultCalendarView(preferences.defaultCalendarView);
   const view = savedCalendarState.view ?? defaultView;
   const anchorKey = savedCalendarState.anchor ?? todayKey;
   const [selectedSports, setSelectedSports] = useState<Set<SportGroupId>>(

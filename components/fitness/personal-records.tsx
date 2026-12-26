@@ -110,7 +110,7 @@ export function PersonalRecordsSection({
                       <Link
                         href={`/activities/${encodeURIComponent(record.activity.id)}`}
                         aria-label={`Open ${record.activity.name}`}
-                        className="grid size-7 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        className="relative grid size-7 place-items-center rounded-lg text-muted transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         <ChevronRight
                           aria-hidden="true"

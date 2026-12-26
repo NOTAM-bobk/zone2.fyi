@@ -1603,7 +1603,7 @@ export function SettingsPanel({
               href={INSTAGRAM_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2.5 rounded-lg text-sm font-medium text-on-surface underline decoration-outline-strong underline-offset-4 transition-colors duration-150 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 items-center gap-2.5 rounded-lg text-sm font-medium text-on-surface underline decoration-outline-strong underline-offset-4 transition-colors duration-150 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <InstagramLogo className="size-4 shrink-0 text-muted" />
               Follow on Instagram

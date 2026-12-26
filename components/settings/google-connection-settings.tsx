@@ -453,7 +453,7 @@ function GoogleCalendarDisconnectDialog({
               autoFocus
               onClick={requestClose}
               disabled={removing}
-              className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+              className="inline-flex h-11 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:h-10"
             >
               Cancel
             </button>
@@ -461,7 +461,7 @@ function GoogleCalendarDisconnectDialog({
               type="button"
               onClick={() => void handleRemove()}
               disabled={removing}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-error/40 bg-surface px-4 text-sm font-medium text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-error/40 bg-surface px-4 text-sm font-medium text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:h-10"
             >
               {removing ? (
                 <LoaderCircle

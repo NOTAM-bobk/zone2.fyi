@@ -133,7 +133,7 @@ export function ActivityIntervals({
                     aria-pressed={selected}
                     aria-label={`${selected ? "Clear highlight for" : "Highlight"} interval ${index + 1}: ${name}`}
                     className={cn(
-                      "tnum grid size-7 place-items-center rounded-full border text-xs font-semibold transition-colors",
+                      "tnum relative grid size-7 place-items-center rounded-full border text-xs font-semibold transition-colors after:absolute after:-inset-2 after:content-['']",
                       selected
                         ? "border-transparent bg-primary text-on-primary"
                         : "border-outline text-muted hover:border-outline-strong hover:text-on-surface",

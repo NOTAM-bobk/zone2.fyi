@@ -445,7 +445,7 @@ function SheetEventCard({
           <button
             type="button"
             onClick={onEdit}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
+            className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
           >
             <Pencil aria-hidden="true" className="size-3.5" />
             Edit event
@@ -730,7 +730,7 @@ export function DaySheet({
                   <button
                     type="button"
                     onClick={() => onAddEvent(dateKey)}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted"
+                    className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted sm:h-10"
                   >
                     <Plus aria-hidden="true" className="size-4" />
                     Add event
@@ -740,7 +740,7 @@ export function DaySheet({
                   <button
                     type="button"
                     onClick={() => onAddTask(dateKey)}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted"
+                    className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted sm:h-10"
                   >
                     <ListChecks aria-hidden="true" className="size-4" />
                     Add task

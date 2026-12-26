@@ -159,7 +159,7 @@ export function SignOutButton({
                   ref={cancelRef}
                   type="button"
                   onClick={() => setConfirmOpen(false)}
-                  className="inline-flex h-10 items-center justify-center rounded-lg border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex h-11 items-center justify-center rounded-lg border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-10"
                 >
                   Cancel
                 </button>
