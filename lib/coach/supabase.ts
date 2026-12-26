@@ -16,6 +16,7 @@ import type {
   IncomingCoachRequest,
 } from "@/lib/coach/types";
 import type { ActivityCoachNote } from "@/lib/activity-notes";
+import type { ActivityVisibility } from "@/lib/activity-visibility";
 import { isValidDateKey, type DateKey } from "@/lib/date-keys";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
 import { cleanDisplayName, cleanMessageContent } from "@/lib/messages/rules";
@@ -735,10 +736,13 @@ export async function listCoachSharedActivityNotes(input: {
   }
 
   const notes: CoachSharedActivityNote[] = [];
+  const hidden = await hiddenCoachActivityKeys([athlete.id]);
   for (const row of Array.isArray(rows) ? rows : []) {
     const note = asString(row.note, 4_000);
     const activityId = asString(row.activity_id, 80);
     if (!note || !activityId) continue;
+    // A note on an activity set to "Just me" stays private to the athlete.
+    if (hidden.has(`${athlete.id}:${activityId}`)) continue;
     const coachNote = coachNotesByActivity.get(activityId);
     notes.push({
       activityId,
@@ -952,8 +956,42 @@ type CoachActivityRow = {
 const ACTIVITY_COLUMNS =
   "account_id,activity_id,activity_name,activity_type,start_date_local,day,distance_meters,moving_time_seconds,average_heart_rate,training_load";
 
+const STORED_ACTIVITY_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
+
 function asFiniteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Keys (`accountId:activityId`) of activities an athlete set to "Just me".
+ * The visibility table is optional: when it is missing, nothing is hidden so
+ * deployments that have not run the migration keep showing shared activities.
+ */
+async function hiddenCoachActivityKeys(
+  athleteAccountIds: readonly string[],
+): Promise<Set<string>> {
+  const keys = new Set<string>();
+  if (athleteAccountIds.length === 0) return keys;
+  try {
+    const rows = await rest<
+      { account_id?: unknown; activity_id?: unknown }[]
+    >("mytempo_activity_visibility", {
+      query: {
+        select: "account_id,activity_id",
+        account_id: `in.(${athleteAccountIds.join(",")})`,
+        visibility: "eq.self",
+        limit: "2000",
+      },
+    });
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const accountId = asString(row.account_id, 40);
+      const activityId = asString(row.activity_id, 80);
+      if (accountId && activityId) keys.add(`${accountId}:${activityId}`);
+    }
+  } catch {
+    // Missing visibility table: nothing is hidden.
+  }
+  return keys;
 }
 
 /** True when at least one athlete accepted this account as their coach. */
@@ -981,8 +1019,45 @@ export async function saveCoachAthleteActivities(input: {
   activities: readonly CoachActivityShareItem[];
 }): Promise<number> {
   if (input.activities.length === 0) return 0;
+  // Skip activities the athlete set to "Just me", even if a stale client
+  // still sends them. A missing visibility table skips this check.
+  let activities = input.activities;
+  try {
+    const ids = Array.from(
+      new Set(
+        input.activities
+          .map((activity) => activity.activityId)
+          .filter((id) => STORED_ACTIVITY_ID_PATTERN.test(id)),
+      ),
+    ).slice(0, 200);
+    if (ids.length > 0) {
+      const rows = await rest<
+        { activity_id?: unknown; visibility?: unknown }[]
+      >("mytempo_activity_visibility", {
+        query: {
+          select: "activity_id,visibility",
+          account_id: `eq.${input.athleteAccountId}`,
+          activity_id: `in.(${ids.join(",")})`,
+          limit: "200",
+        },
+      });
+      const hidden = new Set(
+        (Array.isArray(rows) ? rows : [])
+          .filter((row) => row.visibility === "self")
+          .map((row) => asString(row.activity_id, 80)),
+      );
+      if (hidden.size > 0) {
+        activities = input.activities.filter(
+          (activity) => !hidden.has(activity.activityId),
+        );
+      }
+    }
+  } catch {
+    // Missing visibility table: treat every activity as shared.
+  }
+  if (activities.length === 0) return 0;
   const now = new Date().toISOString();
-  const rows = input.activities.map((activity) => ({
+  const rows = activities.map((activity) => ({
     account_id: input.athleteAccountId,
     activity_id: activity.activityId,
     activity_name: activity.name,
@@ -1002,6 +1077,37 @@ export async function saveCoachAthleteActivities(input: {
     prefer: "resolution=merge-duplicates,return=minimal",
   });
   return rows.length;
+}
+
+/**
+ * Apply an athlete's visibility choice to what their accepted coaches see.
+ * "Just me" removes the activity summary from the coach calendar. "Me and
+ * coach" and "Anyone with link" share the summary when there is an accepted
+ * coach and a summary to store.
+ */
+export async function syncCoachActivityVisibility(input: {
+  athleteAccountId: string;
+  activityId: string;
+  visibility: ActivityVisibility;
+  activity: CoachActivityShareItem | null;
+}): Promise<void> {
+  if (input.visibility === "self") {
+    await rest<null>("mytempo_coach_athlete_activities", {
+      method: "DELETE",
+      query: {
+        account_id: `eq.${input.athleteAccountId}`,
+        activity_id: `eq.${input.activityId}`,
+      },
+      prefer: "return=minimal",
+    });
+    return;
+  }
+  if (!input.activity) return;
+  if (!(await hasAcceptedCoach(input.athleteAccountId))) return;
+  await saveCoachAthleteActivities({
+    athleteAccountId: input.athleteAccountId,
+    activities: [input.activity],
+  });
 }
 
 /**
@@ -1044,12 +1150,16 @@ export async function listCoachCalendarActivities(input: {
     accountRefsByIds(athleteIds),
   ]);
   const activities: CoachCalendarActivity[] = [];
+  const hidden = await hiddenCoachActivityKeys(athleteIds);
   for (const row of Array.isArray(rows) ? rows : []) {
     const day = asString(row.day, 10);
     const activityId = asString(row.activity_id, 120);
     if (!isValidDateKey(day) || day > input.to || !activityId) continue;
-    const athlete = refs.get(asString(row.account_id, 40));
+    const athleteAccountId = asString(row.account_id, 40);
+    const athlete = refs.get(athleteAccountId);
     if (!athlete) continue;
+    // Activities set to "Just me" never reach the coach calendar.
+    if (hidden.has(`${athleteAccountId}:${activityId}`)) continue;
     const startDateLocal =
       asString(row.start_date_local, 40) || `${day}T00:00:00`;
     activities.push({

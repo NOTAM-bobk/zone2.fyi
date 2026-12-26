@@ -8,6 +8,13 @@ import type {
   ActivityNote,
   ActivityNoteVisibility,
 } from "@/lib/activity-notes";
+import {
+  DEFAULT_ACTIVITY_VISIBILITY,
+  SHARE_TOKEN_PATTERN,
+  type ActivityShareSummary,
+  type ActivityVisibility,
+  type PublicSharedActivity,
+} from "@/lib/activity-visibility";
 import type { CalendarEventSummary } from "@/lib/intervals/types";
 
 /**
@@ -815,6 +822,234 @@ export async function getActivityMeta(
     typeof row.description === "string" ? row.description : null;
   if (title === null && description === null) return null;
   return { title, description };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Activity visibility and public share links                                 */
+/* -------------------------------------------------------------------------- */
+
+type ActivityVisibilityRow = {
+  account_id?: unknown;
+  activity_id?: unknown;
+  visibility?: unknown;
+  share_token?: unknown;
+  activity_name?: unknown;
+  activity_date?: unknown;
+  activity_type?: unknown;
+  start_date_local?: unknown;
+  distance_meters?: unknown;
+  moving_time_seconds?: unknown;
+  elevation_gain_meters?: unknown;
+  average_heart_rate?: unknown;
+  average_watts?: unknown;
+  training_load?: unknown;
+  updated_at?: unknown;
+};
+
+export type ActivityVisibilityRecord = {
+  activityId: string;
+  visibility: ActivityVisibility;
+  shareToken: string | null;
+  updatedAt: string;
+};
+
+const VISIBILITY_RECORD_COLUMNS =
+  "activity_id,visibility,share_token,updated_at";
+const ACTIVITY_VISIBILITY_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
+
+export function isStoredActivityId(value: string): boolean {
+  return ACTIVITY_VISIBILITY_ID_PATTERN.test(value);
+}
+
+function asNonNegative(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value
+    : null;
+}
+
+function toActivityVisibilityRecord(
+  row: ActivityVisibilityRow | null | undefined,
+): ActivityVisibilityRecord | null {
+  if (!row) return null;
+  const activityId = asString(row.activity_id, 80);
+  if (!activityId) return null;
+  const visibility: ActivityVisibility =
+    row.visibility === "self" || row.visibility === "coach" || row.visibility === "link"
+      ? row.visibility
+      : DEFAULT_ACTIVITY_VISIBILITY;
+  const token = typeof row.share_token === "string" && SHARE_TOKEN_PATTERN.test(row.share_token)
+    ? row.share_token
+    : null;
+  return {
+    activityId,
+    visibility,
+    shareToken: visibility === "link" ? token : null,
+    updatedAt: typeof row.updated_at === "string" ? row.updated_at : "",
+  };
+}
+
+function randomShareToken(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Saved visibility for one activity, or null when it still follows the default. */
+export async function getActivityVisibility(
+  accountId: string,
+  activityId: string,
+): Promise<ActivityVisibilityRecord | null> {
+  if (!isStoredActivityId(activityId)) return null;
+  const rows = await rest<ActivityVisibilityRow[]>(
+    "mytempo_activity_visibility",
+    {
+      query: {
+        select: VISIBILITY_RECORD_COLUMNS,
+        account_id: `eq.${accountId}`,
+        activity_id: `eq.${activityId}`,
+        limit: "1",
+      },
+    },
+  );
+  return toActivityVisibilityRecord(Array.isArray(rows) ? rows[0] : null);
+}
+
+/** Saved visibility for several activities, keyed by activity ID. */
+export async function listActivityVisibilities(
+  accountId: string,
+  activityIds: readonly string[],
+): Promise<Map<string, ActivityVisibilityRecord>> {
+  const ids = Array.from(
+    new Set(activityIds.filter((id) => isStoredActivityId(id))),
+  ).slice(0, 200);
+  const map = new Map<string, ActivityVisibilityRecord>();
+  if (ids.length === 0) return map;
+  const rows = await rest<ActivityVisibilityRow[]>(
+    "mytempo_activity_visibility",
+    {
+      query: {
+        select: VISIBILITY_RECORD_COLUMNS,
+        account_id: `eq.${accountId}`,
+        activity_id: `in.(${ids.join(",")})`,
+        limit: "200",
+      },
+    },
+  );
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const record = toActivityVisibilityRecord(row);
+    if (record) map.set(record.activityId, record);
+  }
+  return map;
+}
+
+/**
+ * Save who can see one activity. When visibility is "link", the existing
+ * share token is kept so a shared link keeps working; other choices clear
+ * the token so the old link stops working.
+ */
+export async function saveActivityVisibility(input: {
+  accountId: string;
+  activityId: string;
+  visibility: ActivityVisibility;
+  activityName: string;
+  activityDate: string;
+  summary: ActivityShareSummary | null;
+}): Promise<ActivityVisibilityRecord> {
+  const now = new Date().toISOString();
+  let shareToken: string | null = null;
+  if (input.visibility === "link") {
+    const existing = await getActivityVisibility(input.accountId, input.activityId);
+    shareToken = existing?.shareToken ?? randomShareToken();
+  }
+  const summary = input.summary;
+  await rest<null>("mytempo_activity_visibility", {
+    method: "POST",
+    query: { on_conflict: "account_id,activity_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: {
+      account_id: input.accountId,
+      activity_id: input.activityId,
+      visibility: input.visibility,
+      share_token: shareToken,
+      activity_name: input.activityName,
+      activity_date: input.activityDate,
+      activity_type: summary?.type?.trim().slice(0, 80) ?? "",
+      start_date_local: summary?.startDateLocal?.trim().slice(0, 40) ?? "",
+      distance_meters: asNonNegative(summary?.distanceMeters),
+      moving_time_seconds: asNonNegative(summary?.movingTimeSeconds),
+      elevation_gain_meters: asNonNegative(summary?.elevationGainMeters),
+      average_heart_rate: asNonNegative(summary?.averageHeartRate),
+      average_watts: asNonNegative(summary?.averageWatts),
+      training_load: asNonNegative(summary?.trainingLoad),
+      updated_at: now,
+    },
+  });
+  return {
+    activityId: input.activityId,
+    visibility: input.visibility,
+    shareToken,
+    updatedAt: now,
+  };
+}
+
+/**
+ * Public summary for a share link. Returns null for unknown tokens and for
+ * activities that are no longer shared with "Anyone with link".
+ */
+export async function getSharedActivityByToken(
+  token: string,
+): Promise<PublicSharedActivity | null> {
+  if (!SHARE_TOKEN_PATTERN.test(token)) return null;
+  const rows = await rest<ActivityVisibilityRow[]>(
+    "mytempo_activity_visibility",
+    {
+      query: {
+        select:
+          "account_id,activity_name,activity_date,activity_type,start_date_local,distance_meters,moving_time_seconds,elevation_gain_meters,average_heart_rate,average_watts,training_load",
+        share_token: `eq.${token}`,
+        visibility: "eq.link",
+        limit: "1",
+      },
+    },
+  );
+  const row = Array.isArray(rows) ? rows[0] : null;
+  const accountId = asString(row?.account_id, 40);
+  if (!row || !accountId) return null;
+  const name = asString(row.activity_name, 160).trim();
+  if (!name) return null;
+
+  let athleteName = "Zone2 athlete";
+  try {
+    const accounts = await rest<AccountRow[]>("mytempo_accounts", {
+      query: {
+        select: "display_name,name_is_public",
+        id: `eq.${accountId}`,
+        limit: "1",
+      },
+    });
+    const account = Array.isArray(accounts) ? accounts[0] : null;
+    if (account && account.name_is_public === true) {
+      const publicName = publicDisplayName(asString(account.display_name, DISPLAY_NAME_MAX));
+      if (publicName) athleteName = publicName;
+    }
+  } catch {
+    // Keep the generic athlete name when the profile lookup fails.
+  }
+
+  return {
+    name,
+    type: asString(row.activity_type, 80).trim() || null,
+    startDateLocal:
+      asString(row.start_date_local, 40).trim() ||
+      asString(row.activity_date, 40).trim(),
+    distanceMeters: asNonNegative(row.distance_meters),
+    movingTimeSeconds: asNonNegative(row.moving_time_seconds),
+    elevationGainMeters: asNonNegative(row.elevation_gain_meters),
+    averageHeartRate: asNonNegative(row.average_heart_rate),
+    averageWatts: asNonNegative(row.average_watts),
+    trainingLoad: asNonNegative(row.training_load),
+    athleteName,
+  };
 }
 
 /* -------------------------------------------------------------------------- */

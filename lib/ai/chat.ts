@@ -581,6 +581,7 @@ function describeSettings(preferences: Preferences): string {
       : `units ${preferences.units}`,
     `week starts ${preferences.firstDayOfWeek === 1 ? "Monday" : "Sunday"}`,
     `default calendar view ${preferences.defaultCalendarView}`,
+    `default activity visibility ${preferences.defaultActivityVisibility}`,
     `sidebar ${preferences.sidebarCollapsed ? "collapsed" : "expanded"}`,
     `calendar shows activities ${preferences.calendarShowActivities ? "on" : "off"}, planned events ${preferences.calendarShowPlanned ? "on" : "off"}, notes ${preferences.calendarShowNotes ? "on" : "off"}, daily metrics ${preferences.calendarShowMetrics ? "on" : "off"}`,
     `offline snapshot ${preferences.offlineSnapshot ? "on" : "off"}`,

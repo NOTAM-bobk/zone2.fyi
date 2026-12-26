@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  ACTIVITY_VISIBILITIES,
+  DEFAULT_ACTIVITY_VISIBILITY,
+} from "@/lib/activity-visibility";
+import {
   GOOGLE_CALENDAR_ID_PATTERN,
   MAX_GOOGLE_OVERLAY_CALENDARS,
 } from "@/lib/google/shared";
@@ -70,6 +74,10 @@ export const preferencesSchema = z.object({
   progressEnabled: z.boolean().default(false),
   progressInlineBadges: z.boolean().default(false),
   streakEnabled: z.boolean().default(true),
+  /** Default for new activities until changed on the activity page. */
+  defaultActivityVisibility: z
+    .enum(ACTIVITY_VISIBILITIES)
+    .default(DEFAULT_ACTIVITY_VISIBILITY),
   notificationsEnabled: z.boolean().default(false),
   notifyActivities: z.boolean().default(true),
   notifyPlanned: z.boolean().default(true),
@@ -124,6 +132,12 @@ export const preferencesPatchSchema = z
     progressEnabled: z.boolean().optional(),
     progressInlineBadges: z.boolean().optional(),
     streakEnabled: z.boolean().optional(),
+    defaultActivityVisibility: z.enum(ACTIVITY_VISIBILITIES).optional(),
+    notificationsEnabled: z.boolean().optional(),
+    notifyActivities: z.boolean().optional(),
+    notifyPlanned: z.boolean().optional(),
+    notifyReminders: z.boolean().optional(),
+    notifyNotes: z.boolean().optional(),
     hrZones: hrZoneSettingsSchema.nullable().optional(),
     sportHrZones: sportHrZonesSchema.optional(),
     chatMascotPose: z.enum(MASCOT_POSES).optional(),
@@ -168,6 +182,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   progressEnabled: false,
   progressInlineBadges: false,
   streakEnabled: true,
+  defaultActivityVisibility: DEFAULT_ACTIVITY_VISIBILITY,
   notificationsEnabled: false,
   notifyActivities: true,
   notifyPlanned: true,
