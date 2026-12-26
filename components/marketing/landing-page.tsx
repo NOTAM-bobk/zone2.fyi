@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { LandingEffects } from "./landing-effects";
 import "./landing-zone2.css";
@@ -216,6 +217,38 @@ function BetaTag() {
   return <span className="beta-tag">Beta</span>;
 }
 
+/** Section heading whose words light up one by one as it scrolls into view. */
+function ScrubHeading({ id, lead, tail }: { id: string; lead: string; tail: string }) {
+  const leadWords = lead.split(" ");
+  const tailWords = tail.split(" ");
+  const total = leadWords.length + tailWords.length;
+
+  return (
+    <h2 id={id} className="statement" data-scrub-text style={{ "--n": total } as CSSProperties}>
+      <span className="lead">
+        {leadWords.map((word, i) => (
+          <span key={i} className="sw" style={{ "--i": i } as CSSProperties}>
+            {word}
+            {i < leadWords.length - 1 ? " " : ""}
+          </span>
+        ))}
+      </span>{" "}
+      <span className="tail">
+        {tailWords.map((word, i) => (
+          <span
+            key={i}
+            className="sw"
+            style={{ "--i": leadWords.length + i } as CSSProperties}
+          >
+            {word}
+            {i < tailWords.length - 1 ? " " : ""}
+          </span>
+        ))}
+      </span>
+    </h2>
+  );
+}
+
 function AppShot({
   src,
   alt,
@@ -337,7 +370,7 @@ export function LandingPage() {
             </ul>
 
             <div className="preview rise" style={{ animationDelay: "0.42s" }}>
-              <div className="hero-shots" data-parallax="26">
+              <div className="hero-shots" data-parallax="26" data-tilt="6">
                 <AppShot
                   src="/screenshots/screen-calendar.webp"
                   alt="The zone2.fyi training calendar in month view, with planned and finished sessions and daily resting heart rate, HRV, steps and sleep."
@@ -356,12 +389,13 @@ export function LandingPage() {
 
         <section className="section features" id="features" aria-labelledby="features-title">
           <div className="wrap">
-            <div className="section-head" data-reveal>
-              <h2 id="features-title" className="statement">
-                <span className="lead">Everything intervals.icu does.</span>{" "}
-                <span className="tail">Then the parts it doesn&rsquo;t.</span>
-              </h2>
-              <p className="section-sub">
+            <div className="section-head">
+              <ScrubHeading
+                id="features-title"
+                lead="Everything intervals.icu does."
+                tail="Then the parts it doesn’t."
+              />
+              <p className="section-sub" data-reveal>
                 zone2.fyi is a full replacement: training calendar, structured workouts, race
                 plans, stream charts, fitness and recovery. On top come an AI Coach, Athlete
                 Brain, adaptive tips and encrypted keys — with more data on every screen and
@@ -370,7 +404,7 @@ export function LandingPage() {
             </div>
 
             <div className="bento">
-              <article className="tile span-7" data-reveal>
+              <article className="tile span-7" data-reveal="left">
                 <AppShot
                   src="/screenshots/screen-activities.webp"
                   alt="Stream charts for a morning run in zone2.fyi: heart rate, pace, cadence and elevation on one page."
@@ -397,7 +431,7 @@ export function LandingPage() {
                 </dl>
               </article>
 
-              <article className="tile span-5" data-reveal>
+              <article className="tile span-5" data-reveal="right">
                 <AppShot
                   src="/screenshots/screen-planning.webp"
                   alt="The Planning page with four ways to plan: Race plan, Plan with AI, Workout builder and Workout library."
@@ -419,7 +453,7 @@ export function LandingPage() {
                 </ul>
               </article>
 
-              <article className="tile span-4" data-reveal>
+              <article className="tile span-4" data-reveal="left">
                 <AppShot
                   src="/screenshots/screen-recovery.webp"
                   alt="Recovery for the demo athlete: sleep 7h 53m, sleep score 82, HRV 64 ms, resting heart rate 52 bpm, body battery 60, stress 21 and 12,199 steps."
@@ -435,7 +469,7 @@ export function LandingPage() {
                 </div>
               </article>
 
-              <article className="tile span-4" data-reveal>
+              <article className="tile span-4" data-reveal="scale">
                 <AppShot
                   src="/screenshots/screen-ai.webp"
                   alt="The AI Coach page asking “What should we look at?” with prompts about training load, recovery and upcoming workouts."
@@ -452,7 +486,7 @@ export function LandingPage() {
                 </div>
               </article>
 
-              <article className="tile span-4" data-reveal>
+              <article className="tile span-4" data-reveal="right">
                 <AppShot
                   src="/screenshots/screen-progress.webp"
                   alt="Progress for the demo athlete: rank Disciplined, 3,063 XP, a 38-day activity streak and two streak freezes every Monday."
@@ -471,7 +505,7 @@ export function LandingPage() {
 
             <ul className="feature-list">
               {MORE_FEATURES.map((f) => (
-                <li key={f.title} data-reveal>
+                <li key={f.title} data-reveal="line">
                   <h3>{f.title}</h3>
                   <p>{f.text}</p>
                 </li>
@@ -488,19 +522,16 @@ export function LandingPage() {
 
         <section className="section compare" id="compare" aria-labelledby="compare-title">
           <div className="wrap">
-            <div className="section-head" data-reveal>
-              <h2 id="compare-title" className="statement">
-                <span className="lead">Everything it does.</span>{" "}
-                <span className="tail">Done better.</span>
-              </h2>
-              <p className="section-sub">
+            <div className="section-head">
+              <ScrubHeading id="compare-title" lead="Everything it does." tail="Done better." />
+              <p className="section-sub" data-reveal>
                 No trade-offs and no second app. zone2.fyi replaces intervals.icu with the same
                 deep analysis, more data in view, and extras you will not find there: a built-in
                 AI Coach, Athlete Brain, adaptive tips and encrypted keys.
               </p>
             </div>
 
-            <div className="compare-card" data-reveal>
+            <div className="compare-card" data-reveal="scale">
               <div className="compare-scroll">
                 <table className="compare-table">
                   <caption className="sr-only">
@@ -517,7 +548,7 @@ export function LandingPage() {
                   </thead>
                   <tbody>
                     {COMPARE_ROWS.map((r) => (
-                      <tr key={r.label}>
+                      <tr key={r.label} data-reveal="row">
                         <th scope="row">{r.label}</th>
                         <td className="col-zone" data-label="zone2.fyi">
                           <span className="cell-mark">
@@ -637,7 +668,7 @@ export function LandingPage() {
 
         <section className="section faq layer-top" id="faq" aria-labelledby="faq-title">
           <div className="wrap faq-grid">
-            <div className="faq-head" data-reveal>
+            <div className="faq-head" data-reveal="left">
               <h2 id="faq-title" className="statement">
                 <span className="lead">Questions,</span> <span className="tail">answered.</span>
               </h2>
