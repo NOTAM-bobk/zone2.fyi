@@ -370,7 +370,7 @@ export function LandingPage() {
             </ul>
 
             <div className="preview rise" style={{ animationDelay: "0.42s" }}>
-              <div className="hero-shots" data-parallax="26" data-tilt="6">
+              <div className="hero-shots" data-parallax="26" data-tilt="8">
                 <AppShot
                   src="/screenshots/screen-calendar.webp"
                   alt="The zone2.fyi training calendar in month view, with planned and finished sessions and daily resting heart rate, HRV, steps and sleep."
