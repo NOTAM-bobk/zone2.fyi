@@ -228,7 +228,7 @@ export function GoogleTaskDialog({
               onClick={requestClose}
               disabled={isBusy}
               aria-label="Close task dialog"
-              className="grid size-11 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:size-10"
+              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
@@ -391,7 +391,7 @@ export function GoogleTaskDialog({
                     autoFocus
                     onClick={() => setConfirmDelete(false)}
                     disabled={isBusy}
-                    className="inline-flex h-11 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:h-10"
+                    className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                   >
                     Keep task
                   </button>
@@ -399,7 +399,7 @@ export function GoogleTaskDialog({
                     type="button"
                     onClick={() => void handleDelete()}
                     disabled={isBusy}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-error/40 bg-surface px-4 text-sm font-medium text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:h-10"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-error/40 bg-surface px-4 text-sm font-medium text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
                   >
                     {pendingAction === "delete" ? (
                       <LoaderCircle
@@ -421,7 +421,7 @@ export function GoogleTaskDialog({
                           type="button"
                           onClick={() => void handleComplete()}
                           disabled={isBusy}
-                          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:h-10"
+                          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                         >
                           {pendingAction === "complete" ? (
                             <LoaderCircle
@@ -438,7 +438,7 @@ export function GoogleTaskDialog({
                         type="button"
                         onClick={() => setConfirmDelete(true)}
                         disabled={isBusy}
-                        className="inline-flex h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:h-10"
+                        className="inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                       >
                         <Trash2 aria-hidden="true" className="size-4" />
                         Delete
@@ -449,14 +449,14 @@ export function GoogleTaskDialog({
                     type="button"
                     onClick={requestClose}
                     disabled={isBusy}
-                    className="inline-flex h-11 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:h-10"
+                    className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isBusy}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:h-10"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
                   >
                     {pendingAction === "save" ? (
                       <LoaderCircle

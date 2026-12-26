@@ -295,7 +295,7 @@ export function AiPlanBuilder({
             <Button
               type="submit"
               disabled={busy || !todayKey || prompt.trim().length === 0}
-              className="h-11 px-5 sm:h-10"
+              className="h-10 px-5"
             >
               {busy ? (
                 <LoaderCircle

@@ -223,14 +223,14 @@ export function MessagesTopBar({
   );
 
   return (
-    <header className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-1.5 border-b border-outline bg-surface px-2.5 pb-2 pt-2 sm:flex-nowrap sm:gap-2.5 sm:px-5 sm:pb-3 sm:pt-3.5">
+    <header className="flex shrink-0 items-center gap-1 border-b border-outline bg-surface px-2.5 pb-2.5 pt-2.5 sm:gap-2.5 sm:px-5 sm:pb-3 sm:pt-3.5">
       {hideBack ? null : (
         <button
           type="button"
           onClick={onBack}
           aria-label={backLabel}
           title={backLabel}
-          className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-9"
+          className="grid size-8 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-9"
         >
           <ArrowLeft aria-hidden="true" className="size-[1.1rem]" strokeWidth={1.9} />
         </button>
@@ -261,11 +261,12 @@ export function MessagesTopBar({
         ) : null}
       </div>
 
-      {switchOptions.length > 1 ? (
-        <div
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        {switchOptions.length > 1 ? (
+          <div
             role="group"
             aria-label="Chat source"
-            className="order-last flex w-full shrink-0 items-center gap-0.5 rounded-full border border-outline bg-surface-muted/60 p-0.5 sm:order-none sm:w-auto"
+            className="flex shrink-0 items-center gap-0.5 rounded-full border border-outline bg-surface-muted/60 p-0.5"
           >
             {switchOptions.map((option) => {
               const active = option.value === source;
@@ -280,7 +281,7 @@ export function MessagesTopBar({
                   aria-label={option.fullLabel}
                   title={option.fullLabel}
                   className={cn(
-                    "h-11 flex-1 rounded-full px-3 text-xs font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:flex-none sm:px-3",
+                    "h-7 rounded-full px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-3 sm:text-xs",
                     active
                       ? "bg-surface text-on-surface shadow-sm"
                       : "text-muted hover:text-on-surface",
@@ -290,17 +291,16 @@ export function MessagesTopBar({
                 </button>
               );
             })}
-        </div>
-      ) : null}
+          </div>
+        ) : null}
 
-      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <button
           type="button"
           onClick={onRefresh}
           disabled={refreshing}
           aria-label="Refresh messages"
           title="Refresh messages"
-          className="grid size-11 shrink-0 place-items-center rounded-full border border-outline bg-surface text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:size-9"
+          className="grid size-8 shrink-0 place-items-center rounded-full border border-outline bg-surface text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:size-9"
         >
           <RefreshCw
             aria-hidden="true"
@@ -318,7 +318,7 @@ export function MessagesTopBar({
           disabled={newChatDisabled}
           aria-label={newChatLabel}
           title={newChatTitle ?? newChatLabel}
-          className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-2.5 text-xs font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:min-w-0 sm:px-3.5"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-primary px-2.5 text-xs font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-3.5"
         >
           <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
           <span className="hidden sm:inline">{newChatLabel}</span>
@@ -350,14 +350,14 @@ export function ConversationSearch({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         autoComplete="off"
-        className="h-11 w-full rounded-xl border border-outline bg-surface-muted/50 pl-9 pr-11 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/75 hover:bg-surface-muted/70 focus:border-ring focus:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9 sm:pr-8"
+        className="h-9 w-full rounded-xl border border-outline bg-surface-muted/50 pl-9 pr-8 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/75 hover:bg-surface-muted/70 focus:border-ring focus:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange("")}
           aria-label="Clear search"
-          className="absolute right-0.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-on-surface sm:right-1.5 sm:size-6"
+          className="absolute right-1.5 grid size-6 place-items-center rounded-full text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
         >
           <X aria-hidden="true" className="size-3.5" strokeWidth={1.9} />
         </button>
@@ -472,7 +472,7 @@ export function PaneActionButton({
       disabled={disabled}
       aria-label={label}
       title={title ?? label}
-      className="grid size-11 shrink-0 place-items-center rounded-full border border-outline bg-surface text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45 sm:size-9"
+      className="grid size-8 shrink-0 place-items-center rounded-full border border-outline bg-surface text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45 sm:size-9"
     >
       {children}
     </button>
@@ -813,11 +813,11 @@ export function Composer({
               disabled={disabled || sending}
               placeholder={disabled ? "Messaging is off in this view" : placeholder}
               aria-describedby={helperId}
-              className="min-h-11 min-w-0 flex-1 resize-none bg-transparent px-0 py-2.5 text-sm leading-relaxed text-on-surface outline-none placeholder:text-muted/70 disabled:cursor-not-allowed"
+              className="min-h-10 min-w-0 flex-1 resize-none bg-transparent px-0 py-2.5 text-sm leading-relaxed text-on-surface outline-none placeholder:text-muted/70 disabled:cursor-not-allowed"
             />
             <Button
               type="submit"
-              className="h-11 min-w-11 shrink-0 rounded-full px-3 sm:h-9 sm:min-w-0 sm:px-4"
+              className="h-9 shrink-0 rounded-full px-3 sm:px-4"
               disabled={disabled || sending || value.trim().length === 0}
               aria-label="Send message"
             >

@@ -1648,7 +1648,7 @@ export function WorkoutBuilder({
                       <Button
                         type="submit"
                         disabled={isBusy}
-                        className="h-11 px-5 sm:h-10"
+                        className="h-10 px-5"
                       >
                         {isBusy ? (
                           <LoaderCircle

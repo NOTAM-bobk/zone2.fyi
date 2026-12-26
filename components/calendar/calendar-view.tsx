@@ -957,7 +957,7 @@ export function CalendarView({
               type="button"
               onClick={() => setNotice(null)}
               aria-label="Dismiss message"
-              className="grid size-11 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface-muted/70 sm:size-8"
+              className="grid size-8 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface-muted/70"
             >
               <X aria-hidden="true" className="size-4" />
             </button>

@@ -290,7 +290,7 @@ export function CoachAgendaView({
                       <button
                         type="button"
                         onClick={() => onOpenWeek(weekStart)}
-                        className="inline-flex h-11 shrink-0 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-3"
+                        className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-3"
                       >
                         Open week
                         <ChevronRight
@@ -327,7 +327,7 @@ export function CoachAgendaView({
                               type="button"
                               onClick={() => onSelectDay(day)}
                               aria-label={`Open ${dayLabel}`}
-                              className="group flex min-h-11 w-full items-center justify-between gap-2 rounded-lg py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              className="group flex min-h-10 w-full items-center justify-between gap-2 rounded-lg py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             >
                               <span className="inline-flex flex-wrap items-center gap-2">
                                 <span

@@ -368,7 +368,7 @@ export function SettingsAccountSection({
           <button
             type="button"
             onClick={() => setDeleteOpen(true)}
-            className="inline-flex h-11 shrink-0 items-center gap-1.5 self-start rounded-lg border border-error/40 px-3 text-xs font-semibold text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9 sm:self-auto"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg border border-error/40 px-3 text-xs font-semibold text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:self-auto"
           >
             <Trash2 aria-hidden="true" className="size-3.5" />
             Delete account
@@ -408,7 +408,7 @@ export function SettingsAccountSection({
                   onClick={closeDeleteDialog}
                   disabled={deleting}
                   aria-label="Close delete account dialog"
-                  className="grid size-11 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface disabled:opacity-50 sm:size-9"
+                  className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface disabled:opacity-50"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>
@@ -463,7 +463,7 @@ export function SettingsAccountSection({
                   <button
                     type="submit"
                     disabled={deleting || deleteConfirm.trim() !== "DELETE"}
-                    className="inline-flex h-11 items-center gap-1.5 rounded-lg bg-error px-4 text-sm font-semibold text-on-error transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:h-10"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-error px-4 text-sm font-semibold text-on-error transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
                   >
                     {deleting ? (
                       <LoaderCircle

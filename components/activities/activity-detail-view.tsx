@@ -642,7 +642,7 @@ export function ActivityDetailView({
   const navButtonClass = buttonClassName({
     variant: "ghost",
     size: "icon",
-    className: "sm:size-8 text-muted hover:text-on-surface",
+    className: "size-9 sm:size-8 text-muted hover:text-on-surface",
   });
 
   return (
@@ -651,7 +651,7 @@ export function ActivityDetailView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/activities"
-            className="-ml-2 inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface sm:h-9"
+            className="-ml-2 inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
             Activities
@@ -927,7 +927,7 @@ export function ActivityDetailView({
                 }
                 aria-expanded={fieldsOpen ?? undefined}
                 aria-controls="activity-all-fields"
-                className="-ml-3 inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted sm:-ml-2 sm:h-8 sm:px-2"
+                className="-ml-2 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted"
               >
                 All fields
                 <ChevronDown

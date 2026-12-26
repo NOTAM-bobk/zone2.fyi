@@ -166,7 +166,7 @@ export function CalendarMobileMenu({
                 type="button"
                 onClick={onClose}
                 aria-label="Close calendar options"
-                className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="grid size-10 shrink-0 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <X aria-hidden="true" className="size-5" strokeWidth={1.75} />
               </button>
@@ -180,7 +180,7 @@ export function CalendarMobileMenu({
                 <button
                   type="button"
                   onClick={() => runAndClose(onToday)}
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   <CalendarDays
                     aria-hidden="true"
