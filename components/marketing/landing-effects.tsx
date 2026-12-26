@@ -22,7 +22,8 @@ export function LandingEffects() {
   useEffect(() => {
     const root = document.querySelector<HTMLElement>(".lp");
     if (!root) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (motion.matches) return;
 
     root.classList.add("is-enhanced");
 
@@ -80,8 +81,8 @@ export function LandingEffects() {
       for (const { el, max } of tiltEls) {
         if (!max) continue;
         const rect = el.getBoundingClientRect();
-        const settle = clamp((vh * 0.95 - rect.top) / (vh * 0.5), 0, 1);
-        el.style.setProperty("--p", settle.toFixed(3));
+        const settle = clamp((vh * 0.95 - rect.top) / (vh * 0.6), 0, 1);
+        el.style.setProperty("--settle", settle.toFixed(3));
         el.style.setProperty("--tilt", `${((1 - settle) * max).toFixed(2)}deg`);
       }
     };
@@ -93,7 +94,7 @@ export function LandingEffects() {
     window.addEventListener("scroll", request, { passive: true });
     window.addEventListener("resize", request);
 
-    return () => {
+    const teardown = () => {
       io.disconnect();
       window.removeEventListener("scroll", request);
       window.removeEventListener("resize", request);
@@ -104,9 +105,21 @@ export function LandingEffects() {
       parallaxEls.forEach(({ el }) => el.style.removeProperty("--parallax-y"));
       scrubEls.forEach((el) => el.style.removeProperty("--p"));
       tiltEls.forEach(({ el }) => {
-        el.style.removeProperty("--p");
+        el.style.removeProperty("--settle");
         el.style.removeProperty("--tilt");
       });
+    };
+
+    // If the system switches to reduced motion while the page is open, undo
+    // every active state and stop listening.
+    const onMotionChange = () => {
+      if (motion.matches) teardown();
+    };
+    motion.addEventListener("change", onMotionChange);
+
+    return () => {
+      motion.removeEventListener("change", onMotionChange);
+      teardown();
     };
   }, []);
 
