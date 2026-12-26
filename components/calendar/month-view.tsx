@@ -287,7 +287,7 @@ function MonthDayCell({
         <span
           aria-hidden="true"
           className={cn(
-            "tnum grid size-5 place-items-center rounded-full text-[0.68rem] leading-none sm:size-7 sm:text-[0.8rem]",
+            "tnum grid size-5 place-items-center rounded-full text-[0.72rem] leading-none sm:size-7 sm:text-[0.8rem]",
             isToday
               ? "bg-primary font-semibold text-on-primary"
               : inMonth
@@ -300,7 +300,7 @@ function MonthDayCell({
         {hiddenMobile > 0 ? (
           <span
             aria-hidden="true"
-            className="tnum pr-0.5 pt-0.5 text-[0.56rem] font-semibold leading-none text-muted sm:hidden"
+            className="tnum pr-0.5 pt-0.5 text-[0.625rem] font-semibold leading-none text-muted sm:hidden"
           >
             +{hiddenMobile}
           </span>
@@ -347,7 +347,7 @@ function MonthDayCell({
                           : "bg-[color:var(--sport)]",
                       )}
                     />
-                    <span className="block min-w-0 flex-1 truncate px-[2px] py-[1px] text-[0.58rem] font-semibold leading-[1.15] text-on-surface">
+                    <span className="block min-w-0 flex-1 truncate px-[2px] py-[1px] text-[0.625rem] font-semibold leading-[1.15] text-on-surface">
                       {item.activity.name}
                     </span>
                   </span>
@@ -369,7 +369,7 @@ function MonthDayCell({
                   className="flex min-w-0 overflow-hidden rounded-[3px] border border-dashed border-[color:color-mix(in_oklab,var(--sport)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--sport)_8%,var(--surface))]"
                 >
                   <span className="w-[2px] shrink-0 self-stretch bg-[color:color-mix(in_oklab,var(--sport)_55%,transparent)]" />
-                  <span className="block min-w-0 flex-1 truncate px-[2px] py-[1px] text-[0.58rem] font-medium leading-[1.15] text-on-surface">
+                  <span className="block min-w-0 flex-1 truncate px-[2px] py-[1px] text-[0.625rem] font-medium leading-[1.15] text-on-surface">
                     {item.event.name}
                   </span>
                 </span>
@@ -538,7 +538,7 @@ export function MonthView({
         {weekdayLabels.map((label) => (
           <span
             key={label}
-            className="py-1 text-center text-[0.68rem] font-medium text-muted sm:py-1.5 sm:text-xs"
+            className="py-1 text-center text-[0.7rem] font-medium text-muted sm:py-1.5 sm:text-xs"
           >
             {label}
           </span>

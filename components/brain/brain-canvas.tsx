@@ -494,7 +494,7 @@ export function BrainCanvas({
           onClick={() =>
             setZoom((current) => Math.min(MAX_ZOOM, current * 1.14))
           }
-          className="grid size-8 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70"
+          className="grid size-11 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 sm:size-8"
         >
           <Plus aria-hidden="true" className="size-4" />
         </button>
@@ -504,7 +504,7 @@ export function BrainCanvas({
           onClick={() =>
             setZoom((current) => Math.max(MIN_ZOOM, current / 1.14))
           }
-          className="grid size-8 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70"
+          className="grid size-11 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 sm:size-8"
         >
           <Minus aria-hidden="true" className="size-4" />
         </button>
@@ -516,7 +516,7 @@ export function BrainCanvas({
             setPitch(BRAIN_DEFAULT_PITCH);
             setZoom(1);
           }}
-          className="grid size-8 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70"
+          className="grid size-11 place-items-center rounded-lg text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70 sm:size-8"
         >
           <RotateCcw aria-hidden="true" className="size-4" />
         </button>
@@ -554,7 +554,7 @@ export function BrainCanvas({
                 event.detail > 0 && lastPointerTypeRef.current !== "touch";
               onSelect(hovered ? (hoveredId ?? dot.node.id) : dot.node.id);
             }}
-            className="absolute left-0 top-0 grid size-10 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-offset-2 focus-visible:ring-offset-black sm:size-8"
+            className="absolute left-0 top-0 grid size-11 cursor-pointer place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/90 focus-visible:ring-offset-2 focus-visible:ring-offset-black sm:size-8"
             style={{
               transform: `translate3d(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
               zIndex: isActive ? 46 : 20 + Math.round(depthRatio * 24),

@@ -344,7 +344,7 @@ export function ShareCardDialog({
               type="button"
               onClick={onClose}
               aria-label="Close share card"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface sm:size-10"
             >
               <X aria-hidden="true" className="size-5" />
             </button>

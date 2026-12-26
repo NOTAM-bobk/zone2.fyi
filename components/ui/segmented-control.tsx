@@ -160,10 +160,11 @@ export function SegmentedControl<T extends string>({
                 />
                 <span
                   className={cn(
-                    "block whitespace-nowrap rounded-full border border-transparent px-3 text-center text-[0.8125rem] font-medium leading-none transition-colors duration-150 peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50",
-                    size === "md"
-                      ? "py-2.5 sm:py-2"
-                      : "py-2 sm:py-1.5",
+                    // Phones and touch screens get a 44px tall segment; with a
+                    // fine pointer from sm up the control returns to its
+                    // compact desktop height.
+                    "flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-transparent px-3 text-center text-[0.8125rem] font-medium leading-none transition-colors duration-150 peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50 pointer-fine:sm:min-h-0",
+                    size === "md" ? "sm:py-2" : "sm:py-1.5",
                     checked
                       ? "text-on-surface"
                       : "text-muted hover:text-on-surface",

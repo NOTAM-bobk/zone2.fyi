@@ -1489,7 +1489,7 @@ export function SettingsPanel({
           type="button"
           onClick={modal.close}
           aria-label="Close settings"
-          className="absolute right-4 top-4 z-10 grid size-10 place-items-center rounded-full border border-outline bg-surface text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:right-5 md:top-5"
+          className="absolute right-4 top-4 z-10 grid size-11 place-items-center rounded-full border border-outline bg-surface text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:right-3 max-sm:top-3 sm:size-10 md:right-5 md:top-5"
         >
           <X aria-hidden="true" className="size-4.5" strokeWidth={1.9} />
         </button>
@@ -1545,7 +1545,7 @@ export function SettingsPanel({
                         onClick={() => selectSection(entry.id)}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "flex h-10 w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 text-left text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
+                          "flex h-11 w-full items-center gap-3 whitespace-nowrap rounded-xl px-3 text-left text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring md:h-10",
                           active
                             ? "bg-surface-strong text-on-surface"
                             : "text-on-surface/80 hover:bg-surface-muted hover:text-on-surface",

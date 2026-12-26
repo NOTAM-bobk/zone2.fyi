@@ -29,10 +29,10 @@ const ADD_CHIP_CLASS =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-on-surface px-2.5 text-xs font-medium text-surface transition-[background-color,color,transform] duration-150 hover:bg-on-surface/90 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 const MOBILE_STEP_CLASS =
-  "inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40";
+  "inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40";
 
 const MOBILE_ADD_CLASS =
-  "inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-full bg-on-surface px-3.5 text-[0.8125rem] font-semibold text-surface transition-colors duration-150 hover:bg-on-surface/90 active:bg-on-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
+  "inline-flex h-11 shrink-0 items-center justify-center gap-1 rounded-full bg-on-surface px-4 text-[0.8125rem] font-semibold text-surface transition-colors duration-150 hover:bg-on-surface/90 active:bg-on-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 function AthleteSelect({
   athletes,
@@ -49,7 +49,7 @@ function AthleteSelect({
     ? value
     : COACH_ALL_ATHLETES;
   return (
-    <label className={cn("relative inline-flex h-9 min-w-0 items-center", className)}>
+    <label className={cn("relative inline-flex h-11 min-w-0 items-center sm:h-9", className)}>
       <span className="sr-only">Show activities for</span>
       <Users
         aria-hidden="true"
@@ -58,7 +58,7 @@ function AthleteSelect({
       <select
         value={selected}
         onChange={(event) => onChange(event.target.value)}
-        className="h-9 w-full min-w-0 cursor-pointer appearance-none truncate rounded-lg border border-outline-strong bg-surface pl-8 pr-8 text-base font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-sm"
+        className="h-11 w-full min-w-0 cursor-pointer appearance-none truncate rounded-lg border border-outline-strong bg-surface pl-8 pr-8 text-base font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9 sm:text-sm"
       >
         <option value={COACH_ALL_ATHLETES}>All athletes</option>
         {athletes.map((athlete) => (
@@ -114,7 +114,7 @@ export function CoachCalendarToolbar({
 
   return (
     <div className="border-b border-outline">
-      <div className="flex items-center gap-0.5 px-2 py-1.5 md:hidden">
+      <div className="flex items-center gap-0.5 px-1.5 py-1 md:hidden">
         <button
           type="button"
           onClick={() => onShiftPeriod(-1)}

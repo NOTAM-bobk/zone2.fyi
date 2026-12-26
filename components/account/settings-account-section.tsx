@@ -408,7 +408,7 @@ export function SettingsAccountSection({
                   onClick={closeDeleteDialog}
                   disabled={deleting}
                   aria-label="Close delete account dialog"
-                  className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface disabled:opacity-50"
+                  className="grid size-11 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface disabled:opacity-50 sm:size-9"
                 >
                   <X aria-hidden="true" className="size-4" />
                 </button>

@@ -215,7 +215,7 @@ function SportZoneCard({
             className={buttonClassName({
               variant: editing ? "outline" : "ghost",
               size: "sm",
-              className: "h-8 px-2.5 text-xs",
+              className: "h-11 px-3 text-xs sm:h-8 sm:px-2.5",
             })}
           >
             {editing ? (

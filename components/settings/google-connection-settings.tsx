@@ -411,7 +411,7 @@ function GoogleCalendarDisconnectDialog({
               onClick={requestClose}
               disabled={removing}
               aria-label="Close remove connection dialog"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:size-10"
             >
               <X aria-hidden="true" className="size-5" />
             </button>

@@ -111,7 +111,7 @@ function ArrowButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40"
+      className="grid size-11 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 sm:size-8"
     >
       {direction === "previous" ? (
         <ChevronLeft aria-hidden="true" className="size-4" />
@@ -140,7 +140,7 @@ function ProgressToggle({
       disabled={disabled}
       onClick={onToggle}
       className={cn(
-        "inline-flex h-8 items-center gap-2 rounded-full border border-outline-strong bg-surface pl-2.5 pr-1.5 text-xs font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
+        "inline-flex h-11 items-center gap-2 rounded-full border border-outline-strong bg-surface pl-2.5 pr-1.5 text-xs font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:h-8",
       )}
     >
       <Power
@@ -653,7 +653,7 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "relative shrink-0 rounded-t-lg px-1.5 py-2.5 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:px-3 sm:text-sm",
+                  "relative inline-flex min-h-11 shrink-0 items-center rounded-t-lg px-1.5 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:px-3 sm:text-sm",
                   selected
                     ? "text-on-surface"
                     : "text-muted hover:text-on-surface",

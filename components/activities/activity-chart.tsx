@@ -909,7 +909,7 @@ export function ActivityChart({
                 type="button"
                 onClick={onClearHighlight}
                 aria-label="Clear interval highlight"
-                className="grid size-6 place-items-center rounded-full transition-colors hover:bg-primary/15"
+                className="relative grid size-6 place-items-center rounded-full transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-primary/15"
               >
                 <X aria-hidden="true" className="size-3.5" />
               </button>
@@ -920,7 +920,7 @@ export function ActivityChart({
           type="button"
           onClick={() => applyZoom(null)}
           disabled={!zoom}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-45"
+          className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-45 sm:h-9"
         >
           <RotateCcw aria-hidden="true" className="size-3.5" />
           Reset zoom

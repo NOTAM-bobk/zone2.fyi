@@ -79,22 +79,22 @@ const TASK_CHIP_CLASS =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-outline-strong bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 const YEAR_BUTTON_CLASS =
-  "grid size-10 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 md:size-8";
+  "grid size-11 shrink-0 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 md:size-8";
 
-// Phone top bar controls: 40px round targets that clear the touch minimum.
+// Phone top bar controls: 44px round targets for a comfortable thumb tap.
 const MOBILE_STEP_CLASS =
-  "inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40";
+  "inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40";
 
 const MOBILE_ADD_CLASS =
-  "inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-full bg-on-surface px-3.5 text-[0.8125rem] font-semibold text-surface transition-colors duration-150 hover:bg-on-surface/90 active:bg-on-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
+  "inline-flex h-11 shrink-0 items-center justify-center gap-1 rounded-full bg-on-surface px-4 text-[0.8125rem] font-semibold text-surface transition-colors duration-150 hover:bg-on-surface/90 active:bg-on-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60";
 
 const MOBILE_MENU_CLASS =
-  "inline-flex size-10 shrink-0 items-center justify-center rounded-full text-on-surface transition-colors duration-150 hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex size-11 shrink-0 items-center justify-center rounded-full text-on-surface transition-colors duration-150 hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 type PickerMode = "months" | "years";
 
 const YEAR_LABEL_CLASS =
-  "tnum inline-flex h-10 min-w-0 items-center gap-1 rounded-lg px-2.5 text-sm font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-8 md:text-[13px]";
+  "tnum inline-flex h-11 min-w-0 items-center gap-1 rounded-lg px-2.5 text-sm font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-8 md:text-[13px]";
 
 /**
  * Month name button for the calendar toolbar. Click the month name to open a
@@ -265,7 +265,7 @@ export function MonthSwitcher({
         aria-controls={panelId}
         aria-label={`Switch month, ${monthLabel}`}
         title="Switch month"
-        className="inline-flex h-10 max-w-full min-w-0 items-center gap-1 rounded-full px-2.5 text-sm font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9 md:rounded-lg md:px-2 md:text-[13px]"
+        className="inline-flex h-11 max-w-full min-w-0 items-center gap-1 rounded-full px-2.5 text-sm font-semibold text-on-surface transition-colors duration-150 hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-[379px]:gap-0.5 max-[379px]:px-0.5 max-[379px]:text-[0.8125rem] md:h-9 md:rounded-lg md:px-2 md:text-[13px]"
       >
         <span className="truncate min-[380px]:hidden">
           {formatMonthShort(anchorKey)} {anchorKey.slice(0, 4)}
@@ -274,7 +274,7 @@ export function MonthSwitcher({
         <ChevronDown
           aria-hidden="true"
           className={cn(
-            "size-4 shrink-0 text-muted transition-transform duration-150 md:size-3.5",
+            "size-4 shrink-0 text-muted transition-transform duration-150 max-[379px]:size-3.5 md:size-3.5",
             open && "rotate-180",
           )}
           strokeWidth={1.75}
@@ -561,7 +561,7 @@ export function CalendarToolbar({
   return (
     <div className="border-b border-outline">
       {/* Phone bar: one compact row with period arrows, month picker, Add, and options. */}
-      <div className="flex items-center gap-0.5 px-2 py-1.5 md:hidden">
+      <div className="flex items-center gap-0.5 px-1.5 py-1 md:hidden">
         <button
           type="button"
           onClick={() => onShiftPeriod(-1)}

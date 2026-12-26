@@ -30,6 +30,7 @@ import {
   useCoachOverview,
 } from "@/hooks/use-coach";
 import { useCalendarState } from "@/hooks/use-calendar-state";
+import { usePhoneView } from "@/hooks/use-phone-view";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
@@ -450,7 +451,14 @@ export function CoachCalendarView() {
   // values fall back to today's date and the default calendar view setting.
   const { state: savedCalendarState, setState: setCalendarState } =
     useCalendarState("coach");
-  const view = savedCalendarState.view ?? preferences.defaultCalendarView;
+  const phoneView = usePhoneView();
+  // Phones open on Agenda until a view is picked, matching the athlete
+  // calendar: the month grid is too narrow to read on a phone.
+  const defaultView =
+    phoneView && preferences.defaultCalendarView === "month"
+      ? "agenda"
+      : preferences.defaultCalendarView;
+  const view = savedCalendarState.view ?? defaultView;
   const anchor = savedCalendarState.anchor ?? todayKey;
   const [athleteFilter, setAthleteFilter] = useState(COACH_ALL_ATHLETES);
   const [selectedDay, setSelectedDay] = useState<DateKey | null>(null);
