@@ -1282,14 +1282,6 @@
     padding-left: 10px;
   }
 
-  .lp .brand {
-    min-height: 44px;
-  }
-
-  .lp .btn-nav {
-    height: 44px;
-  }
-
   .lp .hero-actions {
     flex-direction: column;
     align-items: stretch;
@@ -1434,11 +1426,21 @@
 }
 
 .lp.is-enhanced [data-reveal="left"] {
-  --reveal-from: translate3d(-28px, 0, 0);
+  --reveal-from: translate3d(-24px, 0, 0);
 }
 
 .lp.is-enhanced [data-reveal="right"] {
-  --reveal-from: translate3d(28px, 0, 0);
+  --reveal-from: translate3d(24px, 0, 0);
+}
+
+@media (max-width: 760px) {
+  .lp.is-enhanced [data-reveal="left"] {
+    --reveal-from: translate3d(-14px, 0, 0);
+  }
+
+  .lp.is-enhanced [data-reveal="right"] {
+    --reveal-from: translate3d(14px, 0, 0);
+  }
 }
 
 .lp.is-enhanced [data-reveal="scale"] {
@@ -1464,7 +1466,7 @@
    and settles flat as it rises. The phone floats at its own speed and angle. */
 .lp.is-enhanced [data-tilt] {
   transform: perspective(1600px) rotateX(var(--tilt, 0deg))
-    translate3d(0, var(--parallax-y, 0px), 0) scale(calc(0.97 + var(--p, 1) * 0.03));
+    translate3d(0, var(--parallax-y, 0px), 0) scale(calc(0.97 + var(--settle, 1) * 0.03));
   transform-origin: 50% 100%;
   will-change: transform;
 }
