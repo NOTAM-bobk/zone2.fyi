@@ -81,6 +81,16 @@ export default function PrivacyPage() {
             only when you turn on name search. Your email address is never
             shown in Messages or in the public account search.
           </li>
+          <li>
+            <strong>Welcome email and Trustpilot review invitations.</strong>{" "}
+            When you create a zone2 account, zone2.fyi sends one welcome email
+            to your address through Resend. The same message is sent with
+            Trustpilot&apos;s review invitation service (invite.trustpilot.com)
+            in a hidden copy (BCC), so Trustpilot can send you an optional
+            invitation to review zone2.fyi. Resend and Trustpilot each receive
+            your email address and handle it under their own privacy terms.
+            zone2.fyi does not send marketing email.
+          </li>
         </ul>
       </LegalSection>
 
@@ -336,7 +346,8 @@ export default function PrivacyPage() {
             visitor ID. It receives the page address, page title, referrer,
             browser language, and screen size. Google Analytics runs through
             Google Tag Manager and sets{" "}
-            <code className="font-mono text-[0.9em]">_ga</code> cookies.
+            <code className="font-mono text-[0.9em]">_ga</code> cookies. The
+            Trustpilot review widget loads only when Settings is open.
           </li>
           <li>
             No logging of passwords, API keys, credentials, or health data.
@@ -372,7 +383,14 @@ export default function PrivacyPage() {
           server asks the DiceBear API for the image with a hashed seed, never
           your name or email, so DiceBear does not receive your browser&apos;s
           IP address. A custom profile icon you add stays on this device or
-          your zone2 account.
+          your zone2 account. When you create an account, zone2.fyi sends your
+          email address and a short welcome message to Resend, which delivers
+          it to you; the message is also sent in hidden copy (BCC) to
+          Trustpilot&apos;s review invitation service so Trustpilot can send
+          you an optional review invitation. When you open Settings, your
+          browser loads the Trustpilot review widget from widget.trustpilot.com;
+          Trustpilot sees your IP address and can set its own cookies. Resend
+          and Trustpilot handle data under their own privacy terms.
         </p>
       </LegalSection>
 

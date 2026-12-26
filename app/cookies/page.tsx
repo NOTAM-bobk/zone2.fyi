@@ -29,8 +29,10 @@ export default function CookiesPage() {
           chat, coaching links and messages, and any activity files you upload
           in Activity files. For analytics, zone2.fyi loads Datasite and
           Google Tag Manager (with Google Analytics). Datasite counts page
-          views without a visitor ID and respects Do Not Track. zone2.fyi does
-          not use advertising cookies.
+          views without a visitor ID and respects Do Not Track. When Settings
+          is open, a Trustpilot review widget loads from widget.trustpilot.com
+          and can set Trustpilot cookies. zone2.fyi does not use advertising
+          cookies.
         </>
       }
     >
@@ -170,7 +172,11 @@ export default function CookiesPage() {
           from the server to read tasks with due dates. When an activity route
           map is shown, tile images load from OpenStreetMap&apos;s tile server.
           That request does not include your zone2.fyi cookie, but OpenStreetMap
-          sees your IP address and the map area. Requests to intervals.icu,
+          sees your IP address and the map area. When Settings is open, a
+          Trustpilot Review Collector frame loads from widget.trustpilot.com so
+          you can review zone2.fyi on Trustpilot; it does not include your
+          zone2.fyi cookie, but Trustpilot sees your IP address and can set its
+          own cookies. Requests to intervals.icu,
           Garmin, Strava, Google, Todoist, your Garmin MCP server, and your AI
           provider are made by zone2.fyi&apos;s server, so they do not set
           cookies in your browser through zone2.fyi.

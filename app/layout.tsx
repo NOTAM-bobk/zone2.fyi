@@ -133,6 +133,12 @@ export default async function RootLayout({
           data-do-not-track="true"
           data-no-visitor-id="true"
         />
+        {/* Trustpilot TrustBox bootstrap. The review widget renders in Settings. */}
+        <script
+          async
+          nonce={nonce}
+          src="https://widget.trustpilot.com/bootstrap/v5/tp.widget.bootstrap.min.js"
+        />
       </head>
       <body className="min-h-dvh bg-background font-sans text-on-surface antialiased">
         {children}

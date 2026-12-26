@@ -17,12 +17,13 @@ describe("buildCsp", () => {
     const csp = buildCsp("TEST_NONCE", { isDev: false, isHttps: true });
 
     expect(csp).toContain(
-      "script-src 'self' 'nonce-TEST_NONCE' 'strict-dynamic'",
+      "script-src 'self' 'nonce-TEST_NONCE' 'strict-dynamic' https://widget.trustpilot.com",
     );
     const directives = csp.split("; ");
     expect(directives).toContain(
-      "script-src 'self' 'nonce-TEST_NONCE' 'strict-dynamic'",
+      "script-src 'self' 'nonce-TEST_NONCE' 'strict-dynamic' https://widget.trustpilot.com",
     );
+    expect(directives).toContain("frame-src https://widget.trustpilot.com");
     expect(csp).not.toContain("'unsafe-eval'");
     expect(directives).toContain("style-src 'self' 'nonce-TEST_NONCE'");
     expect(directives).toContain("style-src-attr 'unsafe-inline'");

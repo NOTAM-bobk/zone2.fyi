@@ -11,6 +11,7 @@ import {
 } from "@/lib/account/rules";
 import { getGoogleAuthConfig } from "@/lib/auth/google-config";
 import { provisionAccountRecords } from "@/lib/auth/provision";
+import { sendNewAccountWelcomeEmail } from "@/lib/email/welcome";
 import { supabaseAuthAdapter } from "@/lib/auth/supabase-adapter";
 import { SESSION_TTL_SECONDS } from "@/lib/session";
 
@@ -212,6 +213,11 @@ function createAuth() {
           }),
           after: async (user) => {
             await provisionAccountRecords(user);
+            try {
+              await sendNewAccountWelcomeEmail(user);
+            } catch {
+              // A welcome email failure never blocks account creation.
+            }
           },
         },
         update: {

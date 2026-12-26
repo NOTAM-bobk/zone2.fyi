@@ -53,6 +53,7 @@ import { NotificationSettings } from "@/components/settings/notification-setting
 import { ProfileIconSettings } from "@/components/settings/profile-icon-settings";
 import { ResetSettingsControl } from "@/components/settings/reset-settings-control";
 import { SettingRow } from "@/components/settings/setting-row";
+import { TrustpilotWidget } from "@/components/settings/trustpilot-widget";
 import { useSettingsModal } from "@/components/settings/settings-modal";
 import { SettingsGroup } from "@/components/settings/collapsible-section";
 import { AccentPicker } from "@/components/ui/accent-picker";
@@ -1584,6 +1585,14 @@ export function SettingsPanel({
               strokeWidth={1.75}
             />
           </a>
+          <div className="mt-3 border-t border-outline pt-3">
+            <p className="px-3 text-xs font-medium text-muted">
+              View us on Trustpilot
+            </p>
+            <div className="mt-2">
+              <TrustpilotWidget />
+            </div>
+          </div>
         </div>
       </aside>
 
@@ -1613,6 +1622,14 @@ export function SettingsPanel({
                 strokeWidth={1.75}
               />
             </a>
+            <div className="mt-5">
+              <p className="text-xs font-medium text-muted">
+                View us on Trustpilot
+              </p>
+              <div className="mt-2 max-w-sm">
+                <TrustpilotWidget />
+              </div>
+            </div>
           </div>
         </div>
       </div>
