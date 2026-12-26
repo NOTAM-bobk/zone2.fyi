@@ -16,6 +16,7 @@ export const AI_PROVIDER_IDS = [
   "deepseek",
   "together",
   "cerebras",
+  "cloudflare",
   "custom",
 ] as const;
 
@@ -35,11 +36,28 @@ export type AiProviderOption = {
   envKeys: readonly string[];
   /** Extra models to try when the selected model is retired or missing. */
   fallbackModels?: readonly string[];
+  /** Env vars that must all be set before this provider can be used. */
+  requiresEnv?: readonly string[];
+  /**
+   * Server-only provider (for example one that needs an account ID in its
+   * URL). It is never offered in the browser key form.
+   */
+  serverOnly?: boolean;
   steps: readonly string[];
 };
 
 export const AI_OPENAI_BASE_URL = "https://api.openai.com/v1";
 export const AI_OPENAI_MODEL = "gpt-4.1-mini";
+
+/** Cloudflare Workers AI OpenAI-compatible base URL for one account. */
+export function cloudflareWorkersAiBaseUrl(accountId: string | undefined): string {
+  const id = accountId?.trim() ?? "";
+  if (!id) return "";
+  return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(id)}/ai/v1`;
+}
+
+const CLOUDFLARE_AI_BASE_URL_PATTERN =
+  /^https:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/[^/]+\/ai\/v1$/;
 
 export const AI_PROVIDER_OPTIONS: readonly AiProviderOption[] = [
   {
@@ -172,6 +190,27 @@ export const AI_PROVIDER_OPTIONS: readonly AiProviderOption[] = [
     ],
   },
   {
+    id: "cloudflare",
+    label: "Cloudflare Workers AI",
+    shortLabel: "Workers AI",
+    // The real base URL includes the account ID; see cloudflareWorkersAiBaseUrl.
+    baseUrl: "",
+    defaultModel: "@cf/openai/gpt-oss-120b",
+    fallbackModels: [
+      "@cf/google/gemma-4-26b-a4b-it",
+      "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    ],
+    keyUrl: "https://dash.cloudflare.com/profile/api-tokens",
+    envKeys: ["CLOUDFLARE_AI_API_TOKEN", "WORKERS_AI_API_TOKEN"],
+    requiresEnv: ["CLOUDFLARE_ACCOUNT_ID"],
+    serverOnly: true,
+    steps: [
+      "Open the Cloudflare dashboard API tokens page and create a token with Workers AI Read access.",
+      "Copy your account ID from the Workers & Pages overview.",
+      "Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_API_TOKEN on the server, then redeploy.",
+    ],
+  },
+  {
     id: "custom",
     label: "Other (OpenAI-compatible)",
     shortLabel: "custom provider",
@@ -212,6 +251,12 @@ const PROVIDER_ALIASES: Record<string, AiProviderId> = {
   togetherai: "together",
   "together-ai": "together",
   cerebras: "cerebras",
+  cloudflare: "cloudflare",
+  cf: "cloudflare",
+  "workers-ai": "cloudflare",
+  workersai: "cloudflare",
+  "cloudflare-workers-ai": "cloudflare",
+  "cloudflare-workersai": "cloudflare",
   custom: "custom",
   other: "custom",
   "openai-compatible": "custom",
@@ -257,7 +302,9 @@ export function aiModelCandidates(config: {
   const normalized = config.baseUrl.trim().replace(/\/+$/, "").toLowerCase();
   const option = AI_PROVIDER_OPTIONS.find(
     (item) => item.baseUrl && item.baseUrl.toLowerCase() === normalized,
-  );
+  ) ?? (CLOUDFLARE_AI_BASE_URL_PATTERN.test(normalized)
+    ? getAiProviderOption("cloudflare")
+    : undefined);
   if (!option) return candidates;
   for (const name of [option.defaultModel, ...(option.fallbackModels ?? [])]) {
     if (name && !candidates.includes(name)) candidates.push(name);
@@ -345,6 +392,7 @@ export function resolveServerAiEnv(
         if (option.id === "openai" || option.id === "custom") continue;
         const key = firstEnv(env, option.envKeys);
         if (!key) continue;
+        if (!hasRequiredEnv(env, option)) continue;
         provider = option.id;
         apiKey = key;
         break;
@@ -355,9 +403,29 @@ export function resolveServerAiEnv(
   if (!provider || !apiKey) return null;
 
   const option = getAiProviderOption(provider);
-  const baseUrl = baseOverride || option.baseUrl || AI_OPENAI_BASE_URL;
+  if (!hasRequiredEnv(env, option)) return null;
+  const baseUrl =
+    baseOverride || presetBaseUrl(provider, env) || AI_OPENAI_BASE_URL;
   const model = modelOverride || option.defaultModel || AI_OPENAI_MODEL;
   return { provider, apiKey, baseUrl, model };
+}
+
+function hasRequiredEnv(
+  env: Record<string, string | undefined>,
+  option: AiProviderOption,
+): boolean {
+  return (option.requiresEnv ?? []).every((name) => Boolean(envValue(env, name)));
+}
+
+/** Provider base URL from env, including account-scoped providers. */
+function presetBaseUrl(
+  provider: AiProviderId,
+  env: Record<string, string | undefined>,
+): string {
+  if (provider === "cloudflare") {
+    return cloudflareWorkersAiBaseUrl(envValue(env, "CLOUDFLARE_ACCOUNT_ID"));
+  }
+  return getAiProviderOption(provider).baseUrl;
 }
 
 type ServerAiCredentials = Pick<ServerAiEnv, "apiKey" | "baseUrl" | "model">;
@@ -385,10 +453,10 @@ function sameServerAiConfig(
  *   Groq without extra setup.
  * - The backup is never identical to the primary (same URL, key, and model).
  */
-export function resolveServerAiBackupEnv(
+export function resolveServerAiBackupEnvs(
   env: Record<string, string | undefined> = process.env,
   primary?: ServerAiCredentials | null,
-): ServerAiEnv | null {
+): ServerAiEnv[] {
   const backupBaseOverride = envValue(env, "AI_BACKUP_BASE_URL");
   const backupModelOverride = envValue(env, "AI_BACKUP_MODEL");
   const backupKey = firstEnv(env, [
@@ -404,29 +472,69 @@ export function resolveServerAiBackupEnv(
     return {
       provider,
       apiKey,
-      baseUrl: backupBaseOverride || option.baseUrl || AI_OPENAI_BASE_URL,
+      baseUrl:
+        backupBaseOverride || presetBaseUrl(provider, env) || AI_OPENAI_BASE_URL,
       model: backupModelOverride || option.defaultModel || AI_OPENAI_MODEL,
     };
   };
 
-  let backup: ServerAiEnv | null = null;
+  const backups: ServerAiEnv[] = [];
+  const push = (candidate: ServerAiEnv | null) => {
+    if (!candidate) return;
+    if (sameServerAiConfig(candidate, primary)) return;
+    if (backups.some((existing) => sameServerAiConfig(existing, candidate))) {
+      return;
+    }
+    backups.push(candidate);
+  };
 
+  // 1. Explicit backup: AI_BACKUP_PROVIDER with AI_BACKUP_API_KEY, or
+  //    AI_BACKUP_API_KEY alone (provider detected from the key prefix).
+  let explicit: ServerAiEnv | null = null;
   if (configuredProvider) {
     const option = getAiProviderOption(configuredProvider);
     const key = backupKey || firstEnv(env, option.envKeys);
-    if (key) backup = build(configuredProvider, key);
+    if (key && hasRequiredEnv(env, option)) {
+      explicit = build(configuredProvider, key);
+    }
   } else if (backupKey) {
     const provider = detectAiProviderFromKey(backupKey) ?? "openai";
-    backup = build(provider, backupKey);
+    explicit = build(provider, backupKey);
+  }
+  push(explicit);
+
+  // 2. Automatic Groq backup when GROQ_API_KEY is set.
+  const groqKey = firstEnv(env, getAiProviderOption("groq").envKeys);
+  if (groqKey) push(build("groq", groqKey));
+
+  // 3. Automatic Cloudflare Workers AI backup when the account ID and AI
+  //    token are both set. Server-only: the account base URL stays hidden.
+  const cloudflareOption = getAiProviderOption("cloudflare");
+  const cloudflareKey = firstEnv(env, cloudflareOption.envKeys);
+  const cloudflareBase = cloudflareWorkersAiBaseUrl(
+    envValue(env, "CLOUDFLARE_ACCOUNT_ID"),
+  );
+  if (cloudflareKey && cloudflareBase) {
+    push({
+      provider: "cloudflare",
+      apiKey: cloudflareKey,
+      baseUrl: cloudflareBase,
+      model: cloudflareOption.defaultModel || AI_OPENAI_MODEL,
+    });
   }
 
-  if (!backup) {
-    const groqKey = firstEnv(env, getAiProviderOption("groq").envKeys);
-    if (groqKey) backup = build("groq", groqKey);
-  }
+  return backups;
+}
 
-  if (!backup || sameServerAiConfig(backup, primary)) return null;
-  return backup;
+/**
+ * First backup AI provider from env vars, kept for callers that need one.
+ * See resolveServerAiBackupEnvs for the ordered list.
+ */
+export function resolveServerAiBackupEnv(
+  env: Record<string, string | undefined> = process.env,
+  primary?: ServerAiCredentials | null,
+): ServerAiEnv | null {
+  return resolveServerAiBackupEnvs(env, primary)[0] ?? null;
 }
 
 /** True when the deployment env has a usable AI key or backup key. */
@@ -435,6 +543,6 @@ export function hasServerAiKey(
 ): boolean {
   return (
     resolveServerAiEnv(env) !== null ||
-    resolveServerAiBackupEnv(env) !== null
+    resolveServerAiBackupEnvs(env).length > 0
   );
 }

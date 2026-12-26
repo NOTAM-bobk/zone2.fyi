@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
+import { usePreferences } from "@/components/providers/preferences-provider";
+import { useActivityVisibilities } from "@/hooks/use-activity-visibility";
 import { useCoachOverview } from "@/hooks/use-coach";
 import { apiJson } from "@/lib/api-client";
 import type { CoachActivityShareItem } from "@/lib/coach/rules";
@@ -10,6 +12,9 @@ import type { ActivitySummary } from "@/lib/intervals/types";
  * Shares recent activity summaries with the athlete's accepted coaches so the
  * coach calendar can show completed activities. Only the summary is sent:
  * name, sport, start time, distance, moving time, heart rate, and load.
+ *
+ * Each activity follows its own visibility choice, or the Settings default
+ * when it was never changed. Activities set to "Just me" are never sent.
  *
  * The send is quiet and idempotent: it runs when the athlete has an accepted
  * coach and the payload changed since the last successful send.
@@ -83,13 +88,38 @@ export function useCoachActivityShare({
 }) {
   const overviewQuery = useCoachOverview(enabled);
   const hasCoach = (overviewQuery.data?.coaches.length ?? 0) > 0;
+  const { preferences } = usePreferences();
+  const defaultVisibility = preferences.defaultActivityVisibility;
+
+  const candidateIds = useMemo(
+    () => activities.map((activity) => activity.id).filter(Boolean),
+    [activities],
+  );
+  const visibilitiesQuery = useActivityVisibilities(
+    candidateIds,
+    enabled && hasCoach,
+  );
+  const visibilities = visibilitiesQuery.data?.available
+    ? visibilitiesQuery.data.visibilities
+    : null;
+  const visibilitiesLoading =
+    enabled && hasCoach && visibilitiesQuery.isLoading;
 
   const payload = useMemo(() => {
     if (!enabled || !hasCoach) return null;
+    // Wait for saved choices before sending so a "Just me" activity is not
+    // shared while its visibility is still loading. If the lookup is not
+    // available, a "Just me" default shares nothing.
+    if (visibilitiesLoading) return null;
+    if (!visibilities && defaultVisibility === "self") return null;
     const seen = new Set<string>();
     const items: CoachActivityShareItem[] = [];
     for (const activity of activities) {
       if (!activity.id || seen.has(activity.id)) continue;
+      const visibility = visibilities
+        ? (visibilities[activity.id] ?? defaultVisibility)
+        : defaultVisibility;
+      if (visibility === "self") continue;
       const item = toShareItem(activity);
       if (!item) continue;
       seen.add(activity.id);
@@ -104,7 +134,14 @@ export function useCoachActivityShare({
     );
     const json = JSON.stringify(items);
     return { items, digest: digestOf(json) };
-  }, [activities, enabled, hasCoach]);
+  }, [
+    activities,
+    defaultVisibility,
+    enabled,
+    hasCoach,
+    visibilities,
+    visibilitiesLoading,
+  ]);
 
   useEffect(() => {
     if (!payload) return;

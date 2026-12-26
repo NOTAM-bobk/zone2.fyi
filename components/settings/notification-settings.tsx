@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { LoaderCircle, Send } from "lucide-react";
 import { CollapsibleSection } from "@/components/settings/collapsible-section";
 import { SettingRow } from "@/components/settings/setting-row";
@@ -8,39 +8,25 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-
-type BrowserPermission = NotificationPermission | "unsupported" | "unknown";
+import { useNotificationPermission } from "@/hooks/use-notification-permission";
+import {
+  getBrowserNotificationPermission,
+  requestBrowserNotificationPermission,
+  showBrowserNotification,
+} from "@/lib/browser-notifications";
 
 type Notice = { tone: "success" | "error" | "info"; text: string };
 
-function getPermissionSnapshot(): BrowserPermission {
-  if (typeof window === "undefined" || !("Notification" in window)) {
-    return "unsupported";
-  }
-  return Notification.permission;
-}
-
-function getPermissionServerSnapshot(): BrowserPermission {
-  return "unknown";
-}
-
-function subscribePermission(): () => void {
-  return () => {};
-}
-
 export function NotificationSettings() {
   const { preferences, setPreference } = usePreferences();
-  const permission = useSyncExternalStore(
-    subscribePermission,
-    getPermissionSnapshot,
-    getPermissionServerSnapshot,
-  );
+  const permission = useNotificationPermission();
   const [requesting, setRequesting] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
+  // The native browser prompt opens only from this user click, never on load.
   async function requestAndEnable() {
     setNotice(null);
-    if (typeof window === "undefined" || !("Notification" in window)) {
+    if (getBrowserNotificationPermission() === "unsupported") {
       setNotice({
         tone: "error",
         text: "This browser does not support notifications.",
@@ -49,10 +35,7 @@ export function NotificationSettings() {
     }
     setRequesting(true);
     try {
-      const result =
-        Notification.permission === "granted"
-          ? "granted"
-          : await Notification.requestPermission();
+      const result = await requestBrowserNotificationPermission();
       if (result === "granted") {
         setPreference({ notificationsEnabled: true });
         setNotice({
@@ -64,6 +47,11 @@ export function NotificationSettings() {
         setNotice({
           tone: "error",
           text: "Notifications are blocked. Allow notifications for this site in your browser settings, then turn them on again.",
+        });
+      } else if (result === "unsupported") {
+        setNotice({
+          tone: "error",
+          text: "This browser does not support notifications.",
         });
       } else {
         setPreference({ notificationsEnabled: false });
@@ -91,29 +79,26 @@ export function NotificationSettings() {
     void requestAndEnable();
   }
 
-  function sendTestNotification() {
-    if (
-      typeof Notification === "undefined" ||
-      Notification.permission !== "granted"
-    ) {
-      return;
-    }
-    try {
-      new Notification("zone2.fyi notifications are on", {
+  async function sendTestNotification() {
+    setNotice(null);
+    const shown = await showBrowserNotification(
+      "zone2.fyi notifications are on",
+      {
         body: "You will get updates for activities, reminders, notes, and planned sessions.",
-        icon: "/icons/icon-192.png",
         tag: "mytempo-test",
-      });
-      setNotice({
-        tone: "success",
-        text: "Test notification sent. Check your device notifications.",
-      });
-    } catch {
-      setNotice({
-        tone: "error",
-        text: "The browser did not show the test notification.",
-      });
-    }
+      },
+    );
+    setNotice(
+      shown
+        ? {
+            tone: "success",
+            text: "Test notification sent. Check your device notifications.",
+          }
+        : {
+            tone: "error",
+            text: "The browser did not show the test notification. Allow notifications for this site, then try again.",
+          },
+    );
   }
 
   const enabled = preferences.notificationsEnabled;
@@ -129,7 +114,7 @@ export function NotificationSettings() {
   return (
     <CollapsibleSection
       title="Browser notifications"
-      description="Get browser notifications on this device for new activities, planned sessions, notes, and reminders. Notifications arrive while zone2.fyi is open in a tab."
+      description="Get browser notifications on this device for new activities, planned sessions, notes, and reminders. Notifications arrive while zone2.fyi is open in a tab. Your browser asks for permission only when you turn notifications on."
     >
       <div className="divide-y divide-outline">
         <SettingRow
@@ -155,7 +140,7 @@ export function NotificationSettings() {
             </InlineAlert>
           ) : null}
 
-          {enabled && permission === "denied" ? (
+          {permission === "denied" ? (
             <InlineAlert tone="error">
               Notifications are blocked for this site. Allow notifications in
               your browser settings, then turn Send notifications off and on
@@ -186,20 +171,13 @@ export function NotificationSettings() {
               </p>
               <button
                 type="button"
-                onClick={sendTestNotification}
+                onClick={() => void sendTestNotification()}
                 className={buttonClassName({ variant: "outline", size: "sm" })}
               >
                 <Send aria-hidden="true" className="size-3.5" />
                 Send test notification
               </button>
             </div>
-          ) : null}
-
-          {!enabled && permission === "denied" ? (
-            <InlineAlert tone="info">
-              Notifications are blocked for this site in your browser settings.
-              Allow them there before you turn notifications on.
-            </InlineAlert>
           ) : null}
 
           {requesting ? (

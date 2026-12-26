@@ -22,6 +22,7 @@ import { ActivityAllFields } from "@/components/activities/activity-all-fields";
 import { ActivityIntervalStrip } from "@/components/activities/activity-interval-strip";
 import { ActivityCustomMetricsPanel } from "@/components/activities/activity-custom-metrics-panel";
 import { ActivityNotesPanel } from "@/components/activities/activity-notes-panel";
+import { ActivityVisibilityMenu } from "@/components/activities/activity-visibility-menu";
 import { ActivityIntervals } from "@/components/activities/activity-intervals";
 import { ActivityOverlayPanel } from "@/components/activities/activity-overlay-panel";
 import { ActivityGearCard } from "@/components/activities/activity-gear-card";
@@ -43,6 +44,7 @@ import {
   useActivityStreams,
 } from "@/hooks/use-activity-detail";
 import { useUpdateActivity } from "@/hooks/use-activity-notes";
+import { useActivityVisibility } from "@/hooks/use-activity-visibility";
 import { useSavedActivities } from "@/hooks/use-saved-activities";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
@@ -335,6 +337,10 @@ export function ActivityDetailView({
   const savedActivities = useSavedActivities();
   const detail = detailQuery.data;
   const enabled = Boolean(detail && !detail.limited);
+  const visibilityQuery = useActivityVisibility(
+    activityId,
+    enabled && !readOnly,
+  );
   const intervalsQuery = useActivityIntervals(activityId, enabled);
   const streamsQuery = useActivityStreams(activityId, enabled);
 
@@ -469,7 +475,15 @@ export function ActivityDetailView({
       if (!navigator.clipboard?.writeText) {
         throw new Error("Clipboard is not available.");
       }
-      await navigator.clipboard.writeText(window.location.href);
+      // When the activity is shared with "Anyone with link", Copy link copies
+      // the public share link. Otherwise it copies this page.
+      const sharePath =
+        visibilityQuery.data?.visibility === "link"
+          ? visibilityQuery.data.sharePath
+          : null;
+      await navigator.clipboard.writeText(
+        sharePath ? `${window.location.origin}${sharePath}` : window.location.href,
+      );
       setCopyState("copied");
     } catch {
       setCopyState("error");
@@ -644,6 +658,15 @@ export function ActivityDetailView({
           </Link>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            {!detail.limited ? (
+              <ActivityVisibilityMenu
+                activityId={activityId}
+                detail={detail}
+                activityName={detail.name}
+                activityDate={detail.startDateLocal ?? detail.startDate ?? ""}
+                readOnly={readOnly}
+              />
+            ) : null}
             {!detail.limited ? (
               <button
                 type="button"

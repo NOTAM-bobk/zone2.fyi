@@ -38,6 +38,7 @@ describe("preferences", () => {
       progressEnabled: false,
       progressInlineBadges: false,
       streakEnabled: true,
+      defaultActivityVisibility: "coach",
       notificationsEnabled: false,
       notifyActivities: true,
       notifyPlanned: true,
@@ -103,6 +104,7 @@ describe("preferences", () => {
       progressEnabled: false,
       progressInlineBadges: true,
       streakEnabled: false,
+      defaultActivityVisibility: "coach",
       notificationsEnabled: true,
       notifyActivities: false,
       notifyPlanned: false,
@@ -145,6 +147,7 @@ describe("preferences", () => {
       progressEnabled: false,
       progressInlineBadges: false,
       streakEnabled: true,
+      defaultActivityVisibility: "coach",
       notificationsEnabled: false,
       notifyActivities: true,
       notifyPlanned: true,
@@ -233,6 +236,14 @@ describe("preferences", () => {
     ).toBe(true);
     expect(
       preferencesPatchSchema.safeParse({ background: "neon" }).success,
+    ).toBe(false);
+    expect(
+      preferencesPatchSchema.safeParse({ defaultActivityVisibility: "self" })
+        .success,
+    ).toBe(true);
+    expect(
+      preferencesPatchSchema.safeParse({ defaultActivityVisibility: "bogus" })
+        .success,
     ).toBe(false);
     expect(
       getNavUnavailableReason(

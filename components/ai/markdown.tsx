@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, memo, type ReactNode } from "react";
 
 /**
  * Small, safe Markdown renderer for AI replies. Supports headings, lists,
@@ -165,7 +165,11 @@ function parseBlocks(content: string): Block[] {
   return blocks;
 }
 
-export function Markdown({
+/**
+ * Memoized so unchanged messages in the chat list do not re-parse their
+ * Markdown while another message streams.
+ */
+export const Markdown = memo(function Markdown({
   content,
   className,
 }: {
@@ -235,4 +239,4 @@ export function Markdown({
       })}
     </div>
   );
-}
+});

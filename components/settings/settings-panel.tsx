@@ -33,6 +33,10 @@ import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { ComingSoonSources } from "@/components/connect/coming-soon-sources";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import {
+  ACTIVITY_VISIBILITY_OPTIONS,
+  type ActivityVisibility,
+} from "@/lib/activity-visibility";
 import { AppSupportSettings } from "@/components/settings/app-support-settings";
 import { ConnectionKeySettings } from "@/components/settings/connection-key-settings";
 import {
@@ -241,7 +245,8 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         id: "offline",
         label: "Offline & privacy",
         icon: ShieldCheck,
-        keywords: "offline snapshot privacy data device",
+        keywords:
+          "offline snapshot privacy data device activity visibility default just me coach anyone link share",
       },
     ],
   },
@@ -1361,6 +1366,28 @@ export function SettingsPanel({
       case "offline":
         return (
           <>
+            <SettingsGroup
+              title="Activity visibility"
+              description="Who can see a new activity until you pick a different choice at the top of its page."
+            >
+              <SettingRow
+                labelId="default-activity-visibility-label"
+                title="Default visibility"
+                description="Just me keeps an activity private. Me and coach shares it with your accepted coaches. Anyone with link adds a public summary link. You can change each activity on its page."
+                control={
+                  <SegmentedControl<ActivityVisibility>
+                    name="defaultActivityVisibility"
+                    labelledBy="default-activity-visibility-label"
+                    value={preferences.defaultActivityVisibility}
+                    options={ACTIVITY_VISIBILITY_OPTIONS}
+                    onChange={(value) =>
+                      setPreference({ defaultActivityVisibility: value })
+                    }
+                  />
+                }
+              />
+            </SettingsGroup>
+
             <SettingsGroup
               title="Offline"
               description="Keep a read-only calendar and fitness summary on this device when you are offline."

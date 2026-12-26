@@ -24,7 +24,8 @@ export default function PrivacyPage() {
         <>
           zone2.fyi uses a zone2 account that you create with email and
           password or with Gmail (Google sign-in). Your account saves settings,
-          Progress, Athlete Brain, Automation, activity notes, profile icon,
+          Progress, Athlete Brain, Automation, activity notes, activity
+          visibility choices, profile icon,
           copies of calendar events you add or edit, coaching links and
           plans, saved connection keys, and Zone2 Group messages. Connection
           keys are encrypted and saved to your account by default so they load
@@ -214,6 +215,25 @@ export default function PrivacyPage() {
             whose request you accepted. Name and description edits for Garmin
             activities are stored in the same row. Deleting your account
             removes these rows.
+          </li>
+          <li>
+            <strong>Activity visibility and share links.</strong> Who can see
+            an activity, its share link, and the headline summary on that link
+            (name, sport, start time, distance, moving time, elevation gain,
+            average heart rate, average power, and training load) are stored in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_activity_visibility
+            </code>
+            . Activities set to &quot;Just me&quot; stay private and are hidden
+            from coach calendars and coach notes. &quot;Me and coach&quot; shares
+            the summary with coaches whose request you accepted. &quot;Anyone
+            with link&quot; lets anyone who has the random link open a public
+            summary page at <code className="font-mono text-[0.9em]">/shared/activity/&lt;token&gt;</code>{" "}
+            with those numbers and your public display name (or &quot;Zone2
+            athlete&quot;). Streams, notes, descriptions, and account details are
+            never shown there. Changing the activity away from &quot;Anyone
+            with link&quot; disables the old link. Deleting your account removes
+            these rows.
           </li>
           <li>
             All of these account tables have row-level security enabled with no

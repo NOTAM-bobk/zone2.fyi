@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { useNotificationPermission } from "@/hooks/use-notification-permission";
 import { fetchCalendarData } from "@/hooks/use-calendar-data";
 import { useImportedCalendar } from "@/hooks/use-imported-calendar";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
+import { showBrowserNotification } from "@/lib/browser-notifications";
 import { toImportedCalendarEvent } from "@/lib/calendar-import";
 import { addDays } from "@/lib/date-keys";
 import {
@@ -17,27 +19,14 @@ import {
   serializeNotifiedMap,
 } from "@/lib/notifications";
 
-type BrowserPermission = NotificationPermission | "unsupported" | "unknown";
-
-function getPermissionSnapshot(): BrowserPermission {
-  if (typeof window === "undefined" || !("Notification" in window)) {
-    return "unsupported";
-  }
-  return Notification.permission;
-}
-
-function getPermissionServerSnapshot(): BrowserPermission {
-  return "unknown";
-}
-
-function subscribePermission(): () => void {
-  return () => {};
-}
-
 /**
  * Sends browser notifications on this device when notifications are on in
  * Settings and the browser has given permission. Checks calendar data when
  * the app loads, when the tab regains focus, and every minute while open.
+ *
+ * This watcher never asks the browser for permission: the native prompt
+ * opens only when the athlete turns notifications on in Settings or in the
+ * Notifications panel.
  */
 export function NotificationWatcher({ enabled }: { enabled: boolean }) {
   const { preferences } = usePreferences();
@@ -45,11 +34,7 @@ export function NotificationWatcher({ enabled }: { enabled: boolean }) {
   const unitSystem = useUnitSystem();
   const router = useRouter();
   const { calendar } = useImportedCalendar();
-  const permission = useSyncExternalStore(
-    subscribePermission,
-    getPermissionSnapshot,
-    getPermissionServerSnapshot,
-  );
+  const permission = useNotificationPermission();
   const notificationsOn = enabled && preferences.notificationsEnabled;
 
   const active =
@@ -129,30 +114,18 @@ export function NotificationWatcher({ enabled }: { enabled: boolean }) {
       }
     }
 
-    if (
-      result.notifications.length === 0 ||
-      typeof Notification === "undefined" ||
-      Notification.permission !== "granted"
-    ) {
-      return;
-    }
+    if (result.notifications.length === 0) return;
 
     for (const item of result.notifications) {
-      try {
-        const notification = new Notification(item.title, {
-          body: item.body,
-          tag: item.key,
-          icon: "/icons/icon-192.png",
-          data: { url: item.url },
-        });
-        notification.onclick = () => {
+      void showBrowserNotification(item.title, {
+        body: item.body,
+        tag: item.key,
+        data: { url: item.url },
+        onClick: () => {
           window.focus();
           router.push(item.url);
-          notification.close();
-        };
-      } catch {
-        // Some browsers only allow notifications from a service worker.
-      }
+        },
+      });
     }
   }, [
     active,
