@@ -17,7 +17,7 @@ import { readSessionFromCookies } from "@/lib/session-server";
 
 const SITE_TITLE = "zone2.fyi — A cleaner, data-heavy alternative to intervals.icu";
 const SITE_DESCRIPTION =
-  "zone2.fyi is the intervals.icu alternative for runners, riders and triathletes: the same deep analysis, planning and recovery, in one calm, data-heavy week. Free in Beta.";
+  "zone2.fyi is the intervals.icu alternative for runners, riders and triathletes: the same deep analysis, planning and recovery, in one clean, data-heavy week. Free in Beta.";
 
 // The landing page always uses the white surface, so its browser chrome and
 // native controls match it even when the app theme is dark.

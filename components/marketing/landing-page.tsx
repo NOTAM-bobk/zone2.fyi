@@ -131,7 +131,7 @@ const COMPARE_ROWS = [
   },
   {
     label: "Interface",
-    zone2: "One calm, data-heavy training week",
+    zone2: "One clean, data-heavy training week",
     other: "Deep, spread across many pages",
   },
   {
@@ -148,7 +148,7 @@ const FAQS = [
   },
   {
     q: "Is zone2.fyi an alternative to intervals.icu?",
-    a: "Yes. zone2.fyi gives you the features you rely on in intervals.icu — fitness, fatigue and form, activity analysis, calendar planning, a workout builder and chat — in a calmer, more data-heavy workspace that is easy to use. Connect your intervals.icu account to bring your data with you, or use Garmin Connect directly.",
+    a: "Yes. zone2.fyi gives you the features you rely on in intervals.icu — fitness, fatigue and form, activity analysis, calendar planning, a workout builder and chat — in a cleaner, more data-heavy workspace that is easy to use. Connect your intervals.icu account to bring your data with you, or use Garmin Connect directly.",
   },
   {
     q: "Does zone2.fyi have the same features as intervals.icu?",
@@ -324,7 +324,7 @@ export function LandingPage() {
           <div className="wrap">
             <h1 id="hero-title" className="hero-title rise">
               <span className="lead">Every metric you train on.</span>{" "}
-              <span className="tail">In one calm, data&#8209;heavy week.</span>
+              <span className="tail">In one clean, data&#8209;heavy week.</span>
             </h1>
 
             <p className="hero-sub rise" style={{ animationDelay: "0.12s" }}>
@@ -497,7 +497,7 @@ export function LandingPage() {
             <div className="section-head">
               <h2 id="compare-title" className="statement">
                 <span className="lead">Same depth.</span>{" "}
-                <span className="tail">Calmer surface.</span>
+                <span className="tail">Cleaner surface.</span>
               </h2>
               <p className="section-sub">
                 If you have outgrown a basic training log but find intervals.icu busy, zone2.fyi
