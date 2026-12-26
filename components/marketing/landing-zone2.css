@@ -315,7 +315,7 @@
   color: var(--ink-muted);
   transition:
     color 0.2s var(--ease),
-    background-color 0.2s var(--ease);
+    background 0.2s var(--ease);
 }
 
 .lp .nav-links a:hover {
@@ -1391,13 +1391,55 @@
 
 /* ---------- Scroll effects ---------- */
 
+/* Nav tightens once the page moves. */
+.lp.is-enhanced .nav-shell {
+  transition: transform 0.4s var(--ease);
+}
+
+.lp.is-enhanced .nav {
+  transition:
+    height 0.4s var(--ease),
+    background-color 0.4s var(--ease),
+    box-shadow 0.4s var(--ease);
+}
+
+.lp.is-enhanced.is-scrolled .nav-shell {
+  transform: translateY(-4px);
+}
+
+.lp.is-enhanced.is-scrolled .nav {
+  height: 48px;
+  background: rgba(250, 249, 245, 0.88);
+  box-shadow:
+    0 12px 34px rgba(20, 20, 19, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* Reveals: each element eases in from --reveal-from and resets on .is-in. */
 .lp.is-enhanced [data-reveal] {
   opacity: 0;
-  transform: translate3d(0, 26px, 0);
+  transform: var(--reveal-from, translate3d(0, 26px, 0));
   transition:
     opacity 0.9s var(--ease),
     transform 0.9s var(--ease);
   transition-delay: var(--reveal-delay, 0ms);
+}
+
+.lp.is-enhanced [data-reveal="left"] {
+  --reveal-from: translate3d(-28px, 0, 0);
+}
+
+.lp.is-enhanced [data-reveal="right"] {
+  --reveal-from: translate3d(28px, 0, 0);
+}
+
+.lp.is-enhanced [data-reveal="scale"] {
+  --reveal-from: scale(0.955);
+}
+
+.lp.is-enhanced [data-reveal="row"] {
+  --reveal-from: translate3d(-14px, 0, 0);
+  transition-duration: 0.6s;
 }
 
 .lp.is-enhanced [data-reveal].is-in {
@@ -1408,6 +1450,26 @@
 .lp.is-enhanced [data-parallax] {
   transform: translate3d(0, var(--parallax-y, 0px), 0);
   will-change: transform;
+}
+
+/* Hero preview: the shot tilts back in 3D while it sits low in the viewport
+   and settles flat as it rises. The phone floats at its own speed and angle. */
+.lp.is-enhanced [data-tilt] {
+  transform: perspective(1600px) rotateX(var(--tilt, 0deg))
+    translate3d(0, var(--parallax-y, 0px), 0) scale(calc(0.97 + var(--p, 1) * 0.03));
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+.lp.is-enhanced .phone-hero {
+  transform: translate3d(0, calc(var(--parallax-y, 0px) * -0.8), 0)
+    rotate(calc(var(--tilt, 0deg) * -0.55));
+  will-change: transform;
+}
+
+/* Headings: every word lights up from a faint grey as the heading climbs in. */
+.lp.is-enhanced [data-scrub-text] .sw {
+  opacity: clamp(0.16, calc((var(--p, 1) * (var(--n, 1) + 1) - var(--i, 0)) * 1.35), 1);
 }
 
 .lp.is-enhanced .bento > [data-reveal]:nth-child(2) {
@@ -1426,8 +1488,58 @@
   --reveal-delay: 260ms;
 }
 
+/* Bento screenshots settle from a slight zoom inside their frames. */
+.lp.is-enhanced .tile[data-reveal] .shot img {
+  transform: scale(1.06);
+  transition: transform 1.4s var(--ease);
+}
+
+.lp.is-enhanced .tile[data-reveal].is-in .shot img {
+  transform: none;
+}
+
+.lp.is-enhanced .section-head .section-sub {
+  --reveal-delay: 120ms;
+}
+
+/* Feature list: each hairline draws across while its text rises. */
+.lp.is-enhanced .feature-list > [data-reveal] {
+  position: relative;
+  border-top-color: transparent;
+}
+
+.lp.is-enhanced .feature-list > [data-reveal]::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: var(--hairline);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 1.15s var(--ease);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.lp.is-enhanced .feature-list > [data-reveal].is-in::before {
+  transform: scaleX(1);
+}
+
 .lp.is-enhanced .feature-list > [data-reveal]:nth-child(2n) {
   --reveal-delay: 70ms;
+}
+
+/* Compare: rows slide in one by one as they enter, then the tick pops. */
+.lp.is-enhanced [data-reveal="row"] .cell-mark svg {
+  opacity: 0;
+  transform: scale(0.3);
+  transition:
+    opacity 0.35s var(--ease) 0.15s,
+    transform 0.55s cubic-bezier(0.2, 1.45, 0.35, 1) 0.15s;
+}
+
+.lp.is-enhanced [data-reveal="row"].is-in .cell-mark svg {
+  opacity: 1;
+  transform: none;
 }
 
 .lp.is-enhanced .band-shot {
@@ -1522,8 +1634,31 @@
     transition: none;
   }
 
-  .lp.is-enhanced [data-parallax] {
+  .lp.is-enhanced [data-parallax],
+  .lp.is-enhanced [data-tilt],
+  .lp.is-enhanced .phone-hero,
+  .lp.is-enhanced .tile[data-reveal] .shot img {
     transform: none;
+  }
+
+  .lp.is-enhanced [data-scrub-text] .sw {
+    opacity: 1;
+  }
+
+  .lp.is-enhanced .feature-list > [data-reveal]::before {
+    transform: none;
+    transition: none;
+  }
+
+  .lp.is-enhanced [data-reveal="row"] .cell-mark svg {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .lp.is-enhanced .nav,
+  .lp.is-enhanced .nav-shell {
+    transition: none;
   }
 
   .lp.is-enhanced .stack-panel {
