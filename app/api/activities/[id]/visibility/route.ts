@@ -160,6 +160,7 @@ export async function PUT(request: NextRequest, context: RouteContext) {
       activityName,
       activityDate,
       summary,
+      units: parsed.data.units ?? "metric",
     });
 
     // Keep the coach calendar in step. A missing coaching table or summary

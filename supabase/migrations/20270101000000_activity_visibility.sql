@@ -28,6 +28,7 @@ create table if not exists public.mytempo_activity_visibility (
   average_heart_rate double precision check (average_heart_rate is null or average_heart_rate >= 0),
   average_watts double precision check (average_watts is null or average_watts >= 0),
   training_load double precision check (training_load is null or training_load >= 0),
+  units text not null default 'metric' check (units in ('metric', 'imperial')),
   updated_at timestamptz not null default now(),
   primary key (account_id, activity_id)
 );

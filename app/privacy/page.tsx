@@ -220,7 +220,8 @@ export default function PrivacyPage() {
             <strong>Activity visibility and share links.</strong> Who can see
             an activity, its share link, and the headline summary on that link
             (name, sport, start time, distance, moving time, elevation gain,
-            average heart rate, average power, and training load) are stored in{" "}
+            average heart rate, average power, training load, and your unit
+            choice) are stored in{" "}
             <code className="font-mono text-[0.9em]">
               mytempo_activity_visibility
             </code>

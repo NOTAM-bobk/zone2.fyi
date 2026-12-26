@@ -18,6 +18,7 @@ import { getSportGroup, getSportLabel } from "@/lib/sports";
 import {
   formatDistanceShort,
   formatDurationShort,
+  formatElevation,
   formatPace,
   formatSpeed,
 } from "@/lib/units";
@@ -74,21 +75,22 @@ function buildStats(activity: PublicSharedActivity) {
   const group = getSportGroup(activity.type);
   const distance = activity.distanceMeters;
   const time = activity.movingTimeSeconds;
+  const units = activity.units;
 
   if (time !== null && time > 0) {
     stats.push({ label: "Moving time", value: formatDurationShort(time) });
   }
   if (distance !== null && distance > 0) {
-    stats.push({ label: "Distance", value: formatDistanceShort(distance, "metric") });
+    stats.push({ label: "Distance", value: formatDistanceShort(distance, units) });
   }
   if (time !== null && time > 0 && distance !== null && distance > 0) {
     if (group === "run" || group === "walk") {
       stats.push({
         label: "Pace",
-        value: formatPace(time / (distance / 1_000), "metric"),
+        value: formatPace(time / (distance / 1_000), units),
       });
     } else if (group === "ride") {
-      stats.push({ label: "Average speed", value: formatSpeed(distance / time, "metric") });
+      stats.push({ label: "Average speed", value: formatSpeed(distance / time, units) });
     }
   }
   if (activity.averageHeartRate !== null && activity.averageHeartRate > 0) {
@@ -112,7 +114,7 @@ function buildStats(activity: PublicSharedActivity) {
   if (activity.elevationGainMeters !== null && activity.elevationGainMeters > 0) {
     stats.push({
       label: "Elevation gain",
-      value: `${Math.round(activity.elevationGainMeters)} m`,
+      value: formatElevation(activity.elevationGainMeters, units),
     });
   }
   return stats;

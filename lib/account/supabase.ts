@@ -12,6 +12,7 @@ import {
   DEFAULT_ACTIVITY_VISIBILITY,
   SHARE_TOKEN_PATTERN,
   type ActivityShareSummary,
+  type ActivityUnits,
   type ActivityVisibility,
   type PublicSharedActivity,
 } from "@/lib/activity-visibility";
@@ -843,6 +844,7 @@ type ActivityVisibilityRow = {
   average_heart_rate?: unknown;
   average_watts?: unknown;
   training_load?: unknown;
+  units?: unknown;
   updated_at?: unknown;
 };
 
@@ -954,6 +956,7 @@ export async function saveActivityVisibility(input: {
   activityName: string;
   activityDate: string;
   summary: ActivityShareSummary | null;
+  units: ActivityUnits;
 }): Promise<ActivityVisibilityRecord> {
   const now = new Date().toISOString();
   let shareToken: string | null = null;
@@ -981,6 +984,7 @@ export async function saveActivityVisibility(input: {
       average_heart_rate: asNonNegative(summary?.averageHeartRate),
       average_watts: asNonNegative(summary?.averageWatts),
       training_load: asNonNegative(summary?.trainingLoad),
+      units: input.units,
       updated_at: now,
     },
   });
@@ -1005,7 +1009,7 @@ export async function getSharedActivityByToken(
     {
       query: {
         select:
-          "account_id,activity_name,activity_date,activity_type,start_date_local,distance_meters,moving_time_seconds,elevation_gain_meters,average_heart_rate,average_watts,training_load",
+          "account_id,activity_name,activity_date,activity_type,start_date_local,distance_meters,moving_time_seconds,elevation_gain_meters,average_heart_rate,average_watts,training_load,units",
         share_token: `eq.${token}`,
         visibility: "eq.link",
         limit: "1",
@@ -1048,6 +1052,7 @@ export async function getSharedActivityByToken(
     averageHeartRate: asNonNegative(row.average_heart_rate),
     averageWatts: asNonNegative(row.average_watts),
     trainingLoad: asNonNegative(row.training_load),
+    units: row.units === "imperial" ? "imperial" : "metric",
     athleteName,
   };
 }

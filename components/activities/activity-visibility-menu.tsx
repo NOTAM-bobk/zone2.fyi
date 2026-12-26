@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { useUnitSystem } from "@/hooks/use-unit-system";
 import { buttonClassName } from "@/components/ui/button";
 import {
   activityVisibilityLabel,
@@ -86,6 +87,7 @@ export function ActivityVisibilityMenu({
   readOnly?: boolean;
 }) {
   const { preferences } = usePreferences();
+  const units = useUnitSystem();
   const defaultVisibility = preferences.defaultActivityVisibility;
   const visibilityQuery = useActivityVisibility(activityId, !readOnly);
   const saveVisibility = useSaveActivityVisibility(activityId);
@@ -209,6 +211,7 @@ export function ActivityVisibilityMenu({
         activityName: activityName.trim().slice(0, 160) || "Activity",
         activityDate: activityDate.trim().slice(0, 40),
         summary: buildSummary(),
+        units,
       });
       if (next === "link" && result.sharePath) {
         const ok = await copyText(`${window.location.origin}${result.sharePath}`);

@@ -63,6 +63,10 @@ export function sharedActivityPath(token: string): string {
   return `${SHARED_ACTIVITY_PATH_PREFIX}${token}`;
 }
 
+/** Display units saved with the share snapshot. */
+export const ACTIVITY_UNIT_SYSTEMS = ["metric", "imperial"] as const;
+export type ActivityUnits = (typeof ACTIVITY_UNIT_SYSTEMS)[number];
+
 const optionalMetric = (max: number) =>
   z.number().finite().nonnegative().max(max).nullable().optional();
 
@@ -96,6 +100,8 @@ export type PublicSharedActivity = {
   averageHeartRate: number | null;
   averageWatts: number | null;
   trainingLoad: number | null;
+  /** Athlete's display units when the snapshot was saved. */
+  units: ActivityUnits;
   athleteName: string;
 };
 
@@ -105,6 +111,7 @@ export const activityVisibilityPutSchema = z
     activityName: z.string().trim().min(1).max(160),
     activityDate: z.string().trim().max(40),
     summary: activityShareSummarySchema.nullable().optional(),
+    units: z.enum(ACTIVITY_UNIT_SYSTEMS).optional(),
   })
   .strict();
 
