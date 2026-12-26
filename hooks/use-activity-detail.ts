@@ -135,7 +135,7 @@ export async function fetchActivityWeather(
   return apiJson<WeatherLookupResult>(`/api/weather?${params.toString()}`);
 }
 
-/** Weather at the activity start from Open-Meteo. */
+/** Weather at the activity start from NWS, with an Open-Meteo fallback. */
 export function useActivityWeather(
   id: string,
   latitude: number,

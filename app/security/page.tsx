@@ -177,9 +177,12 @@ export default function SecurityPage() {
         <p>
           intervals.icu and Garmin data are requested separately. Route maps
           load tile images directly from OpenStreetMap&apos;s tile server, which
-          sees your IP address and the map area. Activity weather requests go
-          from zone2.fyi&apos;s server to Open-Meteo with the activity start
-          point and time. Default avatars load through a zone2.fyi server
+          sees your IP address and the map area.           Activity weather requests go
+          from zone2.fyi&apos;s server to the National Weather Service with the
+          activity start point and time, or the latest GPS start point and
+          selected calendar day for a future-day forecast. When NWS does not
+          cover the place or time, the server falls back to Open-Meteo. Default
+          avatars load through a zone2.fyi server
           proxy; the DiceBear API receives a hashed seed from our server, not
           your browser&apos;s IP address. If you use the optional AI
           Coach, your messages and a training snapshot go to the AI provider

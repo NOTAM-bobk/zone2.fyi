@@ -50,6 +50,7 @@ import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError } from "@/lib/api-client";
 import { computeAerobicDecoupling } from "@/lib/activity-analytics";
+import { firstRoutePoint } from "@/lib/activity-route";
 import {
   buildSplits,
   getRoutePoints,
@@ -75,7 +76,6 @@ import {
   ACTIVITY_DESCRIPTION_MAX_LENGTH,
   ACTIVITY_NAME_MAX_LENGTH,
 } from "@/lib/activity-notes";
-import type { ActivityStreams } from "@/lib/intervals/types";
 import { toSavedActivityDraftFromDetail } from "@/lib/saved-activities";
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import { cn } from "@/lib/utils";
@@ -157,28 +157,6 @@ const INTERVAL_SOURCE_OPTIONS: readonly {
   { value: "watch", label: "Watch intervals" },
   { value: "auto", label: "Auto intervals" },
 ];
-
-/** First GPS point in the streams, used as the place for activity weather. */
-function firstRoutePoint(
-  streams: ActivityStreams | null,
-): { latitude: number; longitude: number } | null {
-  if (!streams) return null;
-  for (let index = 0; index < streams.latitude.length; index += 1) {
-    const latitude = streams.latitude[index];
-    const longitude = streams.longitude[index];
-    if (
-      typeof latitude === "number" &&
-      typeof longitude === "number" &&
-      Number.isFinite(latitude) &&
-      Number.isFinite(longitude) &&
-      Math.abs(latitude) <= 90 &&
-      Math.abs(longitude) <= 180
-    ) {
-      return { latitude, longitude };
-    }
-  }
-  return null;
-}
 
 function ActivityDetailSkeleton() {
   return (

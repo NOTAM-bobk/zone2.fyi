@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { ComplianceBadge } from "@/components/calendar/compliance-badge";
+import { DayForecast } from "@/components/calendar/day-forecast";
 import { buttonClassName } from "@/components/ui/button";
 import { LimitedBadge } from "@/components/ui/limited-badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -463,6 +464,7 @@ export function DaySheet({
   metrics,
   showWellness = true,
   complianceByEvent,
+  forecastActivityIds,
   onClose,
   onEditEvent,
   onAddEvent,
@@ -477,6 +479,8 @@ export function DaySheet({
   metrics?: DayMetrics | null;
   showWellness?: boolean;
   complianceByEvent?: ReadonlyMap<string, EventCompliance>;
+  /** Newest activity ids to find a forecast place. Undefined hides forecast. */
+  forecastActivityIds?: readonly string[];
   onClose: () => void;
   onEditEvent?: (event: CalendarEventSummary) => void;
   onAddEvent?: (dateKey: string) => void;
@@ -568,6 +572,14 @@ export function DaySheet({
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+            {isFutureDay && forecastActivityIds !== undefined ? (
+              <DayForecast
+                dateKey={dateKey}
+                activityIds={forecastActivityIds}
+                enabled={isFutureDay}
+              />
+            ) : null}
+
             {showWellnessSection ? (
             <section aria-labelledby="day-sheet-wellness">
               <div className="flex items-center gap-2">

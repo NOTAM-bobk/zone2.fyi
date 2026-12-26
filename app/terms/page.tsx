@@ -104,7 +104,8 @@ export default function TermsPage() {
         <p>
           Google (for Gmail sign-in, Google Tasks, and Google Calendar),
           intervals.icu, Garmin Connect, Strava, Todoist, OpenStreetMap,
-          Open-Meteo, DiceBear, Supabase, any Garmin MCP server you add, and any
+          National Weather Service, Open-Meteo, DiceBear, Supabase, any Garmin
+          MCP server you add, and any
           AI provider or search provider you or the operator configure are
           separate services with their own terms and privacy practices.
           zone2.fyi sends requests to them only as needed to provide the

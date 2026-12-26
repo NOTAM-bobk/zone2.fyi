@@ -24,7 +24,7 @@ type WeatherStat = {
   value: string;
 };
 
-/** Weather at the activity start from Open-Meteo. */
+/** Weather at the activity start, from NWS with an Open-Meteo fallback. */
 export function ActivityWeatherCard({
   activityId,
   latitude,
@@ -57,7 +57,7 @@ export function ActivityWeatherCard({
     content = (
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-muted/60 px-3.5 py-3">
         <p className="text-sm text-muted">
-          Weather could not load from Open-Meteo.
+          Weather could not load right now.
         </p>
         <button
           type="button"
@@ -132,10 +132,20 @@ export function ActivityWeatherCard({
     }
 
     const clock = formatClock(weather.observedAt);
+    const isNws =
+      weather.source === "nws_observation" ||
+      weather.source === "nws_hourly";
     const sourceText =
-      weather.source === "archive"
-        ? `Historical weather${clock ? ` · ${clock}` : ""}`
-        : `Hourly weather${clock ? ` · ${clock}` : ""}`;
+      weather.source === "nws_observation"
+        ? `Observed weather${clock ? ` · ${clock}` : ""}`
+        : weather.source === "nws_hourly"
+          ? `Hourly forecast${clock ? ` · ${clock}` : ""}`
+          : weather.source === "open_meteo_archive"
+            ? `Historical weather${clock ? ` · ${clock}` : ""}`
+            : `Hourly weather${clock ? ` · ${clock}` : ""}`;
+    const provider = isNws
+      ? { label: "National Weather Service", href: "https://www.weather.gov/" }
+      : { label: "Open-Meteo.com", href: "https://open-meteo.com/" };
 
     content = (
       <>
@@ -177,12 +187,12 @@ export function ActivityWeatherCard({
         <p className="mt-2.5 text-[0.68rem] text-muted">
           {sourceText} · Weather data by{" "}
           <a
-            href="https://open-meteo.com/"
+            href={provider.href}
             target="_blank"
             rel="noopener noreferrer"
             className="underline decoration-outline-strong underline-offset-2 transition-colors hover:text-on-surface"
           >
-            Open-Meteo.com
+            {provider.label}
           </a>
         </p>
       </>

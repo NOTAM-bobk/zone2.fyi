@@ -9,14 +9,16 @@ import {
 } from "@/lib/weather";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 20;
 
 const MIN_TIME_MS = Date.UTC(2000, 0, 1);
 const MAX_TIME_MS = Date.UTC(2100, 11, 31, 23, 59, 59);
 
 /**
- * Weather for one activity start time from Open-Meteo. Requires a signed-in
- * session so the endpoint cannot be used as an open proxy. Returns 200 with
- * `{ ok: false, message }` when Open-Meteo has no data for the place or time.
+ * Weather for one activity start time from the National Weather Service,
+ * with an Open-Meteo fallback. Requires a signed-in session so the endpoint
+ * cannot be used as an open proxy. Returns 200 with `{ ok: false, message }`
+ * when no weather data covers the place or time.
  */
 export async function GET(request: NextRequest) {
   const session = await readSessionFromCookies();
@@ -25,10 +27,16 @@ export async function GET(request: NextRequest) {
   }
 
   const params = request.nextUrl.searchParams;
-  const latitude = Number(params.get("lat"));
-  const longitude = Number(params.get("lon"));
+  const latValue = params.get("lat") ?? "";
+  const lonValue = params.get("lon") ?? "";
+  const latitude = Number(latValue);
+  const longitude = Number(lonValue);
   const atValue = params.get("at") ?? "";
-  if (!isValidCoordinate(latitude, longitude)) {
+  if (
+    latValue.trim() === "" ||
+    lonValue.trim() === "" ||
+    !isValidCoordinate(latitude, longitude)
+  ) {
     return jsonError(400, "invalid_query", "Provide a valid latitude and longitude.");
   }
   const at = new Date(atValue);
