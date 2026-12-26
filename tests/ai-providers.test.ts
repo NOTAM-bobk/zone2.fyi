@@ -7,6 +7,7 @@ import {
   hasServerAiKey,
   parseAiProviderId,
   resolveServerAiBackupEnv,
+  resolveServerAiBackupEnvs,
   resolveServerAiEnv,
 } from "@/lib/ai/providers";
 
@@ -27,6 +28,9 @@ const ENV_KEYS = [
   "DEEPSEEK_API_KEY",
   "TOGETHER_API_KEY",
   "CEREBRAS_API_KEY",
+  "CLOUDFLARE_ACCOUNT_ID",
+  "CLOUDFLARE_AI_API_TOKEN",
+  "WORKERS_AI_API_TOKEN",
   "AI_BACKUP_PROVIDER",
   "AI_BACKUP_API_KEY",
   "AI_BACKUP_PROVIDER_API_KEY",
@@ -258,5 +262,54 @@ describe("server AI env resolution", () => {
     expect(
       hasServerAiKey(cleanEnv({ AI_PROVIDER: "google", GROQ_API_KEY: "gsk_backup" })),
     ).toBe(true);
+  });
+
+  it("adds Cloudflare Workers AI as a second automatic backup after Groq", () => {
+    const env = cleanEnv({
+      GEMINI_API_KEY: "gm-1",
+      GROQ_API_KEY: "gsk_backup",
+      CLOUDFLARE_ACCOUNT_ID: "acct123",
+      CLOUDFLARE_AI_API_TOKEN: "cf_token_123",
+    });
+    const primary = resolveServerAiEnv(env);
+    expect(primary?.provider).toBe("google");
+    const backups = resolveServerAiBackupEnvs(env, primary);
+    expect(backups.map((backup) => backup.provider)).toEqual([
+      "groq",
+      "cloudflare",
+    ]);
+    expect(backups[1]).toEqual({
+      provider: "cloudflare",
+      apiKey: "cf_token_123",
+      baseUrl:
+        "https://api.cloudflare.com/client/v4/accounts/acct123/ai/v1",
+      model: getAiProviderOption("cloudflare").defaultModel,
+    });
+    expect(resolveServerAiBackupEnv(env, primary)?.provider).toBe("groq");
+
+    // The account ID is required, so a token alone adds no backup.
+    expect(
+      resolveServerAiBackupEnvs(
+        cleanEnv({ GEMINI_API_KEY: "gm-1", CLOUDFLARE_AI_API_TOKEN: "cf" }),
+        { apiKey: "gm-1", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash" },
+      ),
+    ).toEqual([]);
+
+    // Cloudflare can also be the primary provider.
+    expect(
+      resolveServerAiEnv(
+        cleanEnv({
+          AI_PROVIDER: "cloudflare",
+          CLOUDFLARE_ACCOUNT_ID: "acct123",
+          CLOUDFLARE_AI_API_TOKEN: "cf_token_123",
+        }),
+      ),
+    ).toEqual({
+      provider: "cloudflare",
+      apiKey: "cf_token_123",
+      baseUrl:
+        "https://api.cloudflare.com/client/v4/accounts/acct123/ai/v1",
+      model: getAiProviderOption("cloudflare").defaultModel,
+    });
   });
 });

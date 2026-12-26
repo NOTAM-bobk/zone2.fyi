@@ -740,11 +740,13 @@ export function AddConnectionForm({
               disabled={isSubmitting}
               className={cn(inputClassName(), "mt-1.5")}
             >
-              {AI_PROVIDER_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
+              {AI_PROVIDER_OPTIONS.filter((option) => !option.serverOnly).map(
+                (option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ),
+              )}
             </select>
           </div>
 

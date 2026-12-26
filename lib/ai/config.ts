@@ -4,7 +4,7 @@ import { AiRequestError } from "./errors";
 import {
   AI_OPENAI_BASE_URL,
   AI_OPENAI_MODEL,
-  resolveServerAiBackupEnv,
+  resolveServerAiBackupEnvs,
   resolveServerAiEnv,
 } from "./providers";
 
@@ -59,19 +59,32 @@ function sameAiConfig(first: AiConfig, second: AiConfig): boolean {
   );
 }
 
-/** Server-side backup config (Groq by default), validated like a primary. */
-function serverAiBackupConfig(primary: AiConfig | null): AiConfig | null {
-  const resolved = resolveServerAiBackupEnv(process.env, primary);
-  if (!resolved) return null;
-  const baseUrl = normalizeAiBaseUrl(resolved.baseUrl);
-  if (!isAllowedAiBaseUrl(baseUrl)) return null;
-  return { apiKey: resolved.apiKey, baseUrl, model: resolved.model };
+/**
+ * Server-side backup configs in order: explicit backup, Groq, then
+ * Cloudflare Workers AI. Each is validated like a primary.
+ */
+function serverAiBackupConfigs(primary: AiConfig | null): AiConfig[] {
+  const configs: AiConfig[] = [];
+  for (const resolved of resolveServerAiBackupEnvs(process.env, primary)) {
+    const baseUrl = normalizeAiBaseUrl(resolved.baseUrl);
+    if (!isAllowedAiBaseUrl(baseUrl)) continue;
+    const config: AiConfig = {
+      apiKey: resolved.apiKey,
+      baseUrl,
+      model: resolved.model,
+    };
+    if (primary && sameAiConfig(primary, config)) continue;
+    if (configs.some((existing) => sameAiConfig(existing, config))) continue;
+    configs.push(config);
+  }
+  return configs;
 }
 
 /**
  * Ordered model configs for one session: the primary (session key first,
- * then the deployment key) followed by an optional server backup provider.
- * Chat and plan requests retry the backup when the primary fails.
+ * then the deployment key) followed by server backup providers (explicit
+ * backup, Groq, Cloudflare Workers AI). Chat and plan requests retry the
+ * backups in order when the primary fails.
  */
 export function resolveAiConfigs(
   session: Pick<SessionPayload, "aiApiKey" | "aiBaseUrl" | "aiModel"> | null,
@@ -92,8 +105,7 @@ export function resolveAiConfigs(
   }
 
   const configs: AiConfig[] = primary ? [primary] : [];
-  const backup = serverAiBackupConfig(primary);
-  if (backup && (!primary || !sameAiConfig(primary, backup))) {
+  for (const backup of serverAiBackupConfigs(primary)) {
     configs.push(backup);
   }
   return configs;
