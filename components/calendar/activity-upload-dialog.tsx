@@ -537,7 +537,7 @@ export function ActivityUploadDialog({
               onClick={requestClose}
               disabled={isBusy}
               aria-label="Close activity upload"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface disabled:opacity-50"
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface disabled:opacity-50 sm:size-10"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
@@ -965,14 +965,14 @@ export function ActivityUploadDialog({
                 type="button"
                 onClick={requestClose}
                 disabled={isBusy}
-                className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-50"
+                className="inline-flex h-11 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-50 sm:h-10"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isBusy}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60 sm:h-10"
               >
                 {isBusy ? (
                   <LoaderCircle

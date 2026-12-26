@@ -587,7 +587,7 @@ export function EventEditor({
               onClick={requestClose}
               disabled={isBusy}
               aria-label="Close event editor"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:size-10"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
@@ -623,7 +623,7 @@ export function EventEditor({
                     type="button"
                     onClick={() => setLibraryOpen(true)}
                     disabled={isBusy}
-                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                    className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:h-10"
                   >
                     <Library aria-hidden="true" className="size-4" strokeWidth={1.8} />
                     Get from library
@@ -1139,7 +1139,7 @@ export function EventEditor({
                     type="button"
                     onClick={() => setConfirmingDelete(true)}
                     disabled={isBusy}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-error/50 px-4 text-sm font-semibold text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                    className="inline-flex h-11 items-center gap-1.5 rounded-full border border-error/50 px-4 text-sm font-semibold text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:h-10"
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
                     Delete
@@ -1152,14 +1152,14 @@ export function EventEditor({
                   type="button"
                   onClick={requestClose}
                   disabled={isBusy}
-                  className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                  className="inline-flex h-11 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:h-10"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isBusy}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-on-surface px-5 text-sm font-semibold text-surface transition-colors hover:bg-on-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-on-surface px-5 text-sm font-semibold text-surface transition-colors hover:bg-on-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:h-10"
                 >
                   {isBusy ? (
                     <LoaderCircle

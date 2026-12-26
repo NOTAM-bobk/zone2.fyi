@@ -152,7 +152,7 @@ export function EventTypePicker({
               type="button"
               onClick={onClose}
               aria-label="Close event type picker"
-              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-9"
             >
               <X aria-hidden="true" className="size-4" strokeWidth={1.9} />
             </button>

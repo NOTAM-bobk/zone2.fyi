@@ -701,7 +701,7 @@ export function AppShell({
                 type="button"
                 onClick={closeMore}
                 aria-label="Close menu"
-                className="chip-3d grid size-9 place-items-center text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="chip-3d grid size-11 place-items-center text-muted transition-colors duration-150 hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <X
                   aria-hidden="true"

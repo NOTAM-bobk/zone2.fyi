@@ -1506,7 +1506,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                     type="button"
                     onClick={() => handleSend(prompt, false)}
                     disabled={isLocked || !todayKey}
-                    className="rounded-full bg-surface px-3.5 py-2 text-[0.8125rem] font-medium text-on-surface shadow-panel transition-[background-color,border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 motion-reduce:hover:translate-y-0"
+                    className="inline-flex min-h-11 items-center rounded-full bg-surface px-3.5 py-2 text-[0.8125rem] font-medium text-on-surface shadow-panel transition-[background-color,border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 motion-reduce:hover:translate-y-0 sm:min-h-0"
                   >
                     {prompt}
                   </button>
@@ -1792,7 +1792,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
                                 type="button"
                                 onClick={() => handleSend(prompt, false)}
                                 disabled={isLocked || !todayKey}
-                                className="rounded-full border border-outline bg-surface px-2.5 py-1.5 text-xs font-medium text-on-surface transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                                className="inline-flex min-h-11 items-center rounded-full border border-outline bg-surface px-3 py-1.5 text-xs font-medium text-on-surface transition-[background-color,border-color] duration-150 hover:border-outline-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:min-h-0 sm:px-2.5"
                               >
                                 {prompt}
                               </button>

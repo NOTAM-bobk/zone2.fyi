@@ -107,7 +107,7 @@ export function StatHelp({
         aria-controls={open ? popoverId : undefined}
         onClick={toggle}
         className={cn(
-          "inline-grid size-[1.15rem] shrink-0 place-items-center rounded-full border border-outline bg-surface align-middle text-[0.68rem] font-bold leading-none text-muted transition-colors duration-150 hover:border-outline-strong hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          "relative inline-grid size-[1.15rem] shrink-0 place-items-center rounded-full border border-outline bg-surface align-middle text-[0.68rem] font-bold leading-none text-muted transition-colors duration-150 after:absolute after:-inset-2.5 after:content-[''] hover:border-outline-strong hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:size-6 pointer-coarse:text-[0.72rem]",
           open && "border-primary/50 bg-surface-muted text-primary",
           className,
         )}

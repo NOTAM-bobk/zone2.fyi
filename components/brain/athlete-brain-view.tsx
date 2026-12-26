@@ -175,7 +175,7 @@ function BrainEntryDialog({
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-9"
             >
               <X aria-hidden="true" className="size-4" strokeWidth={1.9} />
             </button>
@@ -379,7 +379,7 @@ export function AthleteBrainView({
           setSelectedId(null);
           setDialog({ mode: "add" });
         }}
-        className="absolute left-3 top-3 z-[60] h-10 rounded-full bg-white text-neutral-950 shadow-[0_10px_30px_-10px_rgb(0_0_0/0.7)] hover:bg-white/90 focus-visible:outline-white sm:left-4 sm:top-4"
+        className="absolute left-3 top-3 z-[60] h-11 rounded-full bg-white text-neutral-950 shadow-[0_10px_30px_-10px_rgb(0_0_0/0.7)] hover:bg-white/90 focus-visible:outline-white sm:left-4 sm:top-4 sm:h-10"
       >
         <Plus aria-hidden="true" className="size-4" strokeWidth={2.2} />
         Add detail

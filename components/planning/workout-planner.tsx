@@ -174,7 +174,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
                 onClick={() => selectMode(item.id)}
                 onKeyDown={handleTabKeyDown}
                 className={cn(
-                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8",
+                  "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-fine:sm:h-8",
                   active
                     ? "bg-on-surface font-semibold text-surface"
                     : "text-muted hover:bg-surface-muted hover:text-on-surface",

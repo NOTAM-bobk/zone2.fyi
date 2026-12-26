@@ -57,6 +57,7 @@ import {
 import { useCoachCalendarEvents } from "@/hooks/use-coach";
 import { useCoachActivityShare } from "@/hooks/use-coach-activity-share";
 import { useEventMutations } from "@/hooks/use-planning";
+import { useDefaultCalendarView } from "@/hooks/use-phone-view";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
@@ -214,7 +215,8 @@ export function CalendarView({
     useCalendarState();
   const { calendar: importedCalendar } = useImportedCalendar();
 
-  const view = savedCalendarState.view ?? preferences.defaultCalendarView;
+  const defaultView = useDefaultCalendarView(preferences.defaultCalendarView);
+  const view = savedCalendarState.view ?? defaultView;
   const anchorKey = savedCalendarState.anchor ?? todayKey;
   const [selectedSports, setSelectedSports] = useState<Set<SportGroupId>>(
     () => new Set(),
@@ -955,7 +957,7 @@ export function CalendarView({
               type="button"
               onClick={() => setNotice(null)}
               aria-label="Dismiss message"
-              className="grid size-8 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface-muted/70"
+              className="grid size-11 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface-muted/70 sm:size-8"
             >
               <X aria-hidden="true" className="size-4" />
             </button>

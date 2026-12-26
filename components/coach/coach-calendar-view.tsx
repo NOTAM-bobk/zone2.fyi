@@ -30,6 +30,7 @@ import {
   useCoachOverview,
 } from "@/hooks/use-coach";
 import { useCalendarState } from "@/hooks/use-calendar-state";
+import { useDefaultCalendarView } from "@/hooks/use-phone-view";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
@@ -450,7 +451,8 @@ export function CoachCalendarView() {
   // values fall back to today's date and the default calendar view setting.
   const { state: savedCalendarState, setState: setCalendarState } =
     useCalendarState("coach");
-  const view = savedCalendarState.view ?? preferences.defaultCalendarView;
+  const defaultView = useDefaultCalendarView(preferences.defaultCalendarView);
+  const view = savedCalendarState.view ?? defaultView;
   const anchor = savedCalendarState.anchor ?? todayKey;
   const [athleteFilter, setAthleteFilter] = useState(COACH_ALL_ATHLETES);
   const [selectedDay, setSelectedDay] = useState<DateKey | null>(null);
@@ -688,7 +690,7 @@ export function CoachCalendarView() {
               type="button"
               onClick={() => setNotice(null)}
               aria-label="Dismiss message"
-              className="grid size-8 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface-muted/70"
+              className="grid size-11 shrink-0 place-items-center rounded-lg transition-colors hover:bg-surface-muted/70 sm:size-8"
             >
               <X aria-hidden="true" className="size-4" />
             </button>
