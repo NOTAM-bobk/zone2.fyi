@@ -74,7 +74,6 @@ import {
 } from "@/lib/mascot";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
-import { Beam } from "@/components/ui/beam";
 
 type ChatEntryAttachment = {
   kind: "image" | "file";
@@ -540,7 +539,6 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
   const [attaching, setAttaching] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
-  const [composerFocused, setComposerFocused] = useState(false);
   const speechSupported = useSyncExternalStore(
     subscribeSpeechSupport,
     getSpeechSupportClientSnapshot,
@@ -577,9 +575,12 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    // Jump instead of smooth-scrolling while an answer streams so tablets do
+    // not start a new scroll animation for every streamed update.
+    const streaming = isPending || entries.some((entry) => entry.streaming);
     region.scrollTo({
       top: region.scrollHeight,
-      behavior: reduceMotion ? "auto" : "smooth",
+      behavior: reduceMotion || streaming ? "auto" : "smooth",
     });
   }, [entries, isPending, error]);
 
@@ -719,8 +720,12 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     };
   }, []);
 
-  // Save the conversation on every change after the first render.
+  // Save the conversation on every change after the first render. Saves are
+  // skipped while an answer streams so a long reply does not write to storage
+  // on every token; the finished reply is saved once streaming ends.
+  const hasStreamingEntry = entries.some((entry) => entry.streaming);
   useEffect(() => {
+    if (hasStreamingEntry) return;
     if (!savedOnceRef.current) {
       savedOnceRef.current = true;
       return;
@@ -758,7 +763,7 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
     } catch {
       // Storage may be unavailable; the chat still works in memory.
     }
-  }, [entries]);
+  }, [entries, hasStreamingEntry]);
 
   function nextId(): string {
     idRef.current += 1;
@@ -812,6 +817,28 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
         { id: assistantId, role: "assistant", content: "", streaming: true },
       ];
     });
+
+    // Batch streamed text so a fast answer updates React a few times per
+    // second instead of once per token. This keeps tablets responsive.
+    let pendingText = "";
+    let flushTimer: number | null = null;
+    const flushPending = () => {
+      if (flushTimer !== null) {
+        window.clearTimeout(flushTimer);
+        flushTimer = null;
+      }
+      if (!pendingText) return;
+      const chunk = pendingText;
+      pendingText = "";
+      updateEntry(assistantId, (entry) => ({
+        ...entry,
+        content: entry.content + chunk,
+      }));
+    };
+    const scheduleFlush = () => {
+      if (flushTimer !== null) return;
+      flushTimer = window.setTimeout(flushPending, 40);
+    };
 
     try {
       const response = await fetch("/api/ai/chat", {
@@ -867,13 +894,12 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
           return;
         }
         if (event.type === "delta") {
-          updateEntry(assistantId, (entry) => ({
-            ...entry,
-            content: entry.content + event.text,
-          }));
+          pendingText += event.text;
+          scheduleFlush();
           return;
         }
         if (event.type === "done") {
+          flushPending();
           const result: ChatResult = event.result;
           updateEntry(assistantId, (entry) => ({
             ...entry,
@@ -895,8 +921,10 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
           );
         }
       });
+      flushPending();
       if (streamFailed) throw streamFailed;
     } catch (caught) {
+      flushPending();
       if (controller.signal.aborted) {
         setEntries((current) =>
           current.flatMap((entry) => {
@@ -1325,12 +1353,8 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
 
   if (!providers.ai) {
     return (
-      <div className="relative flex h-full min-h-0 items-center justify-center px-4 py-8">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_60%_at_50%_0%,color-mix(in_oklab,var(--primary)_14%,transparent),transparent_70%)]"
-        />
-        <section className="relative flex w-full max-w-sm flex-col items-center text-center">
+      <div className="flex h-full min-h-0 items-center justify-center px-4 py-8">
+        <section className="flex w-full max-w-sm flex-col items-center text-center">
           <MascotBadge pose="think" size={80} />
           <h1 className="display-title mt-4 text-[1.6rem] text-on-surface">
             Set up AI Coach
@@ -1820,22 +1844,9 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
             </InlineAlert>
           ) : null}
 
-          {/* The beam runs only while the composer is in use: focused,
-              listening or waiting on a reply. At rest it keeps the bevel. */}
           <div className="relative">
-          <Beam
-            size="md"
-            colorVariant="colorful"
-            active={composerFocused || isPending || listening || toolsOpen}
-          >
           <form
             onSubmit={handleSubmit}
-            onFocus={() => setComposerFocused(true)}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                setComposerFocused(false);
-              }
-            }}
             noValidate
             className="rounded-[1.25rem] surface-3d p-1.5 transition-colors duration-150"
           >
@@ -2040,7 +2051,6 @@ export function AiChat({ providers }: { providers: ProviderStatus }) {
               )}
             </div>
           </form>
-          </Beam>
 
           {toolsOpen ? (
             <div
