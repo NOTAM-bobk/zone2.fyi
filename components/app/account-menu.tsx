@@ -19,6 +19,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
+import { useCoachOverview } from "@/hooks/use-coach";
 import { useEquippedBadge } from "@/hooks/use-progress-state";
 import {
   useUnreadActivityNotes,
@@ -88,7 +89,11 @@ export function AccountMenu({
   const { count: unreadNotes } = useUnreadActivityNotes(
     Boolean(account) && !demo,
   );
-  const notificationCount = unreadMessages + unreadNotes;
+  const coachEnabled = Boolean(account) && !demo;
+  const coachOverview = useCoachOverview(coachEnabled);
+  const pendingCoachRequests = coachOverview.data?.incomingRequests.length ?? 0;
+  const notificationCount =
+    unreadMessages + unreadNotes + pendingCoachRequests;
   const inSheet = placement === "sheet";
   const iconOnly = collapsed && !inSheet;
 
@@ -358,8 +363,8 @@ export function AccountMenu({
         title={iconOnly ? accountName || "Account menu" : undefined}
         onClick={toggleOpen}
         className={cn(
-          "flex w-full items-center gap-2.5 overflow-hidden rounded-xl px-2 text-left transition-colors duration-150 hover:bg-[var(--chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-          iconOnly ? "h-11 justify-center px-0" : inSheet ? "py-2" : "min-h-11 py-1.5",
+          "flex w-full items-center gap-2.5 overflow-hidden rounded-xl text-left transition-colors duration-150 hover:bg-[var(--chip)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          iconOnly ? "h-11 px-2.5" : inSheet ? "px-2 py-2" : "min-h-11 px-2.5 py-1.5",
           open && "bg-[var(--chip)]",
         )}
       >
@@ -437,6 +442,7 @@ export function AccountMenu({
           >
             <AccountNotifications
               intervalsConnected={Boolean(providers.intervals)}
+              coachEnabled={coachEnabled}
               onBack={handleBackToMenu}
               onNavigate={closeAndNavigate}
             />
