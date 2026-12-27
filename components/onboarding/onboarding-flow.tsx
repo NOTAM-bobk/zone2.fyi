@@ -19,6 +19,7 @@ import {
   Check,
   ChevronRight,
   CircleHelp,
+  ExternalLink,
   Flag,
   Footprints,
   Gauge,
@@ -30,6 +31,7 @@ import {
   Sprout,
   Trophy,
   Users,
+  Watch,
   Waves,
   Zap,
 } from "lucide-react";
@@ -63,6 +65,7 @@ import {
   isValidDateKey,
   startOfWeekKey,
 } from "@/lib/date-keys";
+import type { FitbitNotice } from "@/lib/fitbit/notices";
 import type { GoogleNotice } from "@/lib/google/notices";
 import type { MascotPose } from "@/lib/mascot";
 import { getPlanTemplate } from "@/lib/plan-templates";
@@ -95,7 +98,7 @@ import {
 import type { UnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
-type WearableProvider = "intervals" | "garmin";
+type WearableProvider = "intervals" | "garmin" | "fitbit";
 
 type StepId =
   | "profile"
@@ -190,6 +193,12 @@ const WEARABLES: readonly {
     name: "Garmin Connect",
     summary: "Sleep, HRV, steps, and activities",
     icon: HeartPulse,
+  },
+  {
+    id: "fitbit",
+    name: "Fitbit",
+    summary: "Google Health: sleep, steps, HRV",
+    icon: Watch,
   },
 ];
 
@@ -317,6 +326,14 @@ function optionLabel<T extends string>(
   fallback: string,
 ): string {
   return options.find((option) => option.value === value)?.label ?? fallback;
+}
+
+function listNames(names: readonly string[]): string {
+  if (names.length === 0) return "";
+  if (names.length === 1) return names[0]!;
+  const head = names.slice(0, -1).join(", ");
+  const last = names[names.length - 1]!;
+  return `${head}${names.length > 2 ? "," : ""} and ${last}`;
 }
 
 type SummaryRow = {
@@ -569,19 +586,26 @@ export function OnboardingFlow({
   account,
   providers,
   googleConfigured = false,
+  fitbitConfigured = false,
   initialStep,
   googleTasksNotice = null,
   googleCalendarNotice = null,
+  fitbitNotice = null,
+  fitbitNoticeSignupUrl = null,
 }: {
   account: AccountInfo;
   providers: Pick<
     ProviderStatus,
-    "intervals" | "garmin" | "googleTasks" | "googleCalendar"
+    "intervals" | "garmin" | "fitbit" | "googleTasks" | "googleCalendar"
   >;
   googleConfigured?: boolean;
-  initialStep?: "google";
+  fitbitConfigured?: boolean;
+  initialStep?: "google" | "wearable";
   googleTasksNotice?: GoogleNotice | null;
   googleCalendarNotice?: GoogleNotice | null;
+  fitbitNotice?: FitbitNotice | null;
+  /** Link to Google Health when the notice explains an unlinked account. */
+  fitbitNoticeSignupUrl?: string | null;
 }) {
   const { preferences, setPreference } = usePreferences();
   const todayKey = useTodayKey();
@@ -607,19 +631,32 @@ export function OnboardingFlow({
   const [modeChosen, setModeChosen] = useState(false);
   const [settingsTouched, setSettingsTouched] = useState(false);
   const [direction, setDirection] = useState<"forward" | "back">("forward");
-  const [activeWearable, setActiveWearable] = useState<WearableProvider>(
-    providers.garmin && !providers.intervals ? "garmin" : "intervals",
-  );
+  const showFitbit = fitbitConfigured || providers.fitbit;
+  const [activeWearable, setActiveWearable] = useState<WearableProvider>(() => {
+    if (initialStep === "wearable" && showFitbit) return "fitbit";
+    if (providers.garmin && !providers.intervals && !providers.fitbit) {
+      return "garmin";
+    }
+    if (providers.fitbit && !providers.intervals && !providers.garmin) {
+      return "fitbit";
+    }
+    return "intervals";
+  });
   const [connectedNow, setConnectedNow] = useState<
     Partial<Record<WearableProvider, boolean>>
   >({});
 
-  const connected = {
+  const connected: Record<WearableProvider, boolean> = {
     intervals: providers.intervals || Boolean(connectedNow.intervals),
     garmin: providers.garmin || Boolean(connectedNow.garmin),
+    fitbit: providers.fitbit,
   };
   const unitSystem = useUnitSystem(connected.intervals);
-  const hasWearable = connected.intervals || connected.garmin;
+  const hasWearable =
+    connected.intervals || connected.garmin || connected.fitbit;
+  const wearables = WEARABLES.filter(
+    (wearable) => wearable.id !== "fitbit" || showFitbit,
+  );
   const isCoachMode = preferences.accountMode === "coach";
   const googleConnected = {
     tasks: providers.googleTasks,
@@ -653,7 +690,7 @@ export function OnboardingFlow({
     ? "/coach"
     : connected.intervals
       ? "/calendar"
-      : connected.garmin
+      : connected.garmin || connected.fitbit
         ? "/fitness"
         : "/calendar";
 
@@ -671,14 +708,13 @@ export function OnboardingFlow({
   );
   const unitLabel = optionLabel(UNIT_OPTIONS, unitSystem, "Metric");
 
+  const connectedWearableNames = [
+    ...(connected.intervals ? ["intervals.icu"] : []),
+    ...(connected.garmin ? ["Garmin Connect"] : []),
+    ...(connected.fitbit ? ["Fitbit"] : []),
+  ];
   const wearableSummary =
-    connected.intervals && connected.garmin
-      ? "intervals.icu and Garmin Connect"
-      : connected.intervals
-        ? "intervals.icu"
-        : connected.garmin
-          ? "Garmin Connect"
-          : "Not connected yet";
+    listNames(connectedWearableNames) || "Not connected yet";
   const googleSummary =
     googleConnected.tasks && googleConnected.calendar
       ? "Google Tasks and Google Calendar"
@@ -1462,12 +1498,36 @@ export function OnboardingFlow({
                 <StepHeading headingRef={headingRef}>
                   Connect your wearable
                 </StepHeading>
+                {fitbitNotice ? (
+                  <InlineAlert
+                    tone={fitbitNotice.tone}
+                    className={cn(formColumnClass, "mt-6")}
+                  >
+                    <span>{fitbitNotice.message}</span>
+                    {fitbitNoticeSignupUrl ? (
+                      <span className="mt-2 block">
+                        <a
+                          href={fitbitNoticeSignupUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary"
+                        >
+                          Open Google Health
+                          <ExternalLink
+                            aria-hidden="true"
+                            className="size-3.5"
+                          />
+                        </a>
+                      </span>
+                    ) : null}
+                  </InlineAlert>
+                ) : null}
                 <div
                   role="radiogroup"
                   aria-label="Wearable connection"
                   className={optionsGridClass}
                 >
-                  {WEARABLES.map((wearable) => (
+                  {wearables.map((wearable) => (
                     <OptionCard
                       key={wearable.id}
                       name="onboarding-wearable"
@@ -1506,6 +1566,31 @@ export function OnboardingFlow({
                       <p className="text-sm font-semibold text-on-surface">
                         {activeWearableMeta.name} is connected.
                       </p>
+                    </div>
+                  ) : activeWearable === "fitbit" ? (
+                    <div className="rounded-2xl border border-outline bg-surface-muted/40 px-4 pb-5 pt-5 sm:px-5">
+                      <p className="text-sm leading-5 text-muted">
+                        Sign in with the Google Account that holds your Fitbit
+                        data.
+                      </p>
+                      {/* OAuth start is a server redirect, so it needs a full page load. */}
+                      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                      <a
+                        href="/api/fitbit/oauth/start?returnTo=/onboarding"
+                        className={buttonClassName({ className: "mt-4" })}
+                      >
+                        <Link2
+                          aria-hidden="true"
+                          className="size-4"
+                          strokeWidth={1.9}
+                        />
+                        Connect Fitbit
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="size-4"
+                          strokeWidth={1.9}
+                        />
+                      </a>
                     </div>
                   ) : (
                     <div className="rounded-2xl border border-outline bg-surface-muted/40 px-4 pb-5 pt-1 sm:px-5">

@@ -16,6 +16,10 @@ import { readSessionFromCookies } from "@/lib/session-server";
 
 export const dynamic = "force-dynamic";
 
+function safeReturnTo(value: string | null): FitbitReturnTo {
+  return value === "/onboarding" ? "/onboarding" : "/settings";
+}
+
 function finish(
   request: NextRequest,
   returnTo: FitbitReturnTo,
@@ -26,6 +30,8 @@ function finish(
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
   }
+  // Send the person back to the wearable step in onboarding.
+  if (returnTo === "/onboarding") url.searchParams.set("step", "wearable");
   const response = NextResponse.redirect(url, 303);
   response.headers.set("Cache-Control", "no-store");
   return response;
@@ -40,7 +46,7 @@ function errorRedirect(
 }
 
 export async function GET(request: NextRequest) {
-  const returnTo: FitbitReturnTo = "/settings";
+  const returnTo = safeReturnTo(request.nextUrl.searchParams.get("returnTo"));
   const session = await readSessionFromCookies();
   if (!session) {
     return NextResponse.redirect(new URL("/", request.nextUrl.origin), 303);

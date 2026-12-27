@@ -17,13 +17,13 @@ const HKDF_SALT = encoder.encode("splitline.fitbitOAuth.salt.v1");
 const HKDF_INFO = encoder.encode("splitline.fitbitOAuth.key.v1");
 const TOKEN_AAD = encoder.encode("splitline.fitbitOAuth.state.v1");
 
-export type FitbitReturnTo = "/settings";
+export type FitbitReturnTo = "/settings" | "/onboarding";
 
 const oauthStateSchema = z
   .object({
     v: z.literal(1),
     state: z.string().regex(/^[A-Za-z0-9_-]{16,200}$/),
-    returnTo: z.enum(["/settings"]),
+    returnTo: z.enum(["/settings", "/onboarding"]),
     iat: z.number().int().nonnegative(),
     exp: z.number().int().positive(),
   })
