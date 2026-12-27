@@ -15,8 +15,9 @@ import {
 /**
  * Backend storage for connection keys.
  *
- * Only provider keys and tokens live here: intervals.icu, Garmin, Strava,
- * Garmin MCP, and AI settings. Activities, wellness, streams, and other
+ * Only provider keys and tokens live here: intervals.icu, Garmin, Fitbit
+ * (Google Health), Strava, Garmin MCP, Todoist, Google Tasks/Calendar, and AI
+ * settings. Activities, wellness, streams, and other
  * fitness data are never uploaded or stored. Keys are encrypted with AES-GCM
  * using the deployment session secret before they reach Supabase, so the
  * database holds ciphertext only.
@@ -50,6 +51,7 @@ const GOOGLE_TOKEN_PATTERN = /^[\x21-\x7E]{8,4096}$/;
 const GOOGLE_CALENDAR_ID_PATTERN = /^[\x21-\x7E]{1,256}$/;
 const GOOGLE_TASK_LIST_ID_PATTERN = /^[\x21-\x7E]{1,1024}$/;
 const GOOGLE_TIME_ZONE_PATTERN = /^[A-Za-z0-9_+\-/]{1,64}$/;
+const FITBIT_USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 export type ConnectionKeys = {
   apiKey?: string;
@@ -79,6 +81,12 @@ export type ConnectionKeys = {
   googleCalendarId?: string;
   googleTaskListId?: string;
   googleTimeZone?: string;
+  fitbitAccessToken?: string;
+  fitbitRefreshToken?: string;
+  fitbitExpiresAt?: number;
+  fitbitConnectedAt?: number;
+  fitbitHealthUserId?: string;
+  fitbitLegacyUserId?: string;
 };
 
 const connectionKeysSchema = z
@@ -110,6 +118,12 @@ const connectionKeysSchema = z
     googleCalendarId: z.string().regex(GOOGLE_CALENDAR_ID_PATTERN).optional(),
     googleTaskListId: z.string().regex(GOOGLE_TASK_LIST_ID_PATTERN).optional(),
     googleTimeZone: z.string().regex(GOOGLE_TIME_ZONE_PATTERN).optional(),
+    fitbitAccessToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
+    fitbitRefreshToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
+    fitbitExpiresAt: z.number().int().positive().optional(),
+    fitbitConnectedAt: z.number().int().positive().optional(),
+    fitbitHealthUserId: z.string().regex(FITBIT_USER_ID_PATTERN).optional(),
+    fitbitLegacyUserId: z.string().regex(FITBIT_USER_ID_PATTERN).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -187,6 +201,23 @@ const connectionKeysSchema = z
         message: "Google Calendar connection details are incomplete.",
       });
     }
+    const fitbitCore = [
+      value.fitbitAccessToken,
+      value.fitbitRefreshToken,
+      value.fitbitExpiresAt,
+      value.fitbitConnectedAt,
+    ];
+    const hasFitbitAny =
+      fitbitCore.some((item) => item !== undefined) ||
+      value.fitbitHealthUserId !== undefined ||
+      value.fitbitLegacyUserId !== undefined;
+    if (hasFitbitAny && !fitbitCore.every((item) => item !== undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["fitbitAccessToken"],
+        message: "Fitbit connection details are incomplete.",
+      });
+    }
   });
 
 const KEY_FIELDS = [
@@ -217,6 +248,12 @@ const KEY_FIELDS = [
   "googleCalendarId",
   "googleTaskListId",
   "googleTimeZone",
+  "fitbitAccessToken",
+  "fitbitRefreshToken",
+  "fitbitExpiresAt",
+  "fitbitConnectedAt",
+  "fitbitHealthUserId",
+  "fitbitLegacyUserId",
 ] as const satisfies readonly (keyof ConnectionKeys)[];
 
 /** Copy only provider keys and tokens out of a session-shaped object. */
@@ -255,6 +292,7 @@ export function hasConnectionKeys(keys: ConnectionKeys): boolean {
     todoistApiKey?: string;
     googleTasksRefreshToken?: string;
     googleCalendarRefreshToken?: string;
+    fitbitRefreshToken?: string;
   };
   return Boolean(
     (keys.apiKey && keys.athleteId) ||
@@ -264,7 +302,8 @@ export function hasConnectionKeys(keys: ConnectionKeys): boolean {
       providers.stravaRefreshToken ||
       providers.todoistApiKey ||
       providers.googleTasksRefreshToken ||
-      providers.googleCalendarRefreshToken,
+      providers.googleCalendarRefreshToken ||
+      providers.fitbitRefreshToken,
   );
 }
 

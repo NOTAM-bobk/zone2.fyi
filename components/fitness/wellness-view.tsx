@@ -79,7 +79,7 @@ export function WellnessSection({
             Wellness
           </h2>
           <p className="mt-0.5 text-xs text-muted">
-            Latest readings and daily trends from intervals.icu.
+            Latest readings and daily trends from your connected sources.
           </p>
         </div>
       </Reveal>

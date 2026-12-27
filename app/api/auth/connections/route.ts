@@ -8,6 +8,7 @@ import { validateGarminConnection } from "@/lib/garmin/server";
 import { garminMcpConnectFailure } from "@/lib/garmin-mcp/errors";
 import { validateGarminMcpConnection } from "@/lib/garmin-mcp/validate";
 import { addDays } from "@/lib/date-keys";
+import { revokeFitbitToken } from "@/lib/fitbit/tokens";
 import { jsonError } from "@/lib/http";
 import { dateKeyInTimeZone, googleOwnerKey } from "@/lib/google/calendar";
 import { deleteOwnerTrainingCopies } from "@/lib/google/server";
@@ -290,6 +291,11 @@ export async function DELETE(request: NextRequest) {
     googleCleanup = { deletedCopies, deleteFailed };
   }
 
+  const fitbitRevokeToken =
+    parsed.data.provider === "fitbit"
+      ? (session.fitbitRefreshToken ?? null)
+      : null;
+
   // Removing a provider stops its background automations too.
   if (parsed.data.provider === "strava") {
     await forgetStoredAutomation({ stravaAthleteId: session.stravaAthleteId });
@@ -303,6 +309,13 @@ export async function DELETE(request: NextRequest) {
     delete nextCredentials.athleteId;
   } else if (parsed.data.provider === "garmin") {
     delete nextCredentials.garminApiKey;
+  } else if (parsed.data.provider === "fitbit") {
+    delete nextCredentials.fitbitAccessToken;
+    delete nextCredentials.fitbitRefreshToken;
+    delete nextCredentials.fitbitExpiresAt;
+    delete nextCredentials.fitbitConnectedAt;
+    delete nextCredentials.fitbitHealthUserId;
+    delete nextCredentials.fitbitLegacyUserId;
   } else if (parsed.data.provider === "strava") {
     delete nextCredentials.stravaAccessToken;
     delete nextCredentials.stravaRefreshToken;
@@ -345,10 +358,15 @@ export async function DELETE(request: NextRequest) {
     // Best effort: Google may already have revoked the grant.
     await revokeGoogleToken(googleRevokeToken).catch(() => false);
   }
+  if (fitbitRevokeToken) {
+    // Best effort: Google may already have revoked the grant.
+    await revokeFitbitToken(fitbitRevokeToken).catch(() => false);
+  }
 
   if (
     !providers.intervals &&
     !providers.garmin &&
+    !providers.fitbit &&
     !providers.strava &&
     !providers.todoist &&
     !providers.googleTasks &&

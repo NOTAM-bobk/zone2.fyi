@@ -4,6 +4,7 @@ import type { AccountMode } from "@/lib/prefs";
 export type ProviderId =
   | "intervals"
   | "garmin"
+  | "fitbit"
   | "strava"
   | "garminMcp"
   | "todoist"
@@ -28,6 +29,9 @@ type SessionProviders = {
   googleCalendarAccessToken?: string;
   googleCalendarRefreshToken?: string;
   googleCalendarConnectedAt?: number;
+  fitbitAccessToken?: string;
+  fitbitRefreshToken?: string;
+  fitbitConnectedAt?: number;
   aiApiKey?: string;
   demo?: boolean;
 };
@@ -39,6 +43,13 @@ export function providersFromSession(
   return {
     intervals: demo || Boolean(session?.apiKey && session?.athleteId),
     garmin: demo || Boolean(session?.garminApiKey),
+    fitbit:
+      !demo &&
+      Boolean(
+        session?.fitbitAccessToken &&
+          session?.fitbitRefreshToken &&
+          session?.fitbitConnectedAt,
+      ),
     strava:
       !demo &&
       Boolean(
@@ -74,6 +85,7 @@ export function sessionHomePath(
   if (accountMode === "coach" && hasAccount) return "/coach";
   if (providers.intervals) return "/calendar";
   if (providers.garmin) return "/fitness";
+  if (providers.fitbit) return "/fitness";
   if (providers.strava) return "/automation";
   // An account with no wearable yet lands on its calendar, where planned
   // sessions from coaches can show and Settings opens as a popup.

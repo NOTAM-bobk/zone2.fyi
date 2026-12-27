@@ -73,7 +73,7 @@ export function useWellnessDay(date: string | null, enabled = true) {
   });
 }
 
-export function useWellnessRange(range: DateRange | null) {
+export function useWellnessRange(range: DateRange | null, enabled = true) {
   return useQuery<WellnessDay[], Error>({
     queryKey: range
       ? wellnessRangeQueryKey(range)
@@ -82,7 +82,7 @@ export function useWellnessRange(range: DateRange | null) {
       if (!range) throw new Error("No wellness range selected.");
       return fetchWellnessRange(range);
     },
-    enabled: range !== null,
+    enabled: enabled && range !== null,
     staleTime: RANGE_STALE_MS,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,
@@ -104,7 +104,7 @@ export async function fetchActivityZones(
   return data.activities;
 }
 
-export function useActivityZones(range: DateRange | null) {
+export function useActivityZones(range: DateRange | null, enabled = true) {
   return useQuery<ActivityZoneSummary[], Error>({
     queryKey: range
       ? activityZonesQueryKey(range)
@@ -113,7 +113,7 @@ export function useActivityZones(range: DateRange | null) {
       if (!range) throw new Error("No activity range selected.");
       return fetchActivityZones(range);
     },
-    enabled: range !== null,
+    enabled: enabled && range !== null,
     staleTime: RANGE_STALE_MS,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,
@@ -124,14 +124,14 @@ export function useActivityZones(range: DateRange | null) {
  * Activities for volume charts. Unlike the activity list, this query does not
  * keep previous range data, so a new range never shows partial old totals.
  */
-export function useFitnessActivities(range: DateRange | null) {
+export function useFitnessActivities(range: DateRange | null, enabled = true) {
   return useQuery<ActivitySummary[], Error>({
     queryKey: range ? activitiesQueryKey(range) : ["activities", "idle"],
     queryFn: () => {
       if (!range) throw new Error("No activity range selected.");
       return fetchActivitiesRange(range);
     },
-    enabled: range !== null,
+    enabled: enabled && range !== null,
     staleTime: RANGE_STALE_MS,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,

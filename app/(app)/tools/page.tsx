@@ -37,7 +37,13 @@ export default async function ToolsPage({
   ]);
   const providers = providersFromSession(session);
   const hasTrainingData = Boolean(
-    session.demo || (session.apiKey && session.athleteId) || session.garminApiKey,
+    session.demo ||
+      (session.apiKey && session.athleteId) ||
+      session.garminApiKey ||
+      (session.fitbitAccessToken &&
+        session.fitbitRefreshToken &&
+        session.fitbitExpiresAt &&
+        session.fitbitConnectedAt),
   );
   // Sessions without training data but with an account can still use the
   // calculators and build curves from uploaded activity files.

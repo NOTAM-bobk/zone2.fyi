@@ -54,6 +54,7 @@ describe("demo session", () => {
     expect(providers).toEqual({
       intervals: true,
       garmin: true,
+      fitbit: false,
       strava: false,
       garminMcp: false,
 

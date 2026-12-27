@@ -322,14 +322,22 @@ function summarizeWorkload(
 export function FitnessView({
   intervalsConnected = true,
   garminConnected = false,
+  fitbitConnected = false,
 }: {
   intervalsConnected?: boolean;
   garminConnected?: boolean;
+  fitbitConnected?: boolean;
 }) {
   const today = useTodayKey();
   const unitSystem = useUnitSystem();
   const { preferences } = usePreferences();
-  const [tab, setTab] = useState<FitnessTabId>("fitness");
+  // Fitbit records no training load, so a Fitbit-only session opens on the
+  // wellness charts, which Fitbit data fills right away.
+  const [tab, setTab] = useState<FitnessTabId>(() =>
+    !intervalsConnected && !garminConnected && fitbitConnected
+      ? "wellness"
+      : "fitness",
+  );
   const [rangeId, setRangeId] = useState<FitnessRangeId>("3m");
   const [garminRangeId, setGarminRangeId] = useState<GarminRangeId>("14d");
   const [volumeMetric, setVolumeMetric] = useState<VolumeMetric>("time");
@@ -365,11 +373,24 @@ export function FitnessView({
     [today],
   );
 
+  // Fitbit-only sessions open on the Wellness tab, which needs wellness days
+  // only. Workout, zone, and lifetime queries wait until the tab that shows
+  // them is open, so the first load does not read the same days twice. Zone
+  // summaries use the activity range; the chart still totals the visible
+  // range only.
+  const showActivityQueries = tab === "fitness" || tab === "volume";
+  const showVolumeQueries = tab === "volume";
   const wellnessQuery = useWellnessRange(trainingFetchRange);
-  const activitiesQuery = useFitnessActivities(activityFetchRange);
-  const zonesQuery = useActivityZones(range);
-  const lifetimeActivitiesQuery = useFitnessActivities(allTimeRange);
-  const lifetimeWellnessQuery = useWellnessRange(allTimeRange);
+  const activitiesQuery = useFitnessActivities(
+    activityFetchRange,
+    showActivityQueries,
+  );
+  const zonesQuery = useActivityZones(activityFetchRange, showVolumeQueries);
+  const lifetimeActivitiesQuery = useFitnessActivities(
+    allTimeRange,
+    showVolumeQueries,
+  );
+  const lifetimeWellnessQuery = useWellnessRange(allTimeRange, showVolumeQueries);
 
   const weekStartsOn = preferences.firstDayOfWeek;
   // Weekly targets need events from the first chart week through the end of
@@ -635,7 +656,9 @@ export function FitnessView({
                   body={
                     garminConnected
                       ? "Finish Garmin activities with training load to see fitness and form."
-                      : "Finish activities with training load, or sync wellness data in intervals.icu, to see fitness and form."
+                      : fitbitConnected && !intervalsConnected
+                        ? "Fitbit does not record training load, so fitness and form are not shown. Your workouts are on the Volume tab, and sleep, heart rate, and steps are on the Wellness tab."
+                        : "Finish activities with training load, or sync wellness data in intervals.icu, to see fitness and form."
                   }
                 >
                   {intervalsConnected ? (
@@ -648,6 +671,14 @@ export function FitnessView({
                       Open intervals.icu
                       <ArrowUpRight aria-hidden="true" className="size-4" />
                     </a>
+                  ) : fitbitConnected ? (
+                    <button
+                      type="button"
+                      onClick={() => setTab("wellness")}
+                      className={buttonClassName({ variant: "outline", size: "sm" })}
+                    >
+                      Open Wellness
+                    </button>
                   ) : null}
                 </EmptyPanel>
               </section>
@@ -1382,9 +1413,11 @@ export function FitnessView({
                     icon={HeartPulse}
                     title="No wellness data yet"
                     body={
-                      intervalsConnected
-                        ? "Sync sleep, HRV, resting heart rate, or steps from intervals.icu to see wellness trends."
-                        : "Connect a wearable that syncs sleep, HRV, resting heart rate, or steps to see wellness trends."
+                      fitbitConnected && !intervalsConnected
+                        ? "Sync your Fitbit with the Google Health app to see sleep, HRV, resting heart rate, and steps here."
+                        : intervalsConnected
+                          ? "Sync sleep, HRV, resting heart rate, or steps from intervals.icu to see wellness trends."
+                          : "Connect a wearable that syncs sleep, HRV, resting heart rate, or steps to see wellness trends."
                     }
                   >
                     {intervalsConnected ? (

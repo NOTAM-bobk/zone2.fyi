@@ -18,6 +18,7 @@ export default async function FitnessPage() {
     <FitnessView
       intervalsConnected={providers.intervals}
       garminConnected={providers.garmin}
+      fitbitConnected={providers.fitbit}
     />
   );
 }

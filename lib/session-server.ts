@@ -140,6 +140,9 @@ export async function readSessionFromCookies(): Promise<SessionPayload | null> {
         rest.todoistApiKey ||
         rest.googleTasksRefreshToken ||
         rest.googleCalendarRefreshToken ||
+        (rest.fitbitAccessToken &&
+          rest.fitbitRefreshToken &&
+          rest.fitbitConnectedAt) ||
         (rest.stravaAccessToken &&
           rest.stravaRefreshToken &&
           rest.stravaAthleteId),
@@ -162,13 +165,19 @@ export type IntervalsSession = SessionPayload & {
 };
 
 /**
- * Session for pages that read training data from intervals.icu or Garmin
- * (Calendar, Activities, Fitness, Tools). Returns null when neither is set.
+ * Session for pages that read training data from intervals.icu, Garmin, or
+ * Fitbit (Calendar, Activities, Fitness, Tools). Returns null when none is set.
  */
 export async function readTrainingDataSession(): Promise<SessionPayload | null> {
   const session = await requireSession();
   if (session.demo) return session;
-  if ((session.apiKey && session.athleteId) || session.garminApiKey) {
+  if (
+    (session.apiKey && session.athleteId) ||
+    session.garminApiKey ||
+    (session.fitbitAccessToken &&
+      session.fitbitRefreshToken &&
+      session.fitbitConnectedAt)
+  ) {
     return session;
   }
   return null;

@@ -185,6 +185,7 @@ export const removeConnectionSchema = z.object({
   provider: z.enum([
     "intervals",
     "garmin",
+    "fitbit",
     "strava",
     "garminMcp",
     "todoist",

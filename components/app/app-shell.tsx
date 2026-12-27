@@ -256,11 +256,13 @@ export function AppShell({
       ? "/calendar"
       : providers.garmin
         ? "/fitness"
-        : providers.strava
-          ? "/automation"
-          : account
-            ? "/settings"
-            : "/automation";
+        : providers.fitbit
+          ? "/fitness"
+          : providers.strava
+            ? "/automation"
+            : account
+              ? "/settings"
+              : "/automation";
   // The More sheet holds the pages that are not in the phone tab bar.
   // It closes on link click, Escape, backdrop click, or a resize to desktop.
   const [moreOpen, setMoreOpen] = useState(false);
@@ -407,7 +409,7 @@ export function AppShell({
       <TopProgressBar />
       <SettingsLauncher />
       <NotificationWatcher
-        enabled={providers.intervals || providers.garmin}
+        enabled={providers.intervals || providers.garmin || providers.fitbit}
       />
       {providers.intervals && !demo ? (
         <PlannedAutomationWatcher

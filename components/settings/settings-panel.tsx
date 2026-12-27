@@ -29,6 +29,7 @@ import {
   RefreshCw,
   Server,
   Sparkles,
+  Watch,
   type LucideIcon,
 } from "lucide-react";
 import { SettingsAccountSection } from "@/components/account/settings-account-section";
@@ -43,6 +44,7 @@ import {
 import { AppSupportSettings } from "@/components/settings/app-support-settings";
 import { BillingSettings } from "@/components/settings/billing-settings";
 import { ConnectionKeySettings } from "@/components/settings/connection-key-settings";
+import { FitbitConnectionSettings } from "@/components/settings/fitbit-connection-settings";
 import {
   AddConnectionForm,
   RemoveConnectionButton,
@@ -127,6 +129,13 @@ const CONNECTIONS: readonly ConnectionMeta[] = [
     name: "Garmin Connect",
     summary: "Sleep, HRV, steps, and activities",
     icon: HeartPulse,
+    iconClass: "bg-secondary-container text-on-secondary-container",
+  },
+  {
+    id: "fitbit",
+    name: "Fitbit",
+    summary: "Workouts, heart rate, sleep, steps, and weight",
+    icon: Watch,
     iconClass: "bg-secondary-container text-on-secondary-container",
   },
   {
@@ -356,6 +365,9 @@ export function SettingsPanel({
   googleConfigured = false,
   googleTasksNotice = null,
   googleCalendarNotice = null,
+  fitbitConfigured = false,
+  fitbitNotice = null,
+  fitbitNoticeSignupUrl = null,
   account = null,
   welcome = false,
   keyStorage = "account",
@@ -371,6 +383,10 @@ export function SettingsPanel({
   googleConfigured?: boolean;
   googleTasksNotice?: { tone: "success" | "error"; message: string } | null;
   googleCalendarNotice?: { tone: "success" | "error"; message: string } | null;
+  fitbitConfigured?: boolean;
+  fitbitNotice?: { tone: "success" | "error"; message: string } | null;
+  /** Link to Google Health when the notice explains an unlinked account. */
+  fitbitNoticeSignupUrl?: string | null;
   account?: AccountInfo | null;
   welcome?: boolean;
   keyStorage?: "account" | "local";
@@ -394,7 +410,11 @@ export function SettingsPanel({
   );
   const modal = useSettingsModal();
   const hasNotice = Boolean(
-    garminMcpNotice || stravaNotice || googleTasksNotice || googleCalendarNotice,
+    garminMcpNotice ||
+      stravaNotice ||
+      googleTasksNotice ||
+      googleCalendarNotice ||
+      fitbitNotice,
   );
   const [section, setSection] = useState<SectionId>(
     hasNotice ? "connections" : "account",
@@ -472,9 +492,12 @@ export function SettingsPanel({
 
   const hasAccount = Boolean(account);
   // A zone2 account stays signed in after its last wearable is removed.
-  const canRemoveIntervals = hasAccount || providers.garmin || providers.strava;
-  const canRemoveGarmin = hasAccount || providers.intervals || providers.strava;
-  const canRemoveStrava = hasAccount || providers.intervals || providers.garmin;
+  const canRemoveIntervals =
+    hasAccount || providers.garmin || providers.fitbit || providers.strava;
+  const canRemoveGarmin =
+    hasAccount || providers.intervals || providers.fitbit || providers.strava;
+  const canRemoveStrava =
+    hasAccount || providers.intervals || providers.garmin || providers.fitbit;
   const athletePending = providers.intervals && isPending;
   const accountGate = (
     <InlineAlert tone="info" className="mt-3">
@@ -620,6 +643,71 @@ export function SettingsPanel({
             </p>
           ) : null}
         </>
+      );
+    }
+
+    if (id === "fitbit") {
+      if (!providers.fitbit) {
+        return (
+          <>
+            <p className="max-w-xl text-sm leading-relaxed text-muted">
+              Connect Fitbit through Google Health to load workouts, heart
+              rate, sleep, steps, and weight. Use the Google Account that holds
+              your Fitbit data. If you still have a Fitbit account with your
+              history, move it to your Google Account first.
+            </p>
+            {!account ? (
+              accountGate
+            ) : fitbitConfigured ? (
+              // OAuth start is a server redirect, so it needs a full page load.
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
+              <a
+                href="/api/fitbit/oauth/start?returnTo=/settings"
+                className={buttonClassName({ className: "mt-4" })}
+              >
+                <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+                Connect Fitbit
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={1.9}
+                />
+              </a>
+            ) : (
+              <InlineAlert tone="info" className="mt-4">
+                <span>
+                  Fitbit is not set up on this server yet. Add{" "}
+                  <code className="font-mono text-[0.9em]">
+                    FITBIT_CLIENT_ID
+                  </code>{" "}
+                  and{" "}
+                  <code className="font-mono text-[0.9em]">
+                    FITBIT_CLIENT_SECRET
+                  </code>
+                  , then register the callback URL{" "}
+                  <code className="font-mono text-[0.9em]">
+                    /api/fitbit/oauth/callback
+                  </code>{" "}
+                  in the zone2.fyi Fitbit OAuth client. The Google Health API
+                  must also be enabled in that Google Cloud project.
+                </span>
+              </InlineAlert>
+            )}
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              Google sign-in opens on accounts.google.com. zone2.fyi asks for
+              read-only access to activity, sleep, and health data. It never
+              sees your Google password, and tokens save like other connection
+              keys.
+            </p>
+          </>
+        );
+      }
+      return (
+        <FitbitConnectionSettings
+          intervalsConnected={providers.intervals}
+          garminConnected={providers.garmin}
+          accountName={account?.displayName || null}
+        />
       );
     }
 
@@ -947,6 +1035,24 @@ export function SettingsPanel({
       {googleCalendarNotice ? (
         <InlineAlert tone={googleCalendarNotice.tone}>
           {googleCalendarNotice.message}
+        </InlineAlert>
+      ) : null}
+      {fitbitNotice ? (
+        <InlineAlert tone={fitbitNotice.tone}>
+          <span>{fitbitNotice.message}</span>
+          {fitbitNoticeSignupUrl ? (
+            <span className="mt-2 block">
+              <a
+                href={fitbitNoticeSignupUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary"
+              >
+                Open Google Health
+                <ExternalLink aria-hidden="true" className="size-3.5" />
+              </a>
+            </span>
+          ) : null}
         </InlineAlert>
       ) : null}
     </>

@@ -131,9 +131,9 @@ export function getNavUnavailableReason(
     case "calendar":
     case "activities":
     case "fitness":
-      return providers.intervals || providers.garmin
+      return providers.intervals || providers.garmin || providers.fitbit
         ? null
-        : "Unavailable until intervals.icu or Garmin is connected.";
+        : "Unavailable until intervals.icu, Garmin, or Fitbit is connected.";
     case "tools":
       // Calculators and curves from uploaded activity files work with no
       // data connection.
