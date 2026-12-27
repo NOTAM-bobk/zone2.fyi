@@ -1376,34 +1376,34 @@ export function ActivityDetailView({
                   placeholder="Add a short description for this activity."
                   className="mt-3 min-h-14 w-full resize-y rounded-none border-0 border-b border-outline-strong bg-transparent px-0 pb-2 text-sm leading-relaxed text-on-surface outline-none transition-colors duration-150 placeholder:text-faint focus:border-primary"
                 />
-                <p
-                  role="status"
-                  aria-live="polite"
-                  className="mt-1.5 flex items-center gap-1.5 text-[0.68rem] text-muted"
-                >
-                  {saveState === "saving" ? (
-                    <>
-                      <LoaderCircle
-                        aria-hidden="true"
-                        className="size-3 animate-spin motion-reduce:animate-none"
-                      />
-                      Saving...
-                    </>
-                  ) : saveState === "saved" ? (
-                    <>
-                      <Check
-                        aria-hidden="true"
-                        className="size-3 text-secondary"
-                        strokeWidth={2}
-                      />
-                      Saved
-                    </>
-                  ) : saveState === "error" ? (
-                    "Not saved."
-                  ) : (
-                    "Changes save automatically."
-                  )}
-                </p>
+                {saveState !== "idle" ? (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    className="mt-1.5 flex items-center gap-1.5 text-[0.68rem] text-muted"
+                  >
+                    {saveState === "saving" ? (
+                      <>
+                        <LoaderCircle
+                          aria-hidden="true"
+                          className="size-3 animate-spin motion-reduce:animate-none"
+                        />
+                        Saving...
+                      </>
+                    ) : saveState === "saved" ? (
+                      <>
+                        <Check
+                          aria-hidden="true"
+                          className="size-3 text-secondary"
+                          strokeWidth={2}
+                        />
+                        Saved
+                      </>
+                    ) : (
+                      "Not saved."
+                    )}
+                  </p>
+                ) : null}
                 {editError ? (
                   <div className="mt-2">
                     <InlineAlert tone="error">{editError}</InlineAlert>
@@ -1509,20 +1509,15 @@ export function ActivityDetailView({
 
             {drafts || effortStats.length > 0 ? (
               <div className="mt-5 border-t border-outline/70 pt-3.5">
-                <div
-                  className={cn(
-                    "flex flex-wrap gap-x-5",
-                    drafts ? "items-end gap-y-3" : "items-baseline gap-y-2",
-                  )}
-                >
+                <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
                   <span className="inline-flex items-center gap-1.5 self-center text-xs font-medium text-muted">
                     <Flame aria-hidden="true" className="size-3.5 shrink-0" />
                     Effort &amp; fuel
                   </span>
                   {drafts ? (
                     <>
-                      <label className="inline-flex min-w-0 flex-col gap-0.5">
-                        <span className="text-[0.68rem] font-medium text-muted">
+                      <label className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1">
+                        <span className="text-xs font-medium text-muted">
                           RPE
                         </span>
                         <select
@@ -1531,7 +1526,7 @@ export function ActivityDetailView({
                             updateEditDrafts({ rpe: event.target.value }, true)
                           }
                           onBlur={() => void flushPendingEdit()}
-                          className={INLINE_EDIT_CONTROL_CLASS}
+                          className={cn(INLINE_EDIT_CONTROL_CLASS, "tnum")}
                         >
                           <option value="">Not set</option>
                           {RPE_OPTIONS.map((value) => (
@@ -1541,8 +1536,8 @@ export function ActivityDetailView({
                           ))}
                         </select>
                       </label>
-                      <label className="inline-flex min-w-0 flex-col gap-0.5">
-                        <span className="text-[0.68rem] font-medium text-muted">
+                      <label className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1">
+                        <span className="text-xs font-medium text-muted">
                           Feel
                         </span>
                         <select
@@ -1561,9 +1556,9 @@ export function ActivityDetailView({
                           ))}
                         </select>
                       </label>
-                      <label className="inline-flex min-w-0 flex-col gap-0.5">
-                        <span className="text-[0.68rem] font-medium text-muted">
-                          CHO used (g)
+                      <label className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1">
+                        <span className="text-xs font-medium text-muted">
+                          CHO
                         </span>
                         <input
                           type="number"
@@ -1577,12 +1572,17 @@ export function ActivityDetailView({
                           }
                           onBlur={() => void flushPendingEdit()}
                           placeholder="—"
-                          className={cn(INLINE_EDIT_CONTROL_CLASS, "tnum w-20")}
+                          aria-label="CHO used in grams"
+                          className={cn(
+                            INLINE_EDIT_CONTROL_CLASS,
+                            "tnum w-16 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+                          )}
                         />
+                        <span className="text-[0.68rem] text-muted">g</span>
                       </label>
-                      <label className="inline-flex min-w-0 flex-col gap-0.5">
-                        <span className="text-[0.68rem] font-medium text-muted">
-                          CHO in (g)
+                      <label className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1">
+                        <span className="text-xs font-medium text-muted">
+                          CHO in
                         </span>
                         <input
                           type="number"
@@ -1598,8 +1598,13 @@ export function ActivityDetailView({
                           }
                           onBlur={() => void flushPendingEdit()}
                           placeholder="—"
-                          className={cn(INLINE_EDIT_CONTROL_CLASS, "tnum w-20")}
+                          aria-label="CHO in grams eaten"
+                          className={cn(
+                            INLINE_EDIT_CONTROL_CLASS,
+                            "tnum w-16 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+                          )}
                         />
+                        <span className="text-[0.68rem] text-muted">g</span>
                       </label>
                       {effortStats
                         .filter(
