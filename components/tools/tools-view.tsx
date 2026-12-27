@@ -30,6 +30,8 @@ const TOOL_LABELS: Record<ToolId, string> = {
   band: "Pace band",
   calories: "Calories",
   patterns: "Patterns",
+  "file-convert": "File converter",
+  "activity-file": "Activity file",
 };
 
 const TOOL_OPTIONS = TOOL_IDS.map((value) => ({
@@ -145,6 +147,14 @@ const TOOL_PANELS: Record<ToolId, ComponentType<ToolPanelProps>> = {
   ),
   patterns: lazyTool(() =>
     import("@/components/tools/pattern-tool").then((mod) => mod.PatternTool),
+  ),
+  "file-convert": lazyTool(() =>
+    import("@/components/tools/file-converter").then((mod) => mod.FileConverter),
+  ),
+  "activity-file": lazyTool(() =>
+    import("@/components/tools/activity-file-creator").then(
+      (mod) => mod.ActivityFileCreator,
+    ),
   ),
 };
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { AuthScreen } from "@/components/auth/auth-screen";
+import { SignupScreen } from "@/components/auth/signup-screen";
 import {
   ACCOUNT_MODE_COOKIE,
   parseAccountModeCookie,
@@ -50,8 +50,7 @@ export default async function SignupPage({
   const errorCode = typeof params.error === "string" ? params.error : null;
 
   return (
-    <AuthScreen
-      mode="signup"
+    <SignupScreen
       googleEnabled={isGoogleAuthConfigured()}
       accountsReady={isAccountStoreConfigured()}
       initialError={errorCode}

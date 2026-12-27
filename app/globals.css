@@ -805,6 +805,38 @@
     border-top-color: color-mix(in oklab, var(--surface) 94%, transparent);
   }
 
+  /* Draggable route points in the activity file creator map. */
+  .creator-route-marker {
+    border: 0;
+    background: transparent;
+    cursor: grab;
+  }
+
+  .creator-route-marker:active {
+    cursor: grabbing;
+  }
+
+  .creator-route-dot {
+    display: block;
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    margin: 2px;
+    border: 2.5px solid var(--chart-route);
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  }
+
+  .creator-route-dot[data-kind="start"] {
+    background: var(--chart-route);
+  }
+
+  .creator-route-dot[data-kind="finish"] {
+    border-color: var(--chart-finish);
+    background: var(--chart-finish);
+  }
+
   .activity-heat-canvas {
     position: absolute;
     top: 0;

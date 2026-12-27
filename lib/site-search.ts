@@ -34,7 +34,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   activities: "workouts sessions history runs rides upload fit tcx gpx manual",
   fitness: "wellness ctl atl tsb load fatigue form volume trends charts",
   recovery: "garmin sleep hrv resting heart rate steps readiness insights",
-  tools: "calculators zones curves predictor splits gear shoes bikes convert stamina age insta paces gap grade track band calories vdot prognosis tiles patterns vo2max",
+  tools: "calculators zones curves predictor splits gear shoes bikes convert stamina age insta paces gap grade track band calories vdot prognosis tiles patterns vo2max file converter creator gpx fit tcx ics strava calendar",
   progress: "xp rank badges quests achievements prs streak shop compliance radar",
   messages: "chat chats zone2 group intervals inbox",
   ai: "assistant coach chat plan builder",
@@ -243,6 +243,25 @@ const TOOL_ENTRIES: readonly SiteSearchEntry[] = [
     href: "/tools?tool=patterns",
     keywords:
       "patterns box plot distribution histogram trend weekday month compare stats",
+    category: "Tool",
+  },
+  {
+    id: "tool-file-convert",
+    title: "File converter",
+    subtitle: "Convert GPX, FIT, and TCX activity files in your browser.",
+    href: "/tools?tool=file-convert",
+    keywords:
+      "file converter convert gpx fit tcx activity file strava upload download",
+    category: "Tool",
+  },
+  {
+    id: "tool-activity-file",
+    title: "Activity file creator",
+    subtitle:
+      "Make a GPX, FIT, TCX, or calendar file from activity details and a map route.",
+    href: "/tools?tool=activity-file",
+    keywords:
+      "activity file creator create make manual gpx fit tcx ics calendar strava route map workout",
     category: "Tool",
   },
 ];
