@@ -1,7 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   Activity,
   ArrowLeft,
@@ -9,7 +18,7 @@ import {
   Bike,
   CalendarDays,
   Check,
-  CheckCircle2,
+  ChevronRight,
   CircleHelp,
   Flag,
   Footprints,
@@ -19,6 +28,7 @@ import {
   Link2,
   ListChecks,
   LoaderCircle,
+  Sprout,
   Trophy,
   Users,
   Waves,
@@ -32,15 +42,14 @@ import {
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { AddConnectionForm } from "@/components/settings/connection-forms";
 import { AccentPicker } from "@/components/ui/accent-picker";
-import { Button, buttonClassName } from "@/components/ui/button";
+import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { Mascot } from "@/components/ui/mascot";
-import { inputClassName } from "@/components/ui/secret-input";
-import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
@@ -55,29 +64,26 @@ import {
   isValidDateKey,
   startOfWeekKey,
 } from "@/lib/date-keys";
-import { getPlanTemplate } from "@/lib/plan-templates";
 import type { GoogleNotice } from "@/lib/google/notices";
+import type { MascotPose } from "@/lib/mascot";
+import { getPlanTemplate } from "@/lib/plan-templates";
 import {
   ACCENT_OPTIONS,
   type AccountMode,
   type CalendarView,
   type ThemePreference,
 } from "@/lib/prefs";
+import type { ProviderStatus } from "@/lib/providers";
 import {
   EFFORT_TRACKER_LABELS,
   HOURS_PER_WEEK_CHOICES,
   RACE_DISTANCE_OPTIONS,
   SESSIONS_PER_WEEK_CHOICES,
-  TRAINING_EXPERIENCE_HINTS,
   TRAINING_EXPERIENCE_LABELS,
   TRAINING_EXPERIENCE_LEVELS,
   TRAINING_GOAL_LABELS,
-  TRAINING_SPORT_LABELS,
-  WEEKLY_MODE_LABELS,
-  daysToRace,
   defaultTrainingProfile,
   effortTrackersForSport,
-  planDaysPerWeek,
   trainingProfileSummary,
   type EffortTracker,
   type TrainingExperience,
@@ -86,9 +92,8 @@ import {
   type TrainingSport,
   type WeeklyTrainingMode,
 } from "@/lib/training-profile";
-import type { ProviderStatus } from "@/lib/providers";
-import { cn } from "@/lib/utils";
 import type { UnitSystem } from "@/lib/units";
+import { cn } from "@/lib/utils";
 
 type WearableProvider = "intervals" | "garmin";
 
@@ -112,33 +117,24 @@ type OnboardingStep = {
   label: string;
 };
 
+type IconComponent = typeof Activity;
+
 const ACCOUNT_MODE_OPTIONS: readonly {
   value: AccountMode;
   label: string;
-  summary: string;
-  points: readonly string[];
-  icon: typeof Activity;
+  caption: string;
+  icon: IconComponent;
 }[] = [
   {
     value: "athlete",
     label: "Athlete",
-    summary: "Train, plan, and follow your fitness.",
-    points: [
-      "Calendar, activities, and planning",
-      "Fitness, wellness, and progress",
-      "AI coach and athlete brain",
-    ],
+    caption: "Your own training",
     icon: Footprints,
   },
   {
     value: "coach",
     label: "Coach",
-    summary: "Manage athletes, workouts, and messages.",
-    points: [
-      "Today view and coach calendar",
-      "Athletes and workout library",
-      "Messages with your athletes",
-    ],
+    caption: "Your athletes",
     icon: Users,
   },
 ];
@@ -147,18 +143,18 @@ const WEARABLES: readonly {
   id: WearableProvider;
   name: string;
   summary: string;
-  icon: typeof Activity;
+  icon: IconComponent;
 }[] = [
   {
     id: "intervals",
     name: "intervals.icu",
-    summary: "Syncs Garmin, COROS, Wahoo, Zwift, and most watches.",
+    summary: "Works with most watches and apps",
     icon: Activity,
   },
   {
     id: "garmin",
     name: "Garmin Connect",
-    summary: "Adds sleep, HRV, steps, and activities with a Garmin API key.",
+    summary: "Sleep, HRV, steps, and activities",
     icon: HeartPulse,
   },
 ];
@@ -166,113 +162,82 @@ const WEARABLES: readonly {
 const SPORT_OPTIONS: readonly {
   value: TrainingSport;
   label: string;
-  summary: string;
-  icon: typeof Activity;
+  icon: IconComponent;
 }[] = [
-  {
-    value: "run",
-    label: "Run",
-    summary: "Running is your main training.",
-    icon: Footprints,
-  },
-  {
-    value: "ride",
-    label: "Ride",
-    summary: "Cycling is your main training.",
-    icon: Bike,
-  },
-  {
-    value: "swim",
-    label: "Swim",
-    summary: "Swimming is your main training.",
-    icon: Waves,
-  },
-  {
-    value: "tri",
-    label: "Triathlon",
-    summary: "Swim, bike, and run for triathlon.",
-    icon: Trophy,
-  },
-  {
-    value: "mix",
-    label: "Mix",
-    summary: "You mix several sports through the week.",
-    icon: Layers,
-  },
+  { value: "run", label: "Run", icon: Footprints },
+  { value: "ride", label: "Ride", icon: Bike },
+  { value: "swim", label: "Swim", icon: Waves },
+  { value: "tri", label: "Triathlon", icon: Trophy },
+  { value: "mix", label: "Mix", icon: Layers },
 ];
 
 const GOAL_OPTIONS: readonly {
   value: TrainingGoal;
   label: string;
-  summary: string;
-  points: readonly string[];
-  icon: typeof Activity;
+  caption: string;
+  icon: IconComponent;
 }[] = [
   {
     value: "race",
     label: "Race",
-    summary: "A race with a date and distance.",
-    points: [
-      "Builds your plan to race day",
-      "Adds a countdown on Planning",
-    ],
+    caption: "Build to a race date",
     icon: Flag,
   },
   {
     value: "fitness",
     label: TRAINING_GOAL_LABELS.fitness,
-    summary: "Train steadily without a race date.",
-    points: ["Keeps steady weekly volume", "No countdown or taper"],
+    caption: "Train without a race date",
     icon: HeartPulse,
   },
 ];
 
+const EXPERIENCE_ICONS: Record<TrainingExperience, IconComponent> = {
+  new: Sprout,
+  experienced: Layers,
+  competitive: Trophy,
+};
+
 const EXPERIENCE_OPTIONS: readonly {
   value: TrainingExperience;
   label: string;
-  summary: string;
+  icon: IconComponent;
 }[] = TRAINING_EXPERIENCE_LEVELS.map((value) => ({
   value,
   label: TRAINING_EXPERIENCE_LABELS[value],
-  summary: TRAINING_EXPERIENCE_HINTS[value],
+  icon: EXPERIENCE_ICONS[value],
 }));
 
-const EFFORT_ICONS: Record<EffortTracker, typeof Activity> = {
+const EFFORT_ICONS: Record<EffortTracker, IconComponent> = {
   heartRate: HeartPulse,
   pace: Gauge,
   power: Zap,
   unsure: CircleHelp,
 };
 
-const EFFORT_HINTS: Record<EffortTracker, string> = {
-  heartRate: "Heart-rate zones show first on charts and in Tools.",
-  pace: "Pace zones show first on charts and in Tools.",
-  power: "Power zones show first on charts and in Tools.",
-  unsure: "Heart-rate zones show first until you pick a tracker.",
-};
-
-const WEEKLY_MODE_OPTIONS: readonly SegmentedOption<WeeklyTrainingMode>[] = [
-  { value: "sessions", label: WEEKLY_MODE_LABELS.sessions },
-  { value: "hours", label: WEEKLY_MODE_LABELS.hours },
+const WEEKLY_MODE_CHOICES: readonly {
+  value: WeeklyTrainingMode;
+  label: string;
+}[] = [
+  { value: "sessions", label: "Sessions" },
+  { value: "hours", label: "Hours" },
 ];
 
 const GOOGLE_APPS: readonly {
   id: "tasks" | "calendar";
   name: string;
   summary: string;
-  icon: typeof Activity;
+  icon: IconComponent;
 }[] = [
   {
     id: "tasks",
     name: "Google Tasks",
-    summary: "Show tasks on your calendar and complete or move them from a day.",
+    summary: "See tasks on your calendar",
     icon: ListChecks,
   },
   {
     id: "calendar",
     name: "Google Calendar",
-    summary:
-      "See Google events on your calendar and copy planned training to Google Calendar.",
+    summary: "See events and copy planned training",
     icon: CalendarDays,
   },
 ];
@@ -299,8 +264,140 @@ const VIEW_OPTIONS: readonly SegmentedOption<CalendarView>[] = [
   { value: "agenda", label: "Agenda" },
 ];
 
-function summaryChangeClass(): string {
-  return "w-fit rounded-md text-xs font-medium text-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const headingClass =
+  "display-title mx-auto max-w-[20ch] text-balance text-center text-[clamp(1.9rem,7.5vw,2.55rem)] leading-[1.08] tracking-[-0.03em] text-on-surface focus:outline-none";
+
+const ctaClass =
+  "inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-base font-semibold text-on-primary shadow-xs outline-none transition-colors duration-200 hover:bg-primary-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-surface-container disabled:text-muted disabled:shadow-none disabled:hover:bg-surface-container sm:h-[3.75rem] sm:text-[1.05rem]";
+
+const skipClass =
+  "inline-flex min-h-10 items-center justify-center rounded-full px-5 text-[0.8125rem] font-medium text-muted underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50";
+
+const optionsGridClass =
+  "mx-auto mt-6 grid w-full max-w-md gap-2.5 sm:mt-7";
+
+const formColumnClass = "mx-auto w-full max-w-md";
+
+function StepMascot({
+  pose,
+  sizeClassName = "size-24 sm:size-28",
+  className,
+}: {
+  pose: MascotPose;
+  sizeClassName?: string;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "mb-0.5 flex justify-center sm:mb-1.5",
+        className,
+      )}
+    >
+      <Mascot
+        bare
+        pose={pose}
+        size={112}
+        className={cn("onboarding-mascot", sizeClassName)}
+      />
+    </div>
+  );
+}
+
+function StepHeading({
+  headingRef,
+  children,
+}: {
+  headingRef: RefObject<HTMLHeadingElement | null>;
+  children: ReactNode;
+}) {
+  return (
+    <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
+      {children}
+    </h1>
+  );
+}
+
+/**
+ * One big tappable answer. The whole row is the radio target, and the
+ * selected state fills the icon tile, border, and check so the choice reads
+ * at a glance.
+ */
+function OptionCard({
+  name,
+  value,
+  checked,
+  onChange,
+  icon: Icon,
+  label,
+  caption,
+  badge,
+}: {
+  name: string;
+  value: string;
+  checked: boolean;
+  onChange: () => void;
+  icon: IconComponent;
+  label: string;
+  caption?: string;
+  badge?: string;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex min-h-[4rem] cursor-pointer select-none items-center gap-3.5 rounded-2xl border bg-surface px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:min-h-[4.25rem] sm:gap-4 sm:px-4",
+        checked
+          ? "border-primary shadow-[inset_0_0_0_1px_var(--primary)]"
+          : "border-outline hover:border-outline-strong hover:bg-surface-muted active:bg-surface-container",
+      )}
+    >
+      <input
+        type="radio"
+        name={name}
+        value={value}
+        checked={checked}
+        onChange={onChange}
+        className="sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className={cn(
+          "grid size-11 shrink-0 place-items-center rounded-xl transition-colors duration-150",
+          checked
+            ? "bg-primary text-on-primary"
+            : "bg-surface-container text-on-surface",
+        )}
+      >
+        <Icon className="size-5" strokeWidth={1.8} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-[1.0625rem] font-semibold leading-snug text-on-surface">
+            {label}
+          </span>
+          {badge ? (
+            <span className="text-xs font-medium text-secondary">{badge}</span>
+          ) : null}
+        </span>
+        {caption ? (
+          <span className="mt-0.5 block text-[0.8125rem] leading-snug text-muted">
+            {caption}
+          </span>
+        ) : null}
+      </span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "grid size-6 shrink-0 place-items-center rounded-full border transition-colors duration-150",
+          checked
+            ? "border-primary bg-primary text-on-primary"
+            : "border-outline-strong text-transparent",
+        )}
+      >
+        <Check className="size-3.5" strokeWidth={2.6} />
+      </span>
+    </label>
+  );
 }
 
 export function OnboardingFlow({
@@ -335,13 +432,15 @@ export function OnboardingFlow({
     displayName: account.displayName,
     namePublic: account.namePublic,
   });
-  const [nameInput, setNameInput] = useState(account.displayName);
+  const [nameInput, setNameInput] = useState("");
   const [namePublic, setNamePublic] = useState(account.namePublic);
   const [nameError, setNameError] = useState<string | undefined>();
   const [profileError, setProfileError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
   const [firstAthlete, setFirstAthlete] =
     useState<FirstAthleteRequest | null>(null);
+  const [modeChosen, setModeChosen] = useState(false);
+  const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [activeWearable, setActiveWearable] = useState<WearableProvider>(
     providers.garmin && !providers.intervals ? "garmin" : "intervals",
   );
@@ -360,6 +459,8 @@ export function OnboardingFlow({
     tasks: providers.googleTasks,
     calendar: providers.googleCalendar,
   };
+  const googleAnyConnected =
+    googleConnected.tasks || googleConnected.calendar;
   const showGoogleStep =
     googleConfigured || googleConnected.tasks || googleConnected.calendar;
 
@@ -402,14 +503,8 @@ export function OnboardingFlow({
 
   const safeStepIndex = Math.min(stepIndex, steps.length - 1);
   const currentStep = steps[safeStepIndex]!;
+  const isLastStep = safeStepIndex >= steps.length - 1;
 
-  const destinationLabel = isCoachMode
-    ? "Coach home"
-    : connected.intervals
-      ? "your calendar"
-      : connected.garmin
-        ? "Recovery"
-        : "your calendar";
   const homeHref = isCoachMode
     ? "/coach"
     : connected.intervals
@@ -465,13 +560,23 @@ export function OnboardingFlow({
 
   function goToStep(next: number) {
     setStepError(null);
-    setStepIndex(Math.max(0, Math.min(next, steps.length - 1)));
+    setNameError(undefined);
+    setProfileError(null);
+    const clamped = Math.max(0, Math.min(next, steps.length - 1));
+    if (clamped === safeStepIndex) return;
+    setDirection(clamped > safeStepIndex ? "forward" : "back");
+    setStepIndex(clamped);
   }
 
   function goTo(id: StepId) {
-    setStepError(null);
     const next = steps.findIndex((step) => step.id === id);
-    if (next >= 0) setStepIndex(next);
+    if (next < 0) return;
+    goToStep(next);
+  }
+
+  function handleSkip() {
+    if (isLastStep) return;
+    goToStep(safeStepIndex + 1);
   }
 
   function saveProfile(patch: Partial<TrainingProfile>) {
@@ -508,6 +613,18 @@ export function OnboardingFlow({
         ? { goal: next, raceDate: null, raceTemplateId: null }
         : { goal: next },
     );
+    setStepError(null);
+  }
+
+  function selectWeeklyMode(next: WeeklyTrainingMode) {
+    const choices: readonly number[] =
+      next === "sessions" ? SESSIONS_PER_WEEK_CHOICES : HOURS_PER_WEEK_CHOICES;
+    const current = profile?.weeklyValue ?? null;
+    saveProfile({
+      weeklyMode: next,
+      weeklyValue:
+        current !== null && choices.includes(current) ? current : null,
+    });
     setStepError(null);
   }
 
@@ -551,31 +668,43 @@ export function OnboardingFlow({
   }
 
   function handleWeeklyContinue() {
-    const mode: WeeklyTrainingMode = profile?.weeklyMode ?? "sessions";
-    const fallback = mode === "sessions" ? 4 : 5;
-    const value = profile?.weeklyValue ?? fallback;
-    saveProfile({ weeklyMode: mode, weeklyValue: value });
+    if (profile?.weeklyValue === null || profile?.weeklyValue === undefined) {
+      return;
+    }
     goTo("experience");
   }
 
-  async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function handleNameChange(next: string) {
+    setNameInput(next);
+    const cleanedNext = cleanDisplayNameInput(next);
+    setNameError(
+      next.trim().length > 0 && cleanedNext.length < 2
+        ? "Use at least 2 characters."
+        : undefined,
+    );
+    setProfileError(null);
+  }
+
+  async function submitProfile() {
     if (savingProfile) return;
     setNameError(undefined);
     setProfileError(null);
-    const cleaned = cleanDisplayNameInput(nameInput);
-    if (cleaned.length < 2) {
-      setNameError("Enter your name, at least 2 characters.");
-      return;
+    const typed = cleanDisplayNameInput(nameInput);
+    const hasTyped = nameInput.trim().length > 0;
+    if (hasTyped) {
+      if (typed.length < 2) {
+        setNameError("Use at least 2 characters.");
+        return;
+      }
+      if (typed.length > DISPLAY_NAME_MAX) {
+        setNameError("Keep your name to 60 characters or fewer.");
+        return;
+      }
     }
-    if (cleaned.length > DISPLAY_NAME_MAX) {
-      setNameError("Keep your name to 60 characters or fewer.");
-      return;
-    }
-    if (
-      cleaned === savedProfile.displayName &&
-      namePublic === savedProfile.namePublic
-    ) {
+    const publicChanged = namePublic !== savedProfile.namePublic;
+    if (!hasTyped && !publicChanged) return;
+    const nextName = hasTyped ? typed : savedProfile.displayName;
+    if (nextName === savedProfile.displayName && !publicChanged) {
       goTo("sport");
       return;
     }
@@ -585,14 +714,14 @@ export function OnboardingFlow({
         "/api/account",
         {
           method: "PATCH",
-          body: JSON.stringify({ displayName: cleaned, namePublic }),
+          body: JSON.stringify({ displayName: nextName, namePublic }),
         },
       );
       setSavedProfile({
         displayName: data.account.displayName,
         namePublic: data.account.namePublic,
       });
-      setNameInput(data.account.displayName);
+      setNameInput("");
       setNamePublic(data.account.namePublic);
       goTo("sport");
     } catch (caught) {
@@ -607,6 +736,11 @@ export function OnboardingFlow({
     }
   }
 
+  function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void submitProfile();
+  }
+
   function handleConnected() {
     setConnectedNow((current) => ({
       ...current,
@@ -617,6 +751,13 @@ export function OnboardingFlow({
   const activeWearableMeta =
     WEARABLES.find((item) => item.id === activeWearable) ?? WEARABLES[0]!;
 
+  const cleanedName = cleanDisplayNameInput(nameInput);
+  const nameTyped = nameInput.trim().length > 0;
+  const nameLengthOk = nameTyped
+    ? cleanedName.length >= 2 && cleanedName.length <= DISPLAY_NAME_MAX
+    : cleanDisplayNameInput(savedProfile.displayName).length >= 2;
+  const profileDirty = nameTyped || namePublic !== savedProfile.namePublic;
+
   const sportValue = profile?.mainSport ?? null;
   const goalValue = profile?.goal ?? null;
   const effortOptions = effortTrackersForSport(sportValue);
@@ -625,88 +766,296 @@ export function OnboardingFlow({
       ? profile.effortTracking
       : null;
   const weeklyMode: WeeklyTrainingMode = profile?.weeklyMode ?? "sessions";
-  const weeklyValue =
-    profile?.weeklyValue ?? (weeklyMode === "sessions" ? 4 : 5);
-  const weeklyDays = planDaysPerWeek(weeklyMode, weeklyValue);
+  const weeklyValue = profile?.weeklyMode
+    ? (profile.weeklyValue ?? null)
+    : null;
+  const weeklyChoices: readonly number[] =
+    weeklyMode === "sessions" ? SESSIONS_PER_WEEK_CHOICES : HOURS_PER_WEEK_CHOICES;
   const raceSport = sportValue ?? "run";
   const raceOptions = RACE_DISTANCE_OPTIONS[raceSport];
   const raceDistance = profile?.raceTemplateId ?? null;
-  const firstName = savedProfile.displayName.trim().split(/\s+/)[0] || "there";
+  const raceDate = profile?.raceDate ?? null;
   const profileSummary = trainingProfileSummary(profile);
-  const profileRaceDays =
-    todayKey && profile?.goal === "race" && profile.raceDate
-      ? daysToRace(profile.raceDate, todayKey)
-      : null;
+  const raceDateSuffix =
+    profile?.goal === "race" && profile.raceDate
+      ? ` · ${formatDayShort(profile.raceDate, true)}`
+      : "";
+  const goalSummary = profileSummary.goal
+    ? `${profileSummary.goal}${raceDateSuffix}`
+    : "Not set";
 
-  const headingClass =
-    "display-title text-[1.55rem] leading-tight text-on-surface focus:outline-none sm:text-[1.85rem]";
-  const introClass = "mt-2 max-w-xl text-sm leading-relaxed text-muted";
-  const footerClass =
-    "mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5";
-  const backIcon = (
-    <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.9} />
-  );
-  const nextIcon = (
-    <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.9} />
+  let continueDisabled = false;
+  switch (currentStep.id) {
+    case "profile":
+      continueDisabled = savingProfile || !profileDirty || !nameLengthOk;
+      break;
+    case "sport":
+      continueDisabled = !sportValue;
+      break;
+    case "goal":
+      continueDisabled = !goalValue;
+      break;
+    case "race":
+      continueDisabled =
+        !raceDistance || !raceDate || !isValidDateKey(raceDate);
+      break;
+    case "weekly":
+      continueDisabled = weeklyValue === null;
+      break;
+    case "experience":
+      continueDisabled = !profile?.experience;
+      break;
+    case "effort":
+      continueDisabled = !effortValue;
+      break;
+    case "mode":
+      continueDisabled = !modeChosen;
+      break;
+    case "athlete":
+      continueDisabled = !firstAthlete;
+      break;
+    case "wearable":
+      continueDisabled = !hasWearable;
+      break;
+    case "google":
+      continueDisabled = !googleAnyConnected;
+      break;
+    default:
+      continueDisabled = false;
+  }
+
+  function handleContinue() {
+    switch (currentStep.id) {
+      case "profile":
+        void submitProfile();
+        break;
+      case "sport":
+        goTo("goal");
+        break;
+      case "goal":
+        goToStep(safeStepIndex + 1);
+        break;
+      case "race":
+        handleRaceContinue();
+        break;
+      case "weekly":
+        handleWeeklyContinue();
+        break;
+      case "experience":
+        goTo("effort");
+        break;
+      case "effort":
+        goTo("mode");
+        break;
+      case "mode":
+        goToStep(safeStepIndex + 1);
+        break;
+      case "athlete":
+        goTo("wearable");
+        break;
+      case "wearable":
+        goToStep(safeStepIndex + 1);
+        break;
+      case "google":
+        goToStep(safeStepIndex + 1);
+        break;
+      case "settings":
+        goTo("finish");
+        break;
+      default:
+        break;
+    }
+  }
+
+  type SummaryRow = {
+    key: string;
+    label: string;
+    value: string;
+    empty?: boolean;
+    target: StepId;
+    ariaLabel: string;
+  };
+  const summaryRows: SummaryRow[] = [
+    {
+      key: "name",
+      label: "Name",
+      value: `${savedProfile.displayName} · ${
+        savedProfile.namePublic ? "Public" : "Private"
+      }`,
+      target: "profile",
+      ariaLabel: "Change name and public account",
+    },
+    {
+      key: "sport",
+      label: "Sport",
+      value: profileSummary.sport ?? "Not set",
+      empty: !profileSummary.sport,
+      target: "sport",
+      ariaLabel: "Change main sport",
+    },
+    {
+      key: "goal",
+      label: "Goal",
+      value: goalSummary,
+      empty: !profileSummary.goal,
+      target: "goal",
+      ariaLabel: "Change training goal",
+    },
+    {
+      key: "weekly",
+      label: "Weekly training",
+      value: profileSummary.weekly ?? "Not set",
+      empty: !profileSummary.weekly,
+      target: "weekly",
+      ariaLabel: "Change weekly training time",
+    },
+    {
+      key: "experience",
+      label: "Experience",
+      value: profileSummary.experience ?? "Not set",
+      empty: !profileSummary.experience,
+      target: "experience",
+      ariaLabel: "Change training experience",
+    },
+    {
+      key: "effort",
+      label: "Effort tracking",
+      value: profileSummary.effort ?? "Not set",
+      empty: !profileSummary.effort,
+      target: "effort",
+      ariaLabel: "Change effort tracking",
+    },
+    {
+      key: "mode",
+      label: "Mode",
+      value: modeLabel,
+      target: "mode",
+      ariaLabel: "Change account mode",
+    },
+  ];
+  if (isCoachMode) {
+    summaryRows.push({
+      key: "athlete",
+      label: "First athlete",
+      value: firstAthlete
+        ? `${firstAthlete.name} · ${
+            firstAthlete.status === "accepted" ? "Connected" : "Request sent"
+          }`
+        : "Skipped",
+      empty: !firstAthlete,
+      target: "athlete",
+      ariaLabel: "Change first athlete",
+    });
+  }
+  summaryRows.push({
+    key: "wearable",
+    label: "Wearable",
+    value: wearableSummary,
+    empty: !hasWearable,
+    target: "wearable",
+    ariaLabel: "Change wearable",
+  });
+  if (showGoogleStep) {
+    summaryRows.push({
+      key: "google",
+      label: "Google apps",
+      value: googleSummary,
+      empty: !googleAnyConnected,
+      target: "google",
+      ariaLabel: "Change Google apps",
+    });
+  }
+  summaryRows.push(
+    {
+      key: "basics",
+      label: "Units & calendar",
+      value: `${unitLabel} · ${weekLabel} start · ${viewLabel}`,
+      target: "settings",
+      ariaLabel: "Change units and calendar settings",
+    },
+    {
+      key: "appearance",
+      label: "Appearance",
+      value: `${themeLabel} theme · ${accentLabel} accent`,
+      target: "settings",
+      ariaLabel: "Change appearance",
+    },
   );
 
   return (
-    <main className="stage-glow min-h-dvh px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6 sm:pb-10 sm:pt-4 md:px-8">
-      <div className="mx-auto w-full max-w-2xl">
-        <header className="flex items-center justify-between gap-3 py-2">
-          <div className="flex items-center gap-2">
-            <Mascot
-              bare
-              pose="run"
-              size={36}
-              className="-rotate-6 opacity-90"
-            />
-            <span className="wordmark text-[1.1rem] leading-none text-on-surface">
-              zone2.fyi
-            </span>
+    <main className="onboarding-page flex min-h-dvh flex-col bg-background">
+      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 sm:px-6">
+        <header className="shrink-0 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+          <div
+            role="progressbar"
+            aria-label="Setup progress"
+            aria-valuemin={1}
+            aria-valuemax={steps.length}
+            aria-valuenow={safeStepIndex + 1}
+            aria-valuetext={`Step ${safeStepIndex + 1} of ${steps.length}: ${currentStep.label}`}
+            className="flex gap-1 sm:gap-1.5"
+          >
+            {steps.map((item, index) => (
+              <span
+                key={item.id}
+                aria-hidden="true"
+                className="h-[3px] flex-1 overflow-hidden rounded-full bg-on-surface/10 sm:h-1"
+              >
+                {index < safeStepIndex ? (
+                  <span className="block h-full w-full rounded-full bg-primary" />
+                ) : null}
+                {index === safeStepIndex ? (
+                  <span className="onboarding-story-current block h-full w-full rounded-full bg-primary" />
+                ) : null}
+              </span>
+            ))}
           </div>
-          <p className="tnum text-xs text-muted">
-            Step {safeStepIndex + 1} of {steps.length}
-          </p>
+          <div className="mt-2 flex h-10 items-center justify-between">
+            {safeStepIndex > 0 ? (
+              <button
+                type="button"
+                onClick={() => goToStep(safeStepIndex - 1)}
+                disabled={savingProfile}
+                aria-label="Back"
+                className="-ml-2.5 grid size-10 place-items-center rounded-full text-on-surface transition-colors duration-150 hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40"
+              >
+                <ArrowLeft
+                  aria-hidden="true"
+                  className="size-5"
+                  strokeWidth={1.9}
+                />
+              </button>
+            ) : (
+              <span aria-hidden="true" className="size-10" />
+            )}
+            <span className="wordmark text-sm text-muted">zone2.fyi</span>
+          </div>
         </header>
 
-        <div
-          role="progressbar"
-          aria-label="Setup progress"
-          aria-valuemin={1}
-          aria-valuemax={steps.length}
-          aria-valuenow={safeStepIndex + 1}
-          className="mt-3 flex gap-1.5"
-        >
-          {steps.map((item, index) => (
-            <span
-              key={item.id}
-              aria-hidden="true"
-              className={cn(
-                "h-1 flex-1 rounded-full transition-colors duration-200 motion-reduce:transition-none",
-                index <= safeStepIndex ? "bg-primary" : "bg-surface-container",
-              )}
-            />
-          ))}
-        </div>
-
-        <section className="mt-5 rounded-2xl surface-3d p-5 shadow-panel sm:p-7">
-          {currentStep.id === "profile" ? (
-            <form onSubmit={handleProfileSubmit} noValidate>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                What&apos;s your name?
-              </h1>
-              <p className={introClass}>
-                This is how you show up in zone2.fyi. You can change it later in
-                Settings.
-              </p>
-
-              <div className="mt-6 divide-y divide-outline rounded-xl border border-outline">
-                <div className="px-4 py-4 sm:px-5">
-                  <label
-                    htmlFor={nameId}
-                    className="block text-sm font-medium text-on-surface"
-                  >
+        <div className="flex flex-1 flex-col pb-8 pt-3 sm:pt-6">
+          <div
+            key={currentStep.id}
+            data-direction={direction}
+            className={cn(
+              "flex flex-col",
+              direction === "back"
+                ? "onboarding-slide-back"
+                : "onboarding-slide-forward",
+            )}
+          >
+            {currentStep.id === "profile" ? (
+              <form
+                id="onboarding-profile-form"
+                onSubmit={handleProfileSubmit}
+                noValidate
+                className={formColumnClass}
+              >
+                <StepMascot pose="wave" />
+                <StepHeading headingRef={headingRef}>
+                  What&apos;s your name?
+                </StepHeading>
+                <div className="mt-6">
+                  <label htmlFor={nameId} className="sr-only">
                     Your name
                   </label>
                   <input
@@ -714,43 +1063,41 @@ export function OnboardingFlow({
                     name="displayName"
                     type="text"
                     value={nameInput}
-                    onChange={(event) => {
-                      setNameInput(event.target.value);
-                      setNameError(undefined);
-                      setProfileError(null);
-                    }}
+                    onChange={(event) => handleNameChange(event.target.value)}
                     maxLength={DISPLAY_NAME_MAX}
                     autoComplete="name"
                     required
-                    placeholder="e.g. Alex Morgan"
+                    placeholder={savedProfile.displayName}
                     disabled={savingProfile}
                     aria-invalid={nameError ? true : undefined}
                     aria-describedby={nameError ? nameErrorId : undefined}
-                    className={inputClassName(Boolean(nameError), "mt-1.5")}
+                    className={cn(
+                      "h-16 w-full rounded-2xl border bg-surface px-5 text-center text-xl font-medium text-on-surface transition-[border-color,box-shadow] duration-150 placeholder:font-normal placeholder:text-faint focus:outline-none focus:ring-2 disabled:opacity-60 sm:h-[4.5rem] sm:text-2xl",
+                      nameError
+                        ? "border-error focus:border-error focus:ring-error/20"
+                        : "border-outline-strong focus:border-ring focus:ring-ring/50",
+                    )}
                   />
                   {nameError ? (
                     <p
                       id={nameErrorId}
                       role="alert"
-                      className="mt-1.5 text-sm text-error"
+                      className="mt-2 text-center text-sm text-error"
                     >
                       {nameError}
                     </p>
                   ) : null}
                 </div>
-
-                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
-                  <div>
+                <div className="mt-3.5 flex min-h-16 items-center justify-between gap-4 rounded-2xl border border-outline bg-surface px-4 py-3 sm:px-5">
+                  <div className="min-w-0">
                     <p
                       id={publicLabelId}
-                      className="text-sm font-medium text-on-surface"
+                      className="text-[0.9375rem] font-medium leading-tight text-on-surface"
                     >
                       Public account
                     </p>
-                    <p className="mt-1 max-w-md text-xs leading-relaxed text-muted">
-                      When on, people can search for your name in Messages and
-                      add you to groups. When off, they can add you only with
-                      your public ID.
+                    <p className="mt-1 text-xs leading-snug text-muted">
+                      People can find you in Messages
                     </p>
                   </div>
                   <ToggleSwitch
@@ -763,280 +1110,186 @@ export function OnboardingFlow({
                     }}
                   />
                 </div>
-              </div>
+                {profileError ? (
+                  <InlineAlert tone="error" className="mt-3">
+                    {profileError}
+                  </InlineAlert>
+                ) : null}
+              </form>
+            ) : null}
 
-              {profileError ? (
-                <div className="mt-4">
-                  <InlineAlert tone="error">{profileError}</InlineAlert>
-                </div>
-              ) : null}
-
-              <div className={footerClass}>
-                <p className="hidden text-xs text-muted sm:block">
-                  Your name and public setting save together.
-                </p>
-                <Button
-                  type="submit"
-                  size="lg"
-                  disabled={savingProfile}
-                  className="ml-auto"
+            {currentStep.id === "sport" ? (
+              <>
+                <StepMascot pose="run" />
+                <StepHeading headingRef={headingRef}>
+                  What&apos;s your main sport?
+                </StepHeading>
+                <div
+                  role="radiogroup"
+                  aria-label="Main sport"
+                  className={optionsGridClass}
                 >
-                  {savingProfile ? (
-                    <LoaderCircle
-                      aria-hidden="true"
-                      className="size-4 animate-spin motion-reduce:animate-none"
+                  {SPORT_OPTIONS.map((option) => (
+                    <OptionCard
+                      key={option.value}
+                      name="onboarding-sport"
+                      value={option.value}
+                      checked={sportValue === option.value}
+                      onChange={() => selectSport(option.value)}
+                      icon={option.icon}
+                      label={option.label}
                     />
-                  ) : null}
-                  {savingProfile ? "Saving..." : "Continue"}
-                  {savingProfile ? null : nextIcon}
-                </Button>
-              </div>
-            </form>
-          ) : null}
+                  ))}
+                </div>
+              </>
+            ) : null}
 
-          {currentStep.id === "sport" ? (
-            <>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                What&apos;s your main sport, {firstName}?
-              </h1>
-              <p className={introClass}>
-                This picks your default charts and the zones that show first.
-                You can change it any time.
-              </p>
-              <div
-                role="radiogroup"
-                aria-label="Main sport"
-                className="mt-5 grid gap-3 sm:grid-cols-2"
-              >
-                {SPORT_OPTIONS.map((option) => {
-                  const Icon = option.icon;
-                  const selected = sportValue === option.value;
-                  return (
-                    <label
+            {currentStep.id === "goal" ? (
+              <>
+                <StepMascot pose="plan" />
+                <StepHeading headingRef={headingRef}>
+                  What are you training for?
+                </StepHeading>
+                <div
+                  role="radiogroup"
+                  aria-label="Training goal"
+                  className={optionsGridClass}
+                >
+                  {GOAL_OPTIONS.map((option) => (
+                    <OptionCard
                       key={option.value}
-                      className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                        selected
-                          ? "border-primary bg-primary-container/45"
-                          : "border-outline bg-surface hover:bg-surface-muted/60",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="onboarding-sport"
-                        value={option.value}
-                        checked={selected}
-                        onChange={() => selectSport(option.value)}
-                        className="sr-only"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "grid size-9 shrink-0 place-items-center rounded-lg",
-                          selected
-                            ? "bg-primary text-on-primary"
-                            : "bg-surface-muted text-muted",
-                        )}
-                      >
-                        <Icon className="size-4" strokeWidth={1.85} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-on-surface">
-                            {option.label}
-                          </span>
-                          {selected ? (
-                            <CheckCircle2
-                              aria-hidden="true"
-                              className="size-4 shrink-0 text-secondary"
-                              strokeWidth={2}
-                            />
-                          ) : null}
-                        </span>
-                        <span className="mt-1 block text-xs leading-relaxed text-muted">
-                          {option.summary}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-              <div className={footerClass}>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => goTo("profile")}
-                >
-                  {backIcon}
-                  Back
-                </Button>
-                <Button
-                  size="lg"
-                  disabled={!sportValue}
-                  onClick={() => goTo("goal")}
-                >
-                  Continue
-                  {nextIcon}
-                </Button>
-              </div>
-            </>
-          ) : null}
+                      name="onboarding-goal"
+                      value={option.value}
+                      checked={goalValue === option.value}
+                      onChange={() => selectGoal(option.value)}
+                      icon={option.icon}
+                      label={option.label}
+                      caption={option.caption}
+                    />
+                  ))}
+                </div>
+              </>
+            ) : null}
 
-          {currentStep.id === "goal" ? (
-            <>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                What are you training for?
-              </h1>
-              <p className={introClass}>
-                Your goal sets your plan and whether Planning shows a race
-                countdown.
-              </p>
-              <div
-                role="radiogroup"
-                aria-label="Training goal"
-                className="mt-5 grid gap-3 sm:grid-cols-2"
-              >
-                {GOAL_OPTIONS.map((option) => {
-                  const Icon = option.icon;
-                  const selected = goalValue === option.value;
-                  return (
+            {currentStep.id === "race" ? (
+              <>
+                <StepHeading headingRef={headingRef}>
+                  Pick your race
+                </StepHeading>
+                <div className={cn(formColumnClass, "mt-6 space-y-5 sm:mt-7")}>
+                  <div>
+                    <p
+                      id="onboarding-race-distance-label"
+                      className="text-center text-[0.8125rem] font-medium text-muted"
+                    >
+                      Distance
+                    </p>
+                    <div
+                      role="radiogroup"
+                      aria-labelledby="onboarding-race-distance-label"
+                      className="mt-2.5 flex flex-wrap justify-center gap-2"
+                    >
+                      {raceOptions.map((option) => {
+                        const selected = raceDistance === option.templateId;
+                        return (
+                          <label
+                            key={option.templateId}
+                            className={cn(
+                              "inline-flex min-h-12 cursor-pointer select-none items-center rounded-full border px-5 py-3 text-[0.95rem] font-semibold leading-none transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                              selected
+                                ? "border-primary bg-primary text-on-primary"
+                                : "border-outline-strong bg-surface text-on-surface hover:bg-surface-muted",
+                            )}
+                          >
+                            <input
+                              type="radio"
+                              name="onboarding-race-distance"
+                              value={option.templateId}
+                              checked={selected}
+                              onChange={() => {
+                                saveProfile({
+                                  raceTemplateId: option.templateId,
+                                });
+                                setStepError(null);
+                              }}
+                              className="sr-only"
+                            />
+                            {option.label}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div>
                     <label
-                      key={option.value}
-                      className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                        selected
-                          ? "border-primary bg-primary-container/45"
-                          : "border-outline bg-surface hover:bg-surface-muted/60",
-                      )}
+                      htmlFor={raceDateId}
+                      className="block text-center text-[0.8125rem] font-medium text-muted"
                     >
-                      <input
-                        type="radio"
-                        name="onboarding-goal"
-                        value={option.value}
-                        checked={selected}
-                        onChange={() => selectGoal(option.value)}
-                        className="sr-only"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "grid size-9 shrink-0 place-items-center rounded-lg",
-                          selected
-                            ? "bg-primary text-on-primary"
-                            : "bg-surface-muted text-muted",
-                        )}
-                      >
-                        <Icon className="size-4" strokeWidth={1.85} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-on-surface">
-                            {option.label}
-                          </span>
-                          {selected ? (
-                            <CheckCircle2
-                              aria-hidden="true"
-                              className="size-4 shrink-0 text-secondary"
-                              strokeWidth={2}
-                            />
-                          ) : null}
-                        </span>
-                        <span className="mt-1 block text-xs leading-relaxed text-muted">
-                          {option.summary}
-                        </span>
-                        <span className="mt-2.5 flex flex-col gap-1.5">
-                          {option.points.map((point) => (
-                            <span
-                              key={point}
-                              className="flex items-start gap-1.5 text-xs leading-relaxed text-muted"
-                            >
-                              <Check
-                                aria-hidden="true"
-                                className="mt-0.5 size-3 shrink-0 text-secondary"
-                                strokeWidth={2.4}
-                              />
-                              {point}
-                            </span>
-                          ))}
-                        </span>
-                      </span>
+                      Race date
                     </label>
-                  );
-                })}
-              </div>
-              <div className={footerClass}>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => goTo("sport")}
-                >
-                  {backIcon}
-                  Back
-                </Button>
-                <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
-                  {goalValue === "race"
-                    ? "Next: your race distance and date."
-                    : "Next: how much time you have each week."}
-                </p>
-                <Button
-                  size="lg"
-                  disabled={!goalValue}
-                  onClick={() => goToStep(safeStepIndex + 1)}
-                >
-                  {goalValue === "race" ? "Set your race" : "Continue"}
-                  {nextIcon}
-                </Button>
-              </div>
-            </>
-          ) : null}
-
-          {currentStep.id === "race" ? (
-            <>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                Which race are you aiming for?
-              </h1>
-              <p className={introClass}>
-                {sportValue
-                  ? `Pick the distance closest to your ${TRAINING_SPORT_LABELS[
-                      sportValue
-                    ].toLowerCase()} race and the race date.`
-                  : "Pick a distance and the race date."}{" "}
-                Your plan counts down to this day.
-              </p>
-              <div className="mt-6 space-y-5">
-                <div>
-                  <p
-                    id="onboarding-race-distance-label"
-                    className="text-sm font-medium text-on-surface"
+                    <input
+                      id={raceDateId}
+                      name="raceDate"
+                      type="date"
+                      value={raceDate ?? ""}
+                      min={todayKey ?? undefined}
+                      onChange={(event) => {
+                        saveProfile({
+                          raceDate: isValidDateKey(event.target.value)
+                            ? event.target.value
+                            : null,
+                        });
+                        setStepError(null);
+                      }}
+                      className={cn(
+                        "mt-2.5 h-14 w-full rounded-2xl border bg-surface px-4 text-center text-lg font-medium text-on-surface tnum transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2",
+                        stepError
+                          ? "border-error focus:border-error focus:ring-error/20"
+                          : "border-outline-strong focus:border-ring focus:ring-ring/50",
+                      )}
+                    />
+                  </div>
+                </div>
+                {stepError ? (
+                  <InlineAlert
+                    tone="error"
+                    className={cn(formColumnClass, "mt-3")}
                   >
-                    Race distance
-                  </p>
+                    {stepError}
+                  </InlineAlert>
+                ) : null}
+              </>
+            ) : null}
+
+            {currentStep.id === "weekly" ? (
+              <>
+                <StepHeading headingRef={headingRef}>
+                  How much time each week?
+                </StepHeading>
+                <div className={cn(formColumnClass, "mt-6 space-y-4 sm:mt-7")}>
                   <div
                     role="radiogroup"
-                    aria-labelledby="onboarding-race-distance-label"
-                    className="mt-2 flex flex-wrap gap-2"
+                    aria-label="Plan by"
+                    className="mx-auto grid w-fit grid-cols-2 gap-1 rounded-full bg-surface-container p-1"
                   >
-                    {raceOptions.map((option) => {
-                      const selected = raceDistance === option.templateId;
+                    {WEEKLY_MODE_CHOICES.map((option) => {
+                      const active = weeklyMode === option.value;
                       return (
                         <label
-                          key={option.templateId}
+                          key={option.value}
                           className={cn(
-                            "cursor-pointer rounded-lg border px-3 py-2 text-sm font-medium transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                            selected
-                              ? "border-primary bg-primary-container/45 text-on-surface"
-                              : "border-outline bg-surface text-muted hover:bg-surface-muted/60 hover:text-on-surface",
+                            "relative cursor-pointer select-none rounded-full border border-transparent px-8 py-2.5 text-center text-sm font-medium leading-none transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                            active
+                              ? "bg-[var(--seg-on)] text-on-surface shadow-sm dark:border-input"
+                              : "text-muted hover:text-on-surface",
                           )}
                         >
                           <input
                             type="radio"
-                            name="onboarding-race-distance"
-                            value={option.templateId}
-                            checked={selected}
-                            onChange={() => {
-                              saveProfile({ raceTemplateId: option.templateId });
-                              setStepError(null);
-                            }}
+                            name="onboarding-weekly-mode"
+                            value={option.value}
+                            checked={active}
+                            onChange={() => selectWeeklyMode(option.value)}
                             className="sr-only"
                           />
                           {option.label}
@@ -1044,122 +1297,30 @@ export function OnboardingFlow({
                       );
                     })}
                   </div>
-                </div>
-                <div>
-                  <label
-                    htmlFor={raceDateId}
-                    className="block text-sm font-medium text-on-surface"
-                  >
-                    Race date
-                  </label>
-                  <input
-                    id={raceDateId}
-                    name="raceDate"
-                    type="date"
-                    value={profile?.raceDate ?? ""}
-                    min={todayKey ?? undefined}
-                    onChange={(event) => {
-                      saveProfile({
-                        raceDate: isValidDateKey(event.target.value)
-                          ? event.target.value
-                          : null,
-                      });
-                      setStepError(null);
-                    }}
-                    className={inputClassName(
-                      Boolean(stepError),
-                      "mt-1.5 max-w-xs tnum",
-                    )}
-                  />
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted">
-                    Your plan starts from your next training week and tapers
-                    into this date.
-                  </p>
-                </div>
-              </div>
-              {stepError ? (
-                <div className="mt-4">
-                  <InlineAlert tone="error">{stepError}</InlineAlert>
-                </div>
-              ) : null}
-              <div className={footerClass}>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => goTo("goal")}
-                >
-                  {backIcon}
-                  Back
-                </Button>
-                <Button size="lg" onClick={handleRaceContinue}>
-                  Continue
-                  {nextIcon}
-                </Button>
-              </div>
-            </>
-          ) : null}
-
-          {currentStep.id === "weekly" ? (
-            <>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                How much time do you have each week?
-              </h1>
-              <p className={introClass}>
-                Pick the way you plan your week, then the amount. Your plan
-                stays inside it.
-              </p>
-              <div className="mt-6 space-y-5">
-                <div>
-                  <span
-                    id="onboarding-weekly-mode-label"
-                    className="block text-sm font-medium text-on-surface"
-                  >
-                    Plan by
-                  </span>
-                  <div className="mt-2">
-                    <SegmentedControl
-                      name="onboarding-weekly-mode"
-                      value={weeklyMode}
-                      options={WEEKLY_MODE_OPTIONS}
-                      onChange={(value) => {
-                        saveProfile({
-                          weeklyMode: value,
-                          weeklyValue: value === "sessions" ? 4 : 5,
-                        });
-                        setStepError(null);
-                      }}
-                      labelledBy="onboarding-weekly-mode-label"
-                      size="md"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <span
-                    id="onboarding-weekly-value-label"
-                    className="block text-sm font-medium text-on-surface"
-                  >
-                    {weeklyMode === "sessions"
-                      ? "Sessions per week"
-                      : "Hours per week"}
-                  </span>
                   <div
                     role="radiogroup"
-                    aria-labelledby="onboarding-weekly-value-label"
-                    className="mt-2 flex flex-wrap gap-2"
+                    aria-label={
+                      weeklyMode === "sessions"
+                        ? "Sessions per week"
+                        : "Hours per week"
+                    }
+                    className={cn(
+                      "mx-auto grid w-full gap-2.5",
+                      weeklyMode === "sessions"
+                        ? "max-w-sm grid-cols-4"
+                        : "grid-cols-3",
+                    )}
                   >
-                    {(weeklyMode === "sessions"
-                      ? SESSIONS_PER_WEEK_CHOICES
-                      : HOURS_PER_WEEK_CHOICES
-                    ).map((value) => {
+                    {weeklyChoices.map((value) => {
                       const selected = weeklyValue === value;
                       return (
                         <label
                           key={value}
                           className={cn(
-                            "min-w-11 cursor-pointer rounded-lg border px-3 py-2 text-center text-sm font-medium tnum transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                            "flex min-h-[4.5rem] cursor-pointer select-none flex-col items-center justify-center rounded-2xl border px-2 py-3 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                             selected
-                              ? "border-primary bg-primary-container/45 text-on-surface"
-                              : "border-outline bg-surface text-muted hover:bg-surface-muted/60 hover:text-on-surface",
+                              ? "border-primary bg-primary text-on-primary"
+                              : "border-outline bg-surface text-on-surface hover:border-outline-strong hover:bg-surface-muted active:bg-surface-container",
                           )}
                         >
                           <input
@@ -1168,455 +1329,171 @@ export function OnboardingFlow({
                             value={value}
                             checked={selected}
                             onChange={() => {
-                              saveProfile({ weeklyValue: value });
+                              saveProfile({ weeklyMode, weeklyValue: value });
                               setStepError(null);
                             }}
                             className="sr-only"
                           />
-                          {value}
-                          {weeklyMode === "hours" ? " h" : ""}
+                          <span className="figure text-[1.65rem] leading-none">
+                            {value}
+                          </span>
+                          <span
+                            className={cn(
+                              "mt-1 text-[0.7rem] font-medium leading-none",
+                              selected ? "text-on-primary/75" : "text-muted",
+                            )}
+                          >
+                            {weeklyMode === "sessions" ? "sessions" : "hours"}
+                          </span>
                         </label>
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-muted">
-                    {weeklyMode === "sessions"
-                      ? `${weeklyValue} sessions a week sets your plan to ${
-                          weeklyDays ?? 4
-                        } training days.`
-                      : `${weeklyValue} hours a week builds around ${
-                          weeklyDays ?? 4
-                        } training days and a matched weekly distance.`}
-                  </p>
                 </div>
-              </div>
-              <div className={footerClass}>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => goToStep(safeStepIndex - 1)}
-                >
-                  {backIcon}
-                  Back
-                </Button>
-                <Button size="lg" onClick={handleWeeklyContinue}>
-                  Continue
-                  {nextIcon}
-                </Button>
-              </div>
-            </>
-          ) : null}
+              </>
+            ) : null}
 
-          {currentStep.id === "experience" ? (
-            <>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                How much structured training have you done?
-              </h1>
-              <p className={introClass}>
-                This sets your plan level and how much the tips explain.
-              </p>
-              <div
-                role="radiogroup"
-                aria-label="Training experience"
-                className="mt-5 grid gap-3"
-              >
-                {EXPERIENCE_OPTIONS.map((option) => {
-                  const selected = profile?.experience === option.value;
-                  return (
-                    <label
+            {currentStep.id === "experience" ? (
+              <>
+                <StepMascot pose="stretch" />
+                <StepHeading headingRef={headingRef}>
+                  How experienced are you?
+                </StepHeading>
+                <div
+                  role="radiogroup"
+                  aria-label="Training experience"
+                  className={optionsGridClass}
+                >
+                  {EXPERIENCE_OPTIONS.map((option) => (
+                    <OptionCard
                       key={option.value}
-                      className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                        selected
-                          ? "border-primary bg-primary-container/45"
-                          : "border-outline bg-surface hover:bg-surface-muted/60",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="onboarding-experience"
-                        value={option.value}
-                        checked={selected}
-                        onChange={() => {
-                          saveProfile({ experience: option.value });
-                          setStepError(null);
-                        }}
-                        className="sr-only"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-on-surface">
-                            {option.label}
-                          </span>
-                          {selected ? (
-                            <CheckCircle2
-                              aria-hidden="true"
-                              className="size-4 shrink-0 text-secondary"
-                              strokeWidth={2}
-                            />
-                          ) : null}
-                        </span>
-                        <span className="mt-1 block text-xs leading-relaxed text-muted">
-                          {option.summary}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-              <div className={footerClass}>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => goTo("weekly")}
-                >
-                  {backIcon}
-                  Back
-                </Button>
-                <Button
-                  size="lg"
-                  disabled={!profile?.experience}
-                  onClick={() => goTo("effort")}
-                >
-                  Continue
-                  {nextIcon}
-                </Button>
-              </div>
-            </>
-          ) : null}
+                      name="onboarding-experience"
+                      value={option.value}
+                      checked={profile?.experience === option.value}
+                      onChange={() => {
+                        saveProfile({ experience: option.value });
+                        setStepError(null);
+                      }}
+                      icon={option.icon}
+                      label={option.label}
+                    />
+                  ))}
+                </div>
+              </>
+            ) : null}
 
-          {currentStep.id === "effort" ? (
-            <>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                How do you track effort?
-              </h1>
-              <p className={introClass}>
-                {sportValue
-                  ? `We will put the zones you use first for your ${TRAINING_SPORT_LABELS[
-                      sportValue
-                    ].toLowerCase()} charts and tools.`
-                  : "We will put the zones you use first on charts and tools."}
-              </p>
-              <div
-                role="radiogroup"
-                aria-label="Effort tracking"
-                className="mt-5 grid gap-3 sm:grid-cols-2"
-              >
-                {effortOptions.map((option) => {
-                  const Icon = EFFORT_ICONS[option];
-                  const selected = effortValue === option;
-                  return (
-                    <label
+            {currentStep.id === "effort" ? (
+              <>
+                <StepMascot pose="think" />
+                <StepHeading headingRef={headingRef}>
+                  How do you track effort?
+                </StepHeading>
+                <div
+                  role="radiogroup"
+                  aria-label="Effort tracking"
+                  className={optionsGridClass}
+                >
+                  {effortOptions.map((option) => (
+                    <OptionCard
                       key={option}
-                      className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                        selected
-                          ? "border-primary bg-primary-container/45"
-                          : "border-outline bg-surface hover:bg-surface-muted/60",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="onboarding-effort"
-                        value={option}
-                        checked={selected}
-                        onChange={() => {
-                          saveProfile({ effortTracking: option });
-                          setStepError(null);
-                        }}
-                        className="sr-only"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "grid size-9 shrink-0 place-items-center rounded-lg",
-                          selected
-                            ? "bg-primary text-on-primary"
-                            : "bg-surface-muted text-muted",
-                        )}
-                      >
-                        <Icon className="size-4" strokeWidth={1.85} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-on-surface">
-                            {EFFORT_TRACKER_LABELS[option]}
-                          </span>
-                          {selected ? (
-                            <CheckCircle2
-                              aria-hidden="true"
-                              className="size-4 shrink-0 text-secondary"
-                              strokeWidth={2}
-                            />
-                          ) : null}
-                        </span>
-                        <span className="mt-1 block text-xs leading-relaxed text-muted">
-                          {EFFORT_HINTS[option]}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-              <div className={footerClass}>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => goTo("experience")}
-                >
-                  {backIcon}
-                  Back
-                </Button>
-                <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
-                  {effortValue
-                    ? EFFORT_HINTS[effortValue]
-                    : "Pick the one you use most."}
-                </p>
-                <Button
-                  size="lg"
-                  disabled={!effortValue}
-                  onClick={() => goTo("mode")}
-                >
-                  Continue
-                  {nextIcon}
-                </Button>
-              </div>
-            </>
-          ) : null}
-
-          {currentStep.id === "mode" ? (
-            <>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                Athlete or coach?
-              </h1>
-              <p className={introClass}>
-                This sets your navigation and home page. You can switch modes
-                any time from the account menu.
-              </p>
-
-              <div
-                role="radiogroup"
-                aria-label="Account mode"
-                className="mt-5 grid gap-3 sm:grid-cols-2"
-              >
-                {ACCOUNT_MODE_OPTIONS.map((option) => {
-                  const Icon = option.icon;
-                  const selected = preferences.accountMode === option.value;
-                  return (
-                    <label
-                      key={option.value}
-                      className={cn(
-                        "flex cursor-pointer flex-col rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                        selected
-                          ? "border-primary bg-primary-container/45"
-                          : "border-outline bg-surface hover:bg-surface-muted/60",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="onboarding-account-mode"
-                        value={option.value}
-                        checked={selected}
-                        onChange={() =>
-                          setPreference({ accountMode: option.value })
-                        }
-                        className="sr-only"
-                      />
-                      <span className="flex items-start justify-between gap-2">
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "grid size-9 place-items-center rounded-lg",
-                            selected
-                              ? "bg-primary text-on-primary"
-                              : "bg-surface-muted text-muted",
-                          )}
-                        >
-                          <Icon className="size-4" strokeWidth={1.85} />
-                        </span>
-                        {selected ? (
-                          <CheckCircle2
-                            aria-hidden="true"
-                            className="size-4 text-secondary"
-                            strokeWidth={2}
-                          />
-                        ) : null}
-                      </span>
-                      <span className="mt-3 block text-sm font-semibold text-on-surface">
-                        {option.label}
-                      </span>
-                      <span className="mt-1 block text-xs leading-relaxed text-muted">
-                        {option.summary}
-                      </span>
-                      <span className="mt-3 block space-y-1">
-                        {option.points.map((point) => (
-                          <span
-                            key={point}
-                            className="flex items-start gap-1.5 text-xs leading-relaxed text-muted"
-                          >
-                            <Check
-                              aria-hidden="true"
-                              className="mt-0.5 size-3 shrink-0 text-secondary"
-                              strokeWidth={2.4}
-                            />
-                            {point}
-                          </span>
-                        ))}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-
-              <div className={footerClass}>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => goTo("profile")}
-                >
-                  {backIcon}
-                  Back
-                </Button>
-                <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
-                  {isCoachMode
-                    ? "Next: add your first athlete."
-                    : "Athlete mode picks Calendar as your home."}
-                </p>
-                <Button size="lg" onClick={() => goToStep(safeStepIndex + 1)}>
-                  {isCoachMode ? "Add your first athlete" : "Continue"}
-                  {nextIcon}
-                </Button>
-              </div>
-            </>
-          ) : null}
-
-          {currentStep.id === "athlete" ? (
-            <>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                Add your first athlete
-              </h1>
-              <p className={introClass}>
-                Search by public name or public ID. They get a request to
-                accept, then their training shows up in your Athletes list.
-              </p>
-
-              <CoachFirstAthleteStep
-                requested={firstAthlete}
-                onRequested={setFirstAthlete}
-              />
-
-              <div className={footerClass}>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => goTo("mode")}
-                >
-                  {backIcon}
-                  Back
-                </Button>
-                <div className="flex flex-wrap items-center gap-2">
-                  {firstAthlete ? null : (
-                    <Button
-                      variant="ghost"
-                      size="lg"
-                      onClick={() => goTo("wearable")}
-                    >
-                      Skip for now
-                    </Button>
-                  )}
-                  <Button size="lg" onClick={() => goTo("wearable")}>
-                    Continue
-                    {nextIcon}
-                  </Button>
+                      name="onboarding-effort"
+                      value={option}
+                      checked={effortValue === option}
+                      onChange={() => {
+                        saveProfile({ effortTracking: option });
+                        setStepError(null);
+                      }}
+                      icon={EFFORT_ICONS[option]}
+                      label={EFFORT_TRACKER_LABELS[option]}
+                    />
+                  ))}
                 </div>
-              </div>
-            </>
-          ) : null}
+              </>
+            ) : null}
 
-          {currentStep.id === "wearable" ? (
-            <>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                Connect your wearable
-              </h1>
-              <p className={introClass}>
-                Pick where your training data comes from. You can add another
-                source or change this later in Settings.
-              </p>
+            {currentStep.id === "mode" ? (
+              <>
+                <StepHeading headingRef={headingRef}>
+                  Athlete or coach?
+                </StepHeading>
+                <div
+                  role="radiogroup"
+                  aria-label="Account mode"
+                  className={optionsGridClass}
+                >
+                  {ACCOUNT_MODE_OPTIONS.map((option) => (
+                    <OptionCard
+                      key={option.value}
+                      name="onboarding-account-mode"
+                      value={option.value}
+                      checked={
+                        modeChosen && preferences.accountMode === option.value
+                      }
+                      onChange={() => {
+                        setPreference({ accountMode: option.value });
+                        setModeChosen(true);
+                        setStepError(null);
+                      }}
+                      icon={option.icon}
+                      label={option.label}
+                      caption={option.caption}
+                    />
+                  ))}
+                </div>
+              </>
+            ) : null}
 
-              <div
-                role="radiogroup"
-                aria-label="Wearable connection"
-                className="mt-5 grid gap-3 sm:grid-cols-2"
-              >
-                {WEARABLES.map((wearable) => {
-                  const Icon = wearable.icon;
-                  const selected = activeWearable === wearable.id;
-                  const isConnected = connected[wearable.id];
-                  return (
-                    <label
+            {currentStep.id === "athlete" ? (
+              <>
+                <StepMascot pose="search" />
+                <StepHeading headingRef={headingRef}>
+                  Add your first athlete
+                </StepHeading>
+                <CoachFirstAthleteStep
+                  requested={firstAthlete}
+                  onRequested={setFirstAthlete}
+                />
+              </>
+            ) : null}
+
+            {currentStep.id === "wearable" ? (
+              <>
+                <StepHeading headingRef={headingRef}>
+                  Connect your wearable
+                </StepHeading>
+                <div
+                  role="radiogroup"
+                  aria-label="Wearable connection"
+                  className={optionsGridClass}
+                >
+                  {WEARABLES.map((wearable) => (
+                    <OptionCard
                       key={wearable.id}
-                      className={cn(
-                        "cursor-pointer rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                        selected
-                          ? "border-primary bg-primary-container/45"
-                          : "border-outline bg-surface hover:bg-surface-muted/60",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="onboarding-wearable"
-                        value={wearable.id}
-                        checked={selected}
-                        onChange={() => setActiveWearable(wearable.id)}
-                        className="sr-only"
-                      />
-                      <span className="flex items-start justify-between gap-2">
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "grid size-9 place-items-center rounded-lg",
-                            selected
-                              ? "bg-primary text-on-primary"
-                              : "bg-surface-muted text-muted",
-                          )}
-                        >
-                          <Icon className="size-4" strokeWidth={1.85} />
-                        </span>
-                        {isConnected ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-secondary">
-                            <CheckCircle2
-                              aria-hidden="true"
-                              className="size-3.5"
-                              strokeWidth={2}
-                            />
-                            Connected
-                          </span>
-                        ) : wearable.id === "intervals" ? (
-                          <span className="rounded-full bg-surface-container px-2 py-0.5 text-[0.68rem] font-medium text-muted">
-                            Recommended
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="mt-3 block text-sm font-semibold text-on-surface">
-                        {wearable.name}
-                      </span>
-                      <span className="mt-1 block text-xs leading-relaxed text-muted">
-                        {wearable.summary}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-
-              <div
-                id="wearable-panel"
-                role="region"
-                aria-label={`${activeWearableMeta.name} connection`}
-                className="mt-4"
-              >
-                {connected[activeWearable] ? (
-                  <div className="rounded-xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-4 py-4 sm:px-5">
-                    <div className="flex items-start gap-3">
+                      name="onboarding-wearable"
+                      value={wearable.id}
+                      checked={activeWearable === wearable.id}
+                      onChange={() => setActiveWearable(wearable.id)}
+                      icon={wearable.icon}
+                      label={wearable.name}
+                      caption={wearable.summary}
+                      badge={
+                        connected[wearable.id]
+                          ? "Connected"
+                          : wearable.id === "intervals"
+                            ? "Recommended"
+                            : undefined
+                      }
+                    />
+                  ))}
+                </div>
+                <div
+                  id="wearable-panel"
+                  role="region"
+                  aria-label={`${activeWearableMeta.name} connection`}
+                  className={cn(formColumnClass, "mt-3")}
+                >
+                  {connected[activeWearable] ? (
+                    <div className="flex items-center gap-3 rounded-2xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-4 py-4">
                       <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary">
                         <Check
                           aria-hidden="true"
@@ -1624,655 +1501,356 @@ export function OnboardingFlow({
                           strokeWidth={2.4}
                         />
                       </span>
-                      <div>
-                        <p className="text-sm font-semibold text-on-surface">
-                          {activeWearableMeta.name} is connected.
-                        </p>
-                        <p className="mt-1 text-xs leading-relaxed text-muted">
-                          {activeWearable === "intervals"
-                            ? "Your calendar, activities, and fitness will load from intervals.icu."
-                            : "Sleep, HRV, steps, and activities will load in Recovery."}
-                        </p>
-                      </div>
+                      <p className="text-sm font-semibold text-on-surface">
+                        {activeWearableMeta.name} is connected.
+                      </p>
                     </div>
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-outline bg-surface-muted/30 px-4 pb-4 pt-1 sm:px-5">
-                    <AddConnectionForm
-                      provider={activeWearable}
-                      onConnected={handleConnected}
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className={footerClass}>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => goToStep(safeStepIndex - 1)}
-                >
-                  {backIcon}
-                  Back
-                </Button>
-                <Button
-                  size="lg"
-                  disabled={!hasWearable}
-                  onClick={() => goToStep(safeStepIndex + 1)}
-                >
-                  Continue
-                  {nextIcon}
-                </Button>
-              </div>
-              <p className="mt-3 text-right text-xs text-muted">
-                <button
-                  type="button"
-                  onClick={() => goToStep(safeStepIndex + 1)}
-                  className="rounded-md font-medium text-muted underline-offset-4 transition-colors hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  I&apos;ll connect later
-                </button>
-              </p>
-            </>
-          ) : null}
-
-          {currentStep.id === "google" ? (
-            <>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                Connect Google apps
-              </h1>
-              <p className={introClass}>
-                Add Google Tasks and Google Calendar to your calendar. Connect
-                one or both now, or connect them later in Settings.
-              </p>
-
-              {googleTasksNotice || googleCalendarNotice ? (
-                <div className="mt-6 grid gap-2">
-                  {googleTasksNotice ? (
-                    <InlineAlert tone={googleTasksNotice.tone}>
-                      {googleTasksNotice.message}
-                    </InlineAlert>
-                  ) : null}
-                  {googleCalendarNotice ? (
-                    <InlineAlert tone={googleCalendarNotice.tone}>
-                      {googleCalendarNotice.message}
-                    </InlineAlert>
-                  ) : null}
+                  ) : (
+                    <div className="rounded-2xl border border-outline bg-surface-muted/40 px-4 pb-5 pt-1 sm:px-5">
+                      <AddConnectionForm
+                        provider={activeWearable}
+                        onConnected={handleConnected}
+                      />
+                    </div>
+                  )}
                 </div>
-              ) : null}
+              </>
+            ) : null}
 
-              <div className="mt-6 grid gap-2">
-                {GOOGLE_APPS.map((app) => {
-                  const Icon = app.icon;
-                  const isConnected = googleConnected[app.id];
-                  return (
-                    <div
-                      key={app.id}
-                      className="flex flex-col gap-4 rounded-xl border border-outline bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-                    >
-                      <div className="flex min-w-0 items-start gap-4">
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "grid size-10 shrink-0 place-items-center rounded-lg",
-                            isConnected
-                              ? "bg-primary text-on-primary"
-                              : "bg-surface-muted text-muted",
-                          )}
-                        >
-                          <Icon className="size-5" strokeWidth={1.85} />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-on-surface">
-                            {app.name}
-                          </p>
-                          <p className="mt-1 text-xs leading-relaxed text-muted">
-                            {app.summary}
-                          </p>
+            {currentStep.id === "google" ? (
+              <>
+                <StepHeading headingRef={headingRef}>
+                  Connect Google apps
+                </StepHeading>
+                {googleTasksNotice || googleCalendarNotice ? (
+                  <div className={cn(formColumnClass, "mt-5 grid gap-2")}>
+                    {googleTasksNotice ? (
+                      <InlineAlert tone={googleTasksNotice.tone}>
+                        {googleTasksNotice.message}
+                      </InlineAlert>
+                    ) : null}
+                    {googleCalendarNotice ? (
+                      <InlineAlert tone={googleCalendarNotice.tone}>
+                        {googleCalendarNotice.message}
+                      </InlineAlert>
+                    ) : null}
+                  </div>
+                ) : null}
+                <div className={cn(formColumnClass, "mt-6 grid gap-2.5 sm:mt-7")}>
+                  {GOOGLE_APPS.map((app) => {
+                    const Icon = app.icon;
+                    const isConnected = googleConnected[app.id];
+                    return (
+                      <div
+                        key={app.id}
+                        className="flex flex-col gap-3 rounded-2xl border border-outline bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:p-5"
+                      >
+                        <div className="flex min-w-0 items-center gap-3.5">
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "grid size-11 shrink-0 place-items-center rounded-xl",
+                              isConnected
+                                ? "bg-primary text-on-primary"
+                                : "bg-surface-container text-on-surface",
+                            )}
+                          >
+                            <Icon className="size-5" strokeWidth={1.8} />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="flex flex-wrap items-center gap-x-2 text-[1.0625rem] font-semibold leading-snug text-on-surface">
+                              {app.name}
+                              {isConnected ? (
+                                <span className="text-xs font-medium text-secondary">
+                                  Connected
+                                </span>
+                              ) : null}
+                            </p>
+                            <p className="mt-0.5 text-[0.8125rem] leading-snug text-muted">
+                              {app.summary}
+                            </p>
+                          </div>
                         </div>
+                        {isConnected ? null : googleConfigured ? (
+                          // OAuth start is a server redirect, so it needs a full page load.
+                          <a
+                            href={`/api/google/oauth/start?kind=${app.id}&returnTo=/onboarding`}
+                            className={buttonClassName({
+                              variant: "outline",
+                              size: "md",
+                              className: "w-full shrink-0 sm:w-auto",
+                            })}
+                          >
+                            <Link2
+                              aria-hidden="true"
+                              className="size-4"
+                              strokeWidth={1.9}
+                            />
+                            Connect Google
+                          </a>
+                        ) : (
+                          <span className="shrink-0 text-xs text-muted">
+                            Not available yet
+                          </span>
+                        )}
                       </div>
-                      {isConnected ? (
-                        <span className="inline-flex shrink-0 items-center gap-2 self-start text-xs font-medium text-secondary sm:self-auto">
-                          <CheckCircle2
-                            aria-hidden="true"
-                            className="size-4"
-                            strokeWidth={2}
-                          />
-                          Connected
-                        </span>
-                      ) : googleConfigured ? (
-                        // OAuth start is a server redirect, so it needs a full page load.
-                        <a
-                          href={`/api/google/oauth/start?kind=${app.id}&returnTo=/onboarding`}
-                          className={buttonClassName({
-                            variant: "outline",
-                            size: "md",
-                            className: "shrink-0 self-start sm:self-auto",
-                          })}
-                        >
-                          <Link2
-                            aria-hidden="true"
-                            className="size-4"
-                            strokeWidth={1.9}
-                          />
-                          Connect Google
-                          <ArrowRight
-                            aria-hidden="true"
-                            className="size-4"
-                            strokeWidth={1.9}
-                          />
-                        </a>
-                      ) : (
-                        <span className="shrink-0 self-start text-xs text-muted sm:self-auto">
-                          Not set up on this server yet
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <p className="mt-4 text-xs leading-relaxed text-muted">
-                Google sign-in opens on accounts.google.com. zone2.fyi asks for
-                permission to read and edit tasks or calendar events. Tokens
-                save in your zone2 account.
-              </p>
-
-              <div className={footerClass}>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => goToStep(safeStepIndex - 1)}
+                    );
+                  })}
+                </div>
+                <p
+                  className={cn(
+                    formColumnClass,
+                    "mt-3 text-center text-xs leading-snug text-muted",
+                  )}
                 >
-                  {backIcon}
-                  Back
-                </Button>
-                <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
-                  You can connect or remove these later in Settings.
+                  Tokens save in your zone2 account.
                 </p>
-                <Button
-                  size="lg"
-                  onClick={() => goToStep(safeStepIndex + 1)}
+              </>
+            ) : null}
+
+            {currentStep.id === "settings" ? (
+              <>
+                <StepHeading headingRef={headingRef}>
+                  Set up your basics
+                </StepHeading>
+                <div
+                  className={cn(
+                    formColumnClass,
+                    "mt-6 divide-y divide-outline overflow-hidden rounded-2xl border border-outline bg-surface sm:mt-7",
+                  )}
                 >
-                  Continue
-                  {nextIcon}
-                </Button>
-              </div>
-            </>
-          ) : null}
-
-          {currentStep.id === "settings" ? (
-            <>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                Set up your main settings
-              </h1>
-              <p className={introClass}>
-                These apply right away. You can change them any time from
-                Settings.
-              </p>
-
-              <div className="mt-6 divide-y divide-outline rounded-xl border border-outline">
-                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
-                  <div>
+                  <div className="grid gap-2.5 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-5 sm:px-5">
                     <h2
                       id="onboarding-units-label"
-                      className="text-sm font-medium text-on-surface"
+                      className="text-[0.9375rem] font-medium text-on-surface"
                     >
                       Units
                     </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted">
-                      Distance, pace, speed, elevation, and temperature.
-                    </p>
+                    <SegmentedControl
+                      name="onboarding-units"
+                      value={unitSystem}
+                      options={UNIT_OPTIONS}
+                      onChange={(value) => setPreference({ units: value })}
+                      labelledBy="onboarding-units-label"
+                      size="md"
+                      fill
+                    />
                   </div>
-                  <SegmentedControl
-                    name="onboarding-units"
-                    value={unitSystem}
-                    options={UNIT_OPTIONS}
-                    onChange={(value) => setPreference({ units: value })}
-                    labelledBy="onboarding-units-label"
-                    size="md"
-                  />
-                </div>
 
-                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
-                  <div>
+                  <div className="grid gap-2.5 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-5 sm:px-5">
                     <h2
                       id="onboarding-theme-label"
-                      className="text-sm font-medium text-on-surface"
+                      className="text-[0.9375rem] font-medium text-on-surface"
                     >
                       Theme
                     </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted">
-                      System follows your device. Light and dark apply right
-                      away.
-                    </p>
+                    <SegmentedControl
+                      name="onboarding-theme"
+                      value={preferences.theme}
+                      options={THEME_OPTIONS}
+                      onChange={(value) => setPreference({ theme: value })}
+                      labelledBy="onboarding-theme-label"
+                      size="md"
+                      fill
+                    />
                   </div>
-                  <SegmentedControl
-                    name="onboarding-theme"
-                    value={preferences.theme}
-                    options={THEME_OPTIONS}
-                    onChange={(value) => setPreference({ theme: value })}
-                    labelledBy="onboarding-theme-label"
-                    size="md"
-                  />
-                </div>
 
-                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
-                  <div>
+                  <div className="grid gap-2.5 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-5 sm:px-5">
                     <h2
                       id="onboarding-accent-label"
-                      className="text-sm font-medium text-on-surface"
+                      className="text-[0.9375rem] font-medium text-on-surface"
                     >
                       Accent color
                     </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted">
-                      The signal color for buttons and highlights.
-                    </p>
+                    <div className="flex sm:justify-end">
+                      <AccentPicker
+                        name="onboarding-accent"
+                        value={preferences.accent}
+                        onChange={(value) => setPreference({ accent: value })}
+                        labelledBy="onboarding-accent-label"
+                        className="rounded-full border border-outline bg-surface-muted p-1"
+                      />
+                    </div>
                   </div>
-                  <AccentPicker
-                    name="onboarding-accent"
-                    value={preferences.accent}
-                    onChange={(value) => setPreference({ accent: value })}
-                    labelledBy="onboarding-accent-label"
-                    className="rounded-lg border border-outline bg-surface-muted p-0.5"
-                  />
-                </div>
 
-                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
-                  <div>
+                  <div className="grid gap-2.5 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-5 sm:px-5">
                     <h2
                       id="onboarding-week-label"
-                      className="text-sm font-medium text-on-surface"
+                      className="text-[0.9375rem] font-medium text-on-surface"
                     >
                       Week starts on
                     </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted">
-                      Sets the first column of your calendar.
-                    </p>
+                    <SegmentedControl
+                      name="onboarding-week-start"
+                      value={preferences.firstDayOfWeek === 1 ? "1" : "0"}
+                      options={WEEK_START_OPTIONS}
+                      onChange={(value) =>
+                        setPreference({
+                          firstDayOfWeek: value === "1" ? 1 : 0,
+                        })
+                      }
+                      labelledBy="onboarding-week-label"
+                      size="md"
+                      fill
+                    />
                   </div>
-                  <SegmentedControl
-                    name="onboarding-week-start"
-                    value={preferences.firstDayOfWeek === 1 ? "1" : "0"}
-                    options={WEEK_START_OPTIONS}
-                    onChange={(value) =>
-                      setPreference({
-                        firstDayOfWeek: value === "1" ? 1 : 0,
-                      })
-                    }
-                    labelledBy="onboarding-week-label"
-                    size="md"
-                  />
-                </div>
 
-                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
-                  <div>
+                  <div className="grid gap-2.5 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-5 sm:px-5">
                     <h2
                       id="onboarding-view-label"
-                      className="text-sm font-medium text-on-surface"
+                      className="text-[0.9375rem] font-medium text-on-surface"
                     >
                       Calendar opens to
                     </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted">
-                      Pick the view you want to see first.
-                    </p>
-                  </div>
-                  <SegmentedControl
-                    name="onboarding-calendar-view"
-                    value={preferences.defaultCalendarView}
-                    options={VIEW_OPTIONS}
-                    onChange={(value) =>
-                      setPreference({ defaultCalendarView: value })
-                    }
-                    labelledBy="onboarding-view-label"
-                    size="md"
-                  />
-                </div>
-              </div>
-
-              <div className={footerClass}>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={() => goToStep(safeStepIndex - 1)}
-                >
-                  {backIcon}
-                  Back
-                </Button>
-                <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
-                  Changes save automatically.
-                </p>
-                <Button size="lg" onClick={() => goTo("finish")}>
-                  Continue
-                  {nextIcon}
-                </Button>
-              </div>
-            </>
-          ) : null}
-
-          {currentStep.id === "finish" ? (
-            <>
-              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
-                Your training home is ready
-              </h1>
-              <p className={introClass}>
-                Check your setup, then take a short tour of the app. You can
-                change any of this later in Settings.
-              </p>
-
-              <div className="mt-6 overflow-hidden rounded-xl border border-outline">
-                <div className="flex flex-col gap-3 bg-surface-muted/45 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-5">
-                  <div>
-                    <p className="text-sm font-medium text-on-surface">
-                      Your public ID
-                    </p>
-                    <p className="mt-1 max-w-md text-xs leading-relaxed text-muted">
-                      Share this in Messages so people can find you. It never
-                      changes.
-                    </p>
-                  </div>
-                  <div className="flex w-fit shrink-0 items-center gap-2 rounded-lg border border-outline bg-surface py-1.5 pl-3 pr-1.5">
-                    <code className="font-mono text-sm font-semibold tracking-wide text-on-surface">
-                      {account.publicId}
-                    </code>
-                    <CopyPublicIdButton
-                      publicId={account.publicId}
-                      showLabel
+                    <SegmentedControl
+                      name="onboarding-calendar-view"
+                      value={preferences.defaultCalendarView}
+                      options={VIEW_OPTIONS}
+                      onChange={(value) =>
+                        setPreference({ defaultCalendarView: value })
+                      }
+                      labelledBy="onboarding-view-label"
+                      size="md"
+                      fill
                     />
                   </div>
                 </div>
+              </>
+            ) : null}
 
-                <dl className="divide-y divide-outline">
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">Mode</dt>
-                    <dd className="text-sm font-medium text-on-surface">
-                      {modeLabel}
-                    </dd>
-                    <button
-                      type="button"
-                      onClick={() => goTo("mode")}
-                      aria-label="Change account mode"
-                      className={summaryChangeClass()}
-                    >
-                      Change
-                    </button>
-                  </div>
-                  {isCoachMode ? (
-                    <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                      <dt className="text-xs font-medium text-muted">
-                        First athlete
-                      </dt>
-                      <dd className="min-w-0 break-words text-sm font-medium text-on-surface">
-                        {firstAthlete ? (
-                          <>
-                            {firstAthlete.name}
-                            <span className="font-normal text-muted">
-                              {firstAthlete.status === "accepted"
-                                ? " · Already connected"
-                                : " · Request sent"}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="font-normal text-muted">
-                            Skipped for now
-                          </span>
-                        )}
-                      </dd>
-                      <button
-                        type="button"
-                        onClick={() => goTo("athlete")}
-                        aria-label="Change first athlete"
-                        className={summaryChangeClass()}
-                      >
-                        Change
-                      </button>
-                    </div>
-                  ) : null}
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">Main sport</dt>
-                    <dd className="text-sm font-medium text-on-surface">
-                      {profileSummary.sport ?? (
-                        <span className="font-normal text-muted">Not set</span>
-                      )}
-                    </dd>
-                    <button
-                      type="button"
-                      onClick={() => goTo("sport")}
-                      aria-label="Change main sport"
-                      className={summaryChangeClass()}
-                    >
-                      Change
-                    </button>
-                  </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">Goal</dt>
-                    <dd className="text-sm font-medium text-on-surface">
-                      {profileSummary.goal ? (
-                        <>
-                          {profileSummary.goal}
-                          {profile?.goal === "race" && profile.raceDate ? (
-                            <span className="font-normal text-muted">
-                              {" · "}
-                              {formatDayShort(profile.raceDate, true)}
-                              {profileRaceDays !== null && profileRaceDays >= 0
-                                ? profileRaceDays === 0
-                                  ? " · today"
-                                  : ` · ${profileRaceDays} ${
-                                      profileRaceDays === 1 ? "day" : "days"
-                                    } to go`
-                                : ""}
-                            </span>
-                          ) : null}
-                        </>
-                      ) : (
-                        <span className="font-normal text-muted">Not set</span>
-                      )}
-                    </dd>
-                    <button
-                      type="button"
-                      onClick={() => goTo("goal")}
-                      aria-label="Change training goal"
-                      className={summaryChangeClass()}
-                    >
-                      Change
-                    </button>
-                  </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">
-                      Weekly training
-                    </dt>
-                    <dd className="text-sm font-medium text-on-surface">
-                      {profileSummary.weekly ?? (
-                        <span className="font-normal text-muted">Not set</span>
-                      )}
-                    </dd>
-                    <button
-                      type="button"
-                      onClick={() => goTo("weekly")}
-                      aria-label="Change weekly training time"
-                      className={summaryChangeClass()}
-                    >
-                      Change
-                    </button>
-                  </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">
-                      Experience
-                    </dt>
-                    <dd className="text-sm font-medium text-on-surface">
-                      {profileSummary.experience ?? (
-                        <span className="font-normal text-muted">Not set</span>
-                      )}
-                    </dd>
-                    <button
-                      type="button"
-                      onClick={() => goTo("experience")}
-                      aria-label="Change training experience"
-                      className={summaryChangeClass()}
-                    >
-                      Change
-                    </button>
-                  </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">
-                      Effort tracking
-                    </dt>
-                    <dd className="text-sm font-medium text-on-surface">
-                      {profileSummary.effort ?? (
-                        <span className="font-normal text-muted">Not set</span>
-                      )}
-                    </dd>
-                    <button
-                      type="button"
-                      onClick={() => goTo("effort")}
-                      aria-label="Change effort tracking"
-                      className={summaryChangeClass()}
-                    >
-                      Change
-                    </button>
-                  </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">Wearable</dt>
-                    <dd className="text-sm font-medium text-on-surface">
-                      {wearableSummary}
-                    </dd>
-                    <button
-                      type="button"
-                      onClick={() => goTo("wearable")}
-                      aria-label="Change wearable"
-                      className={summaryChangeClass()}
-                    >
-                      Change
-                    </button>
-                  </div>
-                  {showGoogleStep ? (
-                    <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                      <dt className="text-xs font-medium text-muted">
-                        Google apps
-                      </dt>
-                      <dd className="text-sm font-medium text-on-surface">
-                        {googleSummary}
-                      </dd>
-                      <button
-                        type="button"
-                        onClick={() => goTo("google")}
-                        aria-label="Change Google apps"
-                        className={summaryChangeClass()}
-                      >
-                        Change
-                      </button>
-                    </div>
-                  ) : null}
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">Units</dt>
-                    <dd className="text-sm font-medium text-on-surface">
-                      {unitLabel}
-                    </dd>
-                    <button
-                      type="button"
-                      onClick={() => goTo("settings")}
-                      aria-label="Change units and appearance"
-                      className={summaryChangeClass()}
-                    >
-                      Change
-                    </button>
-                  </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">
-                      Appearance
-                    </dt>
-                    <dd className="text-sm font-medium text-on-surface">
-                      {themeLabel} theme, {accentLabel} accent
-                    </dd>
-                    <button
-                      type="button"
-                      onClick={() => goTo("settings")}
-                      aria-label="Change appearance"
-                      className={summaryChangeClass()}
-                    >
-                      Change
-                    </button>
-                  </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">Calendar</dt>
-                    <dd className="text-sm font-medium text-on-surface">
-                      {weekLabel} start, opens to {viewLabel.toLowerCase()}
-                    </dd>
-                    <button
-                      type="button"
-                      onClick={() => goTo("settings")}
-                      aria-label="Change calendar settings"
-                      className={summaryChangeClass()}
-                    >
-                      Change
-                    </button>
-                  </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">Name</dt>
-                    <dd className="min-w-0 break-words text-sm font-medium text-on-surface">
-                      {savedProfile.displayName}
-                      <span className="font-normal text-muted">
-                        {savedProfile.namePublic
-                          ? " · Public account"
-                          : " · Private account"}
-                      </span>
-                    </dd>
-                    <button
-                      type="button"
-                      onClick={() => goTo("profile")}
-                      aria-label="Change name and public account"
-                      className={summaryChangeClass()}
-                    >
-                      Change
-                    </button>
-                  </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:items-center sm:gap-4 sm:px-5">
-                    <dt className="text-xs font-medium text-muted">Account</dt>
-                    <dd className="min-w-0 break-words text-sm font-medium text-on-surface">
-                      {account.email}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-
-              {!hasWearable ? (
-                <p className="mt-4 rounded-xl bg-surface-muted/60 px-4 py-3 text-xs leading-relaxed text-muted">
-                  No wearable is connected yet. Open Settings to connect
-                  intervals.icu or Garmin Connect when you are ready.
+            {currentStep.id === "finish" ? (
+              <>
+                <StepMascot pose="cheer" sizeClassName="size-28 sm:size-32" />
+                <StepHeading headingRef={headingRef}>
+                  You&apos;re all set
+                </StepHeading>
+                <p className="mt-2 text-center text-[0.8125rem] leading-snug text-muted">
+                  Tap any row to change it.
                 </p>
-              ) : null}
+                <div className="mx-auto mt-5 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-outline bg-surface py-1.5 pl-4 pr-1.5">
+                  <span className="text-xs font-medium text-muted">
+                    Public ID
+                  </span>
+                  <code className="font-mono text-sm font-semibold tracking-wide text-on-surface">
+                    {account.publicId}
+                  </code>
+                  <CopyPublicIdButton
+                    publicId={account.publicId}
+                    showLabel
+                    className="rounded-full"
+                  />
+                </div>
+                <div className="mx-auto mt-5 grid w-full max-w-lg gap-2 sm:grid-cols-2">
+                  {summaryRows.map((row) => (
+                    <button
+                      key={row.key}
+                      type="button"
+                      onClick={() => goTo(row.target)}
+                      aria-label={row.ariaLabel}
+                      className="flex min-h-[3.5rem] w-full items-center justify-between gap-3 rounded-2xl border border-outline bg-surface px-4 py-2.5 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-surface-container"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-[0.7rem] font-medium leading-tight text-muted">
+                          {row.label}
+                        </span>
+                        <span
+                          className={cn(
+                            "mt-0.5 block text-sm font-semibold leading-snug",
+                            row.empty
+                              ? "font-medium text-muted"
+                              : "text-on-surface",
+                          )}
+                        >
+                          {row.value}
+                        </span>
+                      </span>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-muted"
+                        strokeWidth={1.8}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      </div>
 
-              <div className="mt-7 border-t border-outline pt-5">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Link
-                    href={`${homeHref}?tour=1`}
-                    className={buttonClassName({ size: "lg" })}
-                  >
-                    Start the tour
-                    {nextIcon}
-                  </Link>
-                  <Link
-                    href="/settings"
-                    className={buttonClassName({
-                      variant: "outline",
-                      size: "lg",
-                    })}
-                  >
+      <footer className="sticky bottom-0 z-20 w-full bg-background">
+        <div className="mx-auto w-full max-w-xl px-4 sm:px-6">
+          <div className="mx-auto w-full max-w-md pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
+            {currentStep.id === "finish" ? (
+              <>
+                <Link href={`${homeHref}?tour=1`} className={ctaClass}>
+                  Start the tour
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-[1.15rem]"
+                    strokeWidth={2}
+                  />
+                </Link>
+                <div className="mt-1 text-center">
+                  <Link href="/settings" className={skipClass}>
                     Open Settings
                   </Link>
                 </div>
-                <p className="mt-3 text-xs leading-relaxed text-muted">
-                  Opens {destinationLabel} and shows you around the app. You
-                  can skip the tour at any time.
-                </p>
-              </div>
-            </>
-          ) : null}
-        </section>
-
-        <p className="mt-4 text-center text-xs leading-relaxed text-muted">
-          Wearable keys stay in this browser&apos;s encrypted session.
-        </p>
-      </div>
+              </>
+            ) : (
+              <>
+                {currentStep.id === "profile" ? (
+                  <button
+                    type="submit"
+                    form="onboarding-profile-form"
+                    disabled={continueDisabled}
+                    className={ctaClass}
+                  >
+                    {savingProfile ? (
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-5 animate-spin motion-reduce:animate-none"
+                      />
+                    ) : null}
+                    {savingProfile ? "Saving..." : "Continue"}
+                    {savingProfile ? null : (
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="size-[1.15rem]"
+                        strokeWidth={2}
+                      />
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleContinue}
+                    disabled={continueDisabled}
+                    className={ctaClass}
+                  >
+                    Continue
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="size-[1.15rem]"
+                      strokeWidth={2}
+                    />
+                  </button>
+                )}
+                <div className="mt-1 text-center">
+                  <button
+                    type="button"
+                    onClick={handleSkip}
+                    disabled={savingProfile}
+                    className={skipClass}
+                  >
+                    Skip
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </footer>
     </main>
   );
 }
