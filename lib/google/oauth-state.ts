@@ -17,14 +17,14 @@ const HKDF_SALT = encoder.encode("splitline.googleOAuth.salt.v1");
 const HKDF_INFO = encoder.encode("splitline.googleOAuth.key.v1");
 const TOKEN_AAD = encoder.encode("splitline.googleOAuth.state.v1");
 
-export type GoogleReturnTo = "/settings";
+export type GoogleReturnTo = "/settings" | "/onboarding";
 
 const oauthStateSchema = z
   .object({
     v: z.literal(1),
     state: z.string().regex(/^[A-Za-z0-9_-]{16,200}$/),
     kind: z.enum(["tasks", "calendar"]),
-    returnTo: z.enum(["/settings"]),
+    returnTo: z.enum(["/settings", "/onboarding"]),
     iat: z.number().int().nonnegative(),
     exp: z.number().int().positive(),
   })

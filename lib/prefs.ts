@@ -94,6 +94,12 @@ export const preferencesSchema = z.object({
     .max(NAV_ITEM_IDS.length)
     .default([])
     .transform((items) => [...new Set(items)]),
+  /** Saved sidebar order for athlete mode. Empty means the default order. */
+  navOrder: z
+    .array(z.enum(NAV_ITEM_IDS))
+    .max(NAV_ITEM_IDS.length)
+    .default([])
+    .transform((items) => [...new Set(items)]),
 });
 
 export type Preferences = z.infer<typeof preferencesSchema>;
@@ -150,6 +156,11 @@ export const preferencesPatchSchema = z
       .max(NAV_ITEM_IDS.length)
       .transform((items) => [...new Set(items)])
       .optional(),
+    navOrder: z
+      .array(z.enum(NAV_ITEM_IDS))
+      .max(NAV_ITEM_IDS.length)
+      .transform((items) => [...new Set(items)])
+      .optional(),
   })
   .strict();
 export type PreferencesPatch = z.infer<typeof preferencesPatchSchema>;
@@ -197,6 +208,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   trainingProfile: null,
   chatMascotPose: DEFAULT_CHAT_MASCOT_POSE,
   hiddenNavItems: [],
+  navOrder: [],
 };
 
 /**

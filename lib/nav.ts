@@ -75,6 +75,41 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
   },
 ];
 
+/** Default top-to-bottom sidebar order for athlete mode. */
+export const DEFAULT_NAV_ORDER: readonly NavItemId[] = NAV_ITEM_META.map(
+  (item) => item.id,
+);
+
+/**
+ * Full sidebar order: saved items first in their saved order, then any items
+ * missing from the saved list in the default order. Legacy ids with no
+ * sidebar item are dropped.
+ */
+export function resolveNavOrder(saved: readonly NavItemId[]): NavItemId[] {
+  const seen = new Set<NavItemId>();
+  const order: NavItemId[] = [];
+  for (const id of [...saved, ...DEFAULT_NAV_ORDER]) {
+    if (!DEFAULT_NAV_ORDER.includes(id) || seen.has(id)) continue;
+    seen.add(id);
+    order.push(id);
+  }
+  return order;
+}
+
+/** Move one sidebar item up (-1) or down (1). Returns the full order. */
+export function moveNavItem(
+  saved: readonly NavItemId[],
+  id: NavItemId,
+  direction: -1 | 1,
+): NavItemId[] {
+  const order = resolveNavOrder(saved);
+  const index = order.indexOf(id);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= order.length) return order;
+  [order[index], order[target]] = [order[target]!, order[index]!];
+  return order;
+}
+
 export function isNavItemHidden(
   preferences: Pick<Preferences, "hiddenNavItems">,
   id: NavItemId,

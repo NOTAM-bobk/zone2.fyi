@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { mergeSyncedSettings } from "@/lib/account/local";
-import { getNavUnavailableReason, isNavItemHidden } from "@/lib/nav";
+import {
+  getNavUnavailableReason,
+  isNavItemHidden,
+  moveNavItem,
+  NAV_ITEM_META,
+  resolveNavOrder,
+} from "@/lib/nav";
 import {
   DEFAULT_PREFERENCES,
   NAV_ITEM_IDS,
@@ -49,6 +55,7 @@ describe("preferences", () => {
       trainingProfile: null,
       chatMascotPose: "think",
       hiddenNavItems: [],
+      navOrder: [],
     });
   });
 
@@ -82,6 +89,7 @@ describe("preferences", () => {
         run: { maxHr: 192, restingHr: 48, upper: [116, 134, 154, 173] },
       },
       hiddenNavItems: ["tools", "ai", "tools"],
+      navOrder: ["tools", "calendar", "tools"],
     });
     expect(parsePreferences(stored)).toEqual({
       units: "imperial",
@@ -118,6 +126,7 @@ describe("preferences", () => {
       trainingProfile: null,
       chatMascotPose: "think",
       hiddenNavItems: ["tools", "ai"],
+      navOrder: ["tools", "calendar"],
     });
   });
 
@@ -160,6 +169,7 @@ describe("preferences", () => {
       trainingProfile: null,
       chatMascotPose: "think",
       hiddenNavItems: [],
+      navOrder: [],
     });
   });
 
@@ -219,17 +229,22 @@ describe("preferences", () => {
     const parsed = preferencesPatchSchema.safeParse({
       theme: "dark",
       hiddenNavItems: ["tools", "planning", "tools"],
+      navOrder: ["tools", "tools", "ai"],
     });
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data).toEqual({
         theme: "dark",
         hiddenNavItems: ["tools", "planning"],
+        navOrder: ["tools", "ai"],
       });
     }
     expect(preferencesPatchSchema.safeParse({}).success).toBe(true);
     expect(
       preferencesPatchSchema.safeParse({ hiddenNavItems: ["bogus"] }).success,
+    ).toBe(false);
+    expect(
+      preferencesPatchSchema.safeParse({ navOrder: ["bogus"] }).success,
     ).toBe(false);
     expect(
       preferencesPatchSchema.safeParse({ theme: "neon" }).success,
@@ -265,6 +280,25 @@ describe("preferences", () => {
         DEFAULT_PREFERENCES,
       ),
     ).toBeNull();
+  });
+
+  it("resolves and moves the saved sidebar order", () => {
+    const defaultOrder = NAV_ITEM_META.map((item) => item.id);
+    expect(resolveNavOrder([])).toEqual(defaultOrder);
+    // Saved items come first; missing items follow in the default order and
+    // the legacy recovery id is dropped.
+    expect(resolveNavOrder(["tools", "recovery", "calendar"])).toEqual([
+      "tools",
+      "calendar",
+      ...defaultOrder.filter((id) => id !== "tools" && id !== "calendar"),
+    ]);
+    expect(moveNavItem([], "calendar", 1).slice(0, 2)).toEqual([
+      "activities",
+      "calendar",
+    ]);
+    // Moving past either end keeps the order unchanged.
+    expect(moveNavItem([], "calendar", -1)).toEqual(defaultOrder);
+    expect(moveNavItem([], "tools", 1)).toEqual(defaultOrder);
   });
 
   it("reports hidden and unavailable navigation items", () => {
