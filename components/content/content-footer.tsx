@@ -58,6 +58,7 @@ const FOOTER_COLUMNS = [
       { href: "/#inside", label: "Inside the app" },
       { href: "/#connect", label: "Create an account" },
       { href: "/integrations", label: "Integrations" },
+      { href: "/developers", label: "API & developers" },
       { href: "/privacy", label: "Privacy" },
       { href: "/terms", label: "Terms" },
       { href: "/cookies", label: "Cookies" },

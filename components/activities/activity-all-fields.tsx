@@ -54,7 +54,7 @@ export function ActivityAllFields({
   return (
     <div
       id={id}
-      className="grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+      className="grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
     >
       {groups.map((group) => {
         const Icon = GROUP_ICONS[group.id];
@@ -72,7 +72,7 @@ export function ActivityAllFields({
               <Icon aria-hidden="true" className="size-4 shrink-0 text-muted" />
               {title}
             </h3>
-            <div className="mt-2.5 space-y-0.5">
+            <div className="mt-2 space-y-1">
               {group.items.map((item) => {
                 const interactive = Boolean(
                   item.graph &&
@@ -100,7 +100,7 @@ export function ActivityAllFields({
                   return (
                     <div
                       key={item.label}
-                      className="flex min-w-0 items-baseline justify-between gap-4 px-2 py-1 text-[0.8125rem]"
+                      className="flex min-w-0 items-baseline justify-between gap-4 px-2 py-1 text-sm"
                     >
                       {content}
                     </div>
@@ -114,7 +114,7 @@ export function ActivityAllFields({
                       onSelectStat?.(item, event.currentTarget)
                     }
                     title={`Open ${item.label} graph`}
-                    className="group flex min-h-11 w-full min-w-0 cursor-pointer items-baseline justify-between gap-4 rounded-lg px-2 py-2 text-left text-[0.8125rem] transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0 sm:py-1"
+                    className="group flex min-h-11 w-full min-w-0 cursor-pointer items-baseline justify-between gap-4 rounded-lg px-2 py-1 text-left text-sm transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0"
                   >
                     {content}
                     <span className="sr-only">Open {item.label} graph</span>

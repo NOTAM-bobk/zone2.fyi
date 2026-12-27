@@ -737,6 +737,9 @@ export function LandingPage() {
                   <li>
                     <Link href="/blog">Training blog</Link>
                   </li>
+                  <li>
+                    <Link href="/developers">API &amp; developers</Link>
+                  </li>
                 </ul>
               </div>
               <div>

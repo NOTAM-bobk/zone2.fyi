@@ -122,11 +122,11 @@ function AnalyticsLoading() {
     <div
       aria-busy="true"
       aria-label="Loading activity analytics"
-      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
     >
       <span className="sr-only">Loading activity analytics...</span>
       <Skeleton className="h-5 w-36" rounded="md" />
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className="mt-4 grid gap-2 sm:grid-cols-3">
         <Skeleton className="h-20 w-full" rounded="xl" />
         <Skeleton className="h-20 w-full" rounded="xl" />
         <Skeleton className="h-20 w-full" rounded="xl" />
@@ -320,39 +320,39 @@ function ActivityDetailSkeleton() {
     >
       <span className="sr-only">Loading activity...</span>
       <div aria-hidden="true" className="space-y-6">
-        <div className="rounded-2xl surface-3d p-5 shadow-panel sm:p-7">
-          <div className="flex items-center justify-between gap-3">
+        <div className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8">
+          <div className="flex items-center justify-between gap-4">
             <Skeleton className="h-4 w-24" rounded="md" />
             <div className="flex gap-2">
               <Skeleton className="h-9 w-20" rounded="full" />
               <Skeleton className="h-9 w-28" rounded="full" />
             </div>
           </div>
-          <div className="mt-5 flex items-start gap-4 sm:gap-5">
+          <div className="mt-6 flex items-start gap-4">
             <Skeleton className="size-12 shrink-0" rounded="2xl" />
             <div className="min-w-0 flex-1">
-              <Skeleton className="h-7 w-64 max-w-full" rounded="md" />
-              <Skeleton className="mt-3 h-4 w-48 max-w-full" rounded="md" />
+              <Skeleton className="h-8 w-64 max-w-full" rounded="md" />
+              <Skeleton className="mt-2 h-4 w-48 max-w-full" rounded="md" />
             </div>
           </div>
-          <div className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
+          <div className="mt-8 flex flex-wrap gap-x-10 gap-y-4">
             {Array.from({ length: 6 }, (_, index) => (
               <div key={index}>
                 <Skeleton className="h-3 w-14" rounded="md" />
-                <Skeleton className="mt-2 h-6 w-20" rounded="md" />
+                <Skeleton className="mt-2 h-8 w-20" rounded="md" />
               </div>
             ))}
           </div>
-          <div className="mt-6 border-b border-outline pb-3">
+          <div className="mt-6 border-b border-outline pb-4">
             <Skeleton className="h-4 w-20" rounded="md" />
           </div>
         </div>
-        <div className="flex gap-4 border-b border-outline pb-3">
+        <div className="flex gap-4 border-b border-outline pb-4">
           {Array.from({ length: 4 }, (_, index) => (
             <Skeleton key={index} className="h-4 w-16" rounded="md" />
           ))}
         </div>
-        <div className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6">
+        <div className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8">
           <div className="space-y-4">
             {Array.from({ length: 3 }, (_, index) => (
               <Skeleton key={index} className="h-28 w-full" rounded="2xl" />
@@ -384,7 +384,7 @@ function SectionError({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-error-container/60 px-4 py-3 text-sm text-on-error-container"
+      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-error-container/60 p-4 text-sm text-on-error-container"
     >
       <span>
         <span className="font-semibold">{title}.</span> {error.message}
@@ -392,7 +392,7 @@ function SectionError({
       {needsReconnect ? (
         <Link
           href={isFitbit ? "/settings#connections-heading" : "/"}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50"
+          className="inline-flex items-center gap-2 rounded-lg border border-current/30 px-4 py-2 text-xs font-semibold transition-colors hover:bg-error-container/50"
         >
           {isFitbit ? "Open Settings" : "Reconnect"}
         </Link>
@@ -401,12 +401,12 @@ function SectionError({
           type="button"
           onClick={onRetry}
           disabled={isRetrying}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg border border-current/30 px-4 py-2 text-xs font-semibold transition-colors hover:bg-error-container/50 disabled:opacity-60"
         >
           {isRetrying ? (
-            <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+            <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
           ) : (
-            <RefreshCw aria-hidden="true" className="size-3.5" />
+            <RefreshCw aria-hidden="true" className="size-4" />
           )}
           Try again
         </button>
@@ -420,7 +420,7 @@ function IntervalsSkeleton() {
     <div
       aria-busy="true"
       aria-label="Loading intervals"
-      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
     >
       <span className="sr-only">Loading intervals...</span>
       <div aria-hidden="true">
@@ -444,7 +444,7 @@ function NotFoundPanel() {
     >
       <h1
         id="activity-not-found"
-        className="display-title text-[1.7rem] text-on-surface"
+        className="display-title text-balance text-2xl leading-tight text-on-surface sm:text-4xl"
       >
         Activity not found
       </h1>
@@ -452,7 +452,7 @@ function NotFoundPanel() {
         This activity does not exist or is not visible to the connected
         intervals.icu account.
       </p>
-      <div className="mt-5 flex flex-wrap gap-3">
+      <div className="mt-6 flex flex-wrap gap-4">
         <Link href="/activities" className={buttonClassName()}>
           Back to activities
         </Link>
@@ -1016,7 +1016,7 @@ export function ActivityDetailView({
             {stat.value}
           </span>
           {stat.hint ? (
-            <span className="hidden text-[0.68rem] text-muted sm:inline">
+            <span className="hidden text-xs text-muted sm:inline">
               {stat.hint}
             </span>
           ) : null}
@@ -1029,13 +1029,13 @@ export function ActivityDetailView({
         type="button"
         onClick={(event) => handleStatGraph(stat, event.currentTarget)}
         title={`Open ${stat.label} graph`}
-        className="group inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 py-1 transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0"
+        className="group inline-flex min-h-11 items-center gap-2 rounded-lg px-2 py-1 transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0"
       >
         {content}
         <span className="sr-only">Open {stat.label} graph</span>
       </button>
     ) : (
-      <div className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1">
+      <div className="inline-flex min-w-0 items-center gap-2 px-2 py-1">
         {content}
       </div>
     );
@@ -1229,22 +1229,22 @@ export function ActivityDetailView({
   const navButtonClass = buttonClassName({
     variant: "ghost",
     size: "icon",
-    className: "size-9 sm:size-8 text-muted hover:text-on-surface",
+    className: "size-10 sm:size-8 text-muted hover:text-on-surface",
   });
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <header className="rounded-2xl surface-3d p-5 shadow-panel sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <header className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <Link
             href="/activities"
-            className="-ml-2 inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+            className="-ml-2 inline-flex h-9 items-center gap-2 rounded-full px-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
             Activities
           </Link>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {!detail.limited ? (
               <ActivityVisibilityMenu
                 activityId={activityId}
@@ -1308,7 +1308,7 @@ export function ActivityDetailView({
               : ""}
         </span>
 
-        <div className="mt-5 flex items-start gap-4 sm:gap-5">
+        <div className="mt-6 flex items-start gap-4">
           <SportTile
             group={group}
             size="lg"
@@ -1316,7 +1316,7 @@ export function ActivityDetailView({
             className="mt-1"
           />
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-start gap-1.5">
+            <div className="flex min-w-0 items-start gap-2">
               {drafts ? (
                 <input
                   ref={nameInputRef}
@@ -1336,10 +1336,10 @@ export function ActivityDetailView({
                   maxLength={ACTIVITY_NAME_MAX_LENGTH}
                   autoComplete="off"
                   placeholder="Activity name"
-                  className="display-title min-w-0 flex-1 rounded-none border-0 border-b border-outline-strong bg-transparent px-0 pb-1 text-[1.6rem] leading-tight text-on-surface outline-none transition-colors duration-150 placeholder:text-faint focus:border-primary sm:text-[2rem]"
+                  className="display-title min-w-0 flex-1 rounded-none border-0 border-b border-outline-strong bg-transparent px-0 pb-1 text-2xl leading-tight text-on-surface outline-none transition-colors duration-150 placeholder:text-faint focus:border-primary sm:text-4xl"
                 />
               ) : (
-                <h1 className="display-title min-w-0 break-words text-[1.6rem] leading-tight text-on-surface sm:text-[2rem]">
+                <h1 className="display-title min-w-0 break-words text-balance text-2xl leading-tight text-on-surface sm:text-4xl">
                   {detail.name}
                 </h1>
               )}
@@ -1360,19 +1360,19 @@ export function ActivityDetailView({
                     variant: drafts ? "tonal" : "ghost",
                     size: "icon",
                     className: drafts
-                      ? "mt-0.5 size-9 shrink-0 sm:mt-1 sm:size-8"
-                      : "mt-0.5 size-9 shrink-0 text-muted hover:text-on-surface sm:mt-1 sm:size-8",
+                      ? "mt-0.5 size-10 shrink-0 sm:mt-1 sm:size-8"
+                      : "mt-0.5 size-10 shrink-0 text-muted hover:text-on-surface sm:mt-1 sm:size-8",
                   })}
                 >
                   {drafts ? (
                     <Check aria-hidden="true" className="size-4" />
                   ) : (
-                    <Pencil aria-hidden="true" className="size-3.5" />
+                    <Pencil aria-hidden="true" className="size-4" />
                   )}
                 </button>
               ) : null}
             </div>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
               {[dateLabel, timeLabel, sportLabel]
                 .filter((part): part is string => Boolean(part))
                 .map((part, index) => (
@@ -1389,7 +1389,7 @@ export function ActivityDetailView({
               {badges.map((badge) => (
                 <span
                   key={badge}
-                  className="rounded-md border border-outline bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-muted"
+                  className="rounded-md border border-outline bg-surface-muted px-2 py-0.5 text-xs font-medium leading-none text-muted"
                 >
                   {badge}
                 </span>
@@ -1408,13 +1408,13 @@ export function ActivityDetailView({
                   maxLength={ACTIVITY_DESCRIPTION_MAX_LENGTH}
                   rows={2}
                   placeholder="Add a short description for this activity."
-                  className="mt-3 min-h-14 w-full resize-y rounded-none border-0 border-b border-outline-strong bg-transparent px-0 pb-2 text-sm leading-relaxed text-on-surface outline-none transition-colors duration-150 placeholder:text-faint focus:border-primary"
+                  className="mt-4 min-h-14 w-full resize-y rounded-none border-0 border-b border-outline-strong bg-transparent px-0 pb-2 text-sm leading-relaxed text-on-surface outline-none transition-colors duration-150 placeholder:text-faint focus:border-primary"
                 />
                 {saveState !== "idle" ? (
                   <p
                     role="status"
                     aria-live="polite"
-                    className="mt-1.5 flex items-center gap-1.5 text-[0.68rem] text-muted"
+                    className="mt-2 flex items-center gap-2 text-xs text-muted"
                   >
                     {saveState === "saving" ? (
                       <>
@@ -1445,16 +1445,16 @@ export function ActivityDetailView({
                 ) : null}
               </>
             ) : detail.description ? (
-              <p className="mt-3 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-on-surface">
+              <p className="mt-4 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-on-surface">
                 {detail.description}
               </p>
             ) : !detail.limited && !readOnly ? (
               <button
                 type="button"
                 onClick={() => startEdit("description")}
-                className="-ml-2 mt-1.5 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+                className="-ml-2 mt-2 inline-flex h-8 items-center gap-2 rounded-full px-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
               >
-                <Plus aria-hidden="true" className="size-3.5" />
+                <Plus aria-hidden="true" className="size-4" />
                 Add description
               </button>
             ) : null}
@@ -1463,10 +1463,10 @@ export function ActivityDetailView({
 
         {!detail.limited ? (
           <>
-            <div className="mt-6 flex flex-wrap items-end gap-x-8 gap-y-4 sm:gap-x-10">
+            <div className="mt-8 flex flex-wrap items-end gap-x-6 gap-y-4 sm:gap-x-10">
               <nav
                 aria-label="Activity navigation"
-                className="-ml-2 flex items-center gap-0.5 self-center"
+                className="-ml-2 flex w-full items-center gap-0.5 self-center sm:w-auto"
               >
                 {adjacent.previous ? (
                   <Link
@@ -1512,7 +1512,7 @@ export function ActivityDetailView({
                     <span className="block text-left text-xs font-medium text-muted">
                       {stat.label}
                     </span>
-                    <span className="display-number mt-1 block whitespace-nowrap text-left text-[1.35rem] leading-none text-on-surface sm:text-[1.6rem]">
+                    <span className="display-number mt-2 block whitespace-nowrap text-left text-2xl leading-none text-on-surface sm:text-3xl">
                       {stat.value}
                     </span>
                   </>
@@ -1525,7 +1525,7 @@ export function ActivityDetailView({
                       handleStatGraph(stat, event.currentTarget)
                     }
                     title={`Open ${stat.label} graph`}
-                    className="group -mx-2 min-h-11 min-w-0 rounded-xl px-2 py-1.5 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0 sm:py-1"
+                    className="group -mx-2 min-h-11 min-w-0 rounded-xl px-2 py-1 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0"
                   >
                     {content}
                     <span className="sr-only">Open {stat.label} graph</span>
@@ -1533,7 +1533,7 @@ export function ActivityDetailView({
                 ) : (
                   <div
                     key={stat.label}
-                    className="-mx-2 min-w-0 px-2 py-1.5 sm:py-1"
+                    className="-mx-2 min-w-0 px-2 py-1"
                   >
                     {content}
                   </div>
@@ -1542,15 +1542,15 @@ export function ActivityDetailView({
             </div>
 
             {drafts || effortStats.length > 0 ? (
-              <div className="mt-5 border-t border-outline/70 pt-3.5">
-                <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
-                  <span className="inline-flex items-center gap-1.5 self-center text-xs font-medium text-muted">
-                    <Flame aria-hidden="true" className="size-3.5 shrink-0" />
+              <div className="mt-6 border-t border-outline pt-4">
+                <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+                  <span className="inline-flex items-center gap-2 self-center text-xs font-medium text-muted">
+                    <Flame aria-hidden="true" className="size-4 shrink-0" />
                     Effort &amp; fuel
                   </span>
                   {drafts ? (
                     <>
-                      <label className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1">
+                      <label className="inline-flex min-w-0 items-center gap-2 px-2 py-1">
                         <span className="text-xs font-medium text-muted">
                           RPE
                         </span>
@@ -1570,7 +1570,7 @@ export function ActivityDetailView({
                           ))}
                         </select>
                       </label>
-                      <label className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1">
+                      <label className="inline-flex min-w-0 items-center gap-2 px-2 py-1">
                         <span className="text-xs font-medium text-muted">
                           Feel
                         </span>
@@ -1590,7 +1590,7 @@ export function ActivityDetailView({
                           ))}
                         </select>
                       </label>
-                      <label className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1">
+                      <label className="inline-flex min-w-0 items-center gap-2 px-2 py-1">
                         <span className="text-xs font-medium text-muted">
                           CHO
                         </span>
@@ -1612,9 +1612,9 @@ export function ActivityDetailView({
                             "tnum w-16 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
                           )}
                         />
-                        <span className="text-[0.68rem] text-muted">g</span>
+                        <span className="text-xs text-muted">g</span>
                       </label>
-                      <label className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1">
+                      <label className="inline-flex min-w-0 items-center gap-2 px-2 py-1">
                         <span className="text-xs font-medium text-muted">
                           CHO in
                         </span>
@@ -1638,7 +1638,7 @@ export function ActivityDetailView({
                             "tnum w-16 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
                           )}
                         />
-                        <span className="text-[0.68rem] text-muted">g</span>
+                        <span className="text-xs text-muted">g</span>
                       </label>
                       {effortStats
                         .filter(
@@ -1656,11 +1656,11 @@ export function ActivityDetailView({
             {plannedComparison ? (
               <section
                 aria-label="Planned vs actual"
-                className="mt-5 rounded-xl border border-outline bg-surface-muted/40 px-4 py-3"
+                className="mt-6 rounded-xl border border-outline bg-surface-muted/40 p-4"
               >
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
-                    <Target aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="inline-flex items-center gap-2 text-xs font-medium text-muted">
+                    <Target aria-hidden="true" className="size-4 shrink-0" />
                     Planned vs actual
                   </span>
                   <span className="text-sm font-semibold text-on-surface">
@@ -1668,33 +1668,33 @@ export function ActivityDetailView({
                   </span>
                   {plannedComparison.source === "manual" ? (
                     <>
-                      <span className="rounded-md border border-outline bg-surface px-1.5 py-0.5 text-[0.65rem] font-medium leading-none text-muted">
+                      <span className="rounded-md border border-outline bg-surface px-2 py-0.5 text-xs font-medium leading-none text-muted">
                         Linked by you
                       </span>
                       <button
                         type="button"
                         onClick={handleUnlinkEvent}
                         aria-label={`Unlink this activity from ${plannedComparison.eventName}`}
-                        className="ml-auto inline-flex h-10 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
+                        className="ml-auto inline-flex h-10 items-center gap-2 rounded-lg border border-outline-strong bg-surface px-4 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
                       >
-                        <Unlink aria-hidden="true" className="size-3.5" />
+                        <Unlink aria-hidden="true" className="size-4" />
                         Unlink
                       </button>
                     </>
                   ) : null}
                 </div>
                 {plannedComparison.rows.length > 0 ? (
-                  <dl className="mt-2.5 flex flex-wrap gap-x-8 gap-y-2.5">
+                  <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
                     {plannedComparison.rows.map((row) => (
                       <div key={row.label} className="min-w-0">
-                        <dt className="text-[0.68rem] font-medium text-muted">
+                        <dt className="text-xs font-medium text-muted">
                           {row.label}
                         </dt>
-                        <dd className="tnum mt-0.5 text-sm text-on-surface">
+                        <dd className="tnum mt-1 text-sm text-on-surface">
                           <span className="font-semibold">{row.actual}</span>
                           <span className="text-muted"> / {row.planned}</span>
                           {row.percent !== null ? (
-                            <span className="ml-1.5 text-xs text-muted">
+                            <span className="ml-2 text-xs text-muted">
                               {row.percent}%
                             </span>
                           ) : null}
@@ -1703,14 +1703,14 @@ export function ActivityDetailView({
                     ))}
                   </dl>
                 ) : (
-                  <p className="mt-1.5 text-xs text-muted">
+                  <p className="mt-2 text-xs text-muted">
                     This event has no time, distance, or load target.
                   </p>
                 )}
               </section>
             ) : null}
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-outline pb-3">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-b border-outline pb-4">
               <button
                 type="button"
                 onClick={() =>
@@ -1721,7 +1721,7 @@ export function ActivityDetailView({
                 }
                 aria-expanded={fieldsOpen ?? undefined}
                 aria-controls="activity-all-fields"
-                className="-ml-2 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted"
+                className="-ml-2 inline-flex h-8 items-center gap-2 rounded-full px-2 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted"
               >
                 All fields
                 <ChevronDown
@@ -1735,8 +1735,8 @@ export function ActivityDetailView({
                 />
               </button>
               {detail.deviceName ? (
-                <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted">
-                  <Watch aria-hidden="true" className="size-3.5 shrink-0" />
+                <span className="inline-flex min-w-0 items-center gap-2 text-xs text-muted">
+                  <Watch aria-hidden="true" className="size-4 shrink-0" />
                   <span className="truncate">{detail.deviceName}</span>
                 </span>
               ) : null}
@@ -1744,7 +1744,7 @@ export function ActivityDetailView({
 
             <div
               className={cn(
-                "pt-5",
+                "pt-6",
                 fieldsOpen === null ? "hidden md:block" : !fieldsOpen && "hidden",
               )}
             >
@@ -1759,7 +1759,7 @@ export function ActivityDetailView({
             {enabled && intervals.length > 0 ? (
               <div
                 className={
-                  fieldsOpen === null ? "mt-4 md:mt-7" : fieldsOpen ? "mt-7" : "mt-4"
+                  fieldsOpen === null ? "mt-4 md:mt-6" : fieldsOpen ? "mt-6" : "mt-4"
                 }
               >
                 <ActivityIntervalStrip
@@ -1805,14 +1805,14 @@ export function ActivityDetailView({
               <div className="min-w-0">
                 <h2
                   id="limited-heading"
-                  className="display-title text-[1.5rem] text-on-surface"
+                  className="display-title text-balance text-2xl leading-tight text-on-surface"
                 >
                   Strava keeps this activity private
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
                   intervals.icu shares only a limited entry for Strava activities.
                 </p>
-                <div className="mt-5 flex flex-wrap gap-3">
+                <div className="mt-6 flex flex-wrap gap-4">
                   <Link
                     href="/activities"
                     className={buttonClassName({ variant: "outline" })}
@@ -1824,7 +1824,7 @@ export function ActivityDetailView({
             </section>
           ) : (
             <>
-              <div className="flex items-end justify-between gap-3 border-b border-outline">
+              <div className="flex items-end justify-between gap-4 border-b border-outline">
                 <div
                   role="tablist"
                   aria-label="Activity sections"
@@ -1860,7 +1860,7 @@ export function ActivityDetailView({
                           }
                         }}
                         className={cn(
-                          "h-11 shrink-0 border-b-2 px-3 text-sm font-medium transition-colors",
+                          "h-12 shrink-0 border-b-2 px-2 text-sm font-medium transition-colors",
                           selected
                             ? "border-on-surface text-on-surface"
                             : "border-transparent text-muted hover:text-on-surface",
@@ -1871,7 +1871,7 @@ export function ActivityDetailView({
                     );
                   })}
                 </div>
-                <div className="shrink-0 pb-1.5">{notesButton}</div>
+                <div className="shrink-0 pb-2">{notesButton}</div>
               </div>
 
               <div
@@ -1886,7 +1886,7 @@ export function ActivityDetailView({
                       <div
                         aria-busy="true"
                         aria-label="Loading stream charts"
-                        className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+                        className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
                       >
                         <span className="sr-only">Loading stream charts...</span>
                         <div aria-hidden="true">
@@ -1901,7 +1901,7 @@ export function ActivityDetailView({
                     ) : showStreamsError ? (
                       <section
                         aria-label="Stream data error"
-                        className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+                        className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
                       >
                         <SectionError
                           title="Stream data could not load"
@@ -1913,7 +1913,7 @@ export function ActivityDetailView({
                     ) : hasStreams && streams ? (
                       <section
                         aria-label="Stream charts"
-                        className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+                        className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
                       >
                         <ActivityChart
                           streams={streams}
@@ -1931,7 +1931,7 @@ export function ActivityDetailView({
                     ) : enabled ? (
                       <section
                         aria-label="No stream data"
-                        className="rounded-xl border border-dashed border-outline-strong bg-surface px-5 py-5 sm:px-6"
+                        className="rounded-xl border border-dashed border-outline-strong bg-surface p-6"
                       >
                         <h2 className="text-sm font-semibold text-on-surface">
                           No stream data recorded
@@ -1948,7 +1948,7 @@ export function ActivityDetailView({
                     {showIntervalsError ? (
                       <section
                         aria-label="Intervals error"
-                        className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+                        className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
                       >
                         <SectionError
                           title="Intervals could not load"
@@ -1963,17 +1963,17 @@ export function ActivityDetailView({
                     (watchIntervals.length > 0 || autoIntervals.length > 0) ? (
                       <section
                         aria-labelledby="intervals-heading"
-                        className="scroll-mt-24 rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+                        className="scroll-mt-24 rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
                       >
-                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                           <div className="min-w-0">
                             <h2
                               id="intervals-heading"
-                              className="display-title scroll-mt-24 text-[1.35rem] text-on-surface"
+                              className="display-title scroll-mt-24 text-2xl leading-tight text-on-surface"
                             >
                               Intervals
                             </h2>
-                            <p className="mt-0.5 text-xs text-muted">
+                            <p className="mt-1 text-xs text-muted">
                               {effectiveIntervalSource === "auto"
                                 ? "Grouped from power, pace, and heart rate."
                                 : "Intervals recorded on your watch."}
@@ -2011,7 +2011,7 @@ export function ActivityDetailView({
                             group={group}
                           />
                         ) : (
-                          <p className="rounded-xl border border-dashed border-outline-strong bg-surface px-4 py-4 text-sm text-muted">
+                          <p className="rounded-xl border border-dashed border-outline-strong bg-surface p-4 text-sm text-muted">
                             No watch intervals were recorded for this activity.
                             Switch to Auto intervals to group the stream.
                           </p>
@@ -2053,7 +2053,7 @@ export function ActivityDetailView({
                 {currentTab === "splits" && splits.length > 0 ? (
                   <section
                     aria-label="Splits"
-                    className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+                    className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
                   >
                     <ActivitySplits splits={splits} unitSystem={unitSystem} />
                   </section>
@@ -2064,7 +2064,7 @@ export function ActivityDetailView({
                     {enabled && streams && hasRoute ? (
                       <section
                         aria-label="Route map"
-                        className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+                        className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
                       >
                         <ActivityMap
                           streams={streams}

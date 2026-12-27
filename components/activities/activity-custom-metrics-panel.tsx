@@ -142,7 +142,7 @@ function MetricSeriesChart({
   const seconds = useMemo(() => looksLikeSeconds(points), [points]);
 
   return (
-    <div className="summary-chart mt-3 h-56 w-full">
+    <div className="summary-chart mt-4 h-56 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={rows}
@@ -375,13 +375,13 @@ export function ActivityCustomMetricsPanel({
   return (
     <section
       aria-labelledby="activity-custom-metrics-heading"
-      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h2
             id="activity-custom-metrics-heading"
-            className="display-title text-[1.35rem] text-on-surface"
+            className="display-title text-2xl leading-tight text-on-surface"
           >
             Custom metrics
           </h2>
@@ -401,7 +401,7 @@ export function ActivityCustomMetricsPanel({
       </div>
 
       {metrics.length === 0 ? (
-        <p className="mt-4 rounded-2xl border border-dashed border-outline px-4 py-4 text-xs leading-relaxed text-muted">
+        <p className="mt-6 rounded-xl border border-dashed border-outline p-4 text-sm leading-relaxed text-muted">
           No saved custom metrics yet.{" "}
           <Link
             href="/activities/metrics"
@@ -416,7 +416,7 @@ export function ActivityCustomMetricsPanel({
           {isRunning ? (
             <div
               role="status"
-              className="mt-4 flex items-center gap-2 text-sm text-muted"
+              className="mt-6 flex items-center gap-2 text-sm text-muted"
             >
               <LoaderCircle
                 aria-hidden="true"
@@ -427,7 +427,7 @@ export function ActivityCustomMetricsPanel({
           ) : resultsQuery.isPending && !hasAnyOutcome ? (
             <div
               role="status"
-              className="mt-4 flex items-center gap-2 text-sm text-muted"
+              className="mt-6 flex items-center gap-2 text-sm text-muted"
             >
               <LoaderCircle
                 aria-hidden="true"
@@ -438,14 +438,14 @@ export function ActivityCustomMetricsPanel({
           ) : null}
 
           {hasAnyOutcome ? (
-            <ul className="mt-4 space-y-4" aria-live="polite">
+            <ul className="mt-6 space-y-4" aria-live="polite">
               {rows.map(({ metric, outcome }) => {
                 if (!outcome) return null;
                 if (outcome.kind === "error") {
                   return (
                     <li
                       key={metric.id}
-                      className="rounded-2xl border border-[color-mix(in_oklab,var(--error)_30%,transparent)] bg-error-container/40 px-4 py-3 text-xs leading-relaxed text-on-error-container"
+                      className="rounded-xl border border-[color-mix(in_oklab,var(--error)_30%,transparent)] bg-error-container/40 p-4 text-sm leading-relaxed text-on-error-container"
                     >
                       <span className="font-semibold">{metric.name}.</span>{" "}
                       {outcome.message}
@@ -456,21 +456,21 @@ export function ActivityCustomMetricsPanel({
                   return (
                     <li
                       key={metric.id}
-                      className="rounded-2xl bg-surface-container/45 px-4 py-3"
+                      className="rounded-xl bg-surface-container/70 p-4"
                     >
                       <p className="text-xs font-medium text-muted">
                         {metric.name}
                       </p>
-                      <p className="display-number mt-1 break-words text-[clamp(1.3rem,4.5vw,1.8rem)] leading-tight text-on-surface">
+                      <p className="display-number mt-2 break-words text-2xl leading-none text-on-surface sm:text-3xl">
                         {formatNumber(outcome.value)}
                         {metric.unit ? (
-                          <span className="ml-1 text-base font-semibold text-muted">
+                          <span className="ml-2 text-sm font-semibold text-muted">
                             {metric.unit}
                           </span>
                         ) : null}
                       </p>
                       {metric.description ? (
-                        <p className="mt-1 text-xs leading-relaxed text-muted">
+                        <p className="mt-2 text-xs leading-relaxed text-muted">
                           {metric.description}
                         </p>
                       ) : null}
@@ -480,9 +480,9 @@ export function ActivityCustomMetricsPanel({
                 return (
                   <li
                     key={metric.id}
-                    className="rounded-2xl border border-outline px-4 py-3"
+                    className="rounded-xl border border-outline p-4"
                   >
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <p className="text-sm font-semibold text-on-surface">
                         {metric.name}
                       </p>
@@ -491,7 +491,7 @@ export function ActivityCustomMetricsPanel({
                       ) : null}
                     </div>
                     {metric.description ? (
-                      <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                      <p className="mt-1 text-xs leading-relaxed text-muted">
                         {metric.description}
                       </p>
                     ) : null}
@@ -513,7 +513,7 @@ export function ActivityCustomMetricsPanel({
           ) : null}
 
           {showPending ? (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl border border-dashed border-outline px-4 py-3.5">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-4 rounded-xl border border-dashed border-outline p-4">
               <p className="min-w-0 flex-1 basis-56 text-xs leading-relaxed text-muted">
                 {olderPending.length > 0
                   ? `This activity was recorded before ${
@@ -533,7 +533,7 @@ export function ActivityCustomMetricsPanel({
                 onClick={() => void runMetrics(pendingMetrics)}
                 disabled={isRunning}
               >
-                <Play aria-hidden="true" className="size-3.5" />
+                <Play aria-hidden="true" className="size-4" />
                 Run saved metrics
               </Button>
             </div>

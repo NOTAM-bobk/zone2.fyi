@@ -6,6 +6,7 @@ const NAV_LINKS = [
   { href: "/integrations", label: "Integrations" },
   { href: "/blog", label: "Blog" },
   { href: "/compare", label: "Compare" },
+  { href: "/developers", label: "Developers" },
 ] as const;
 
 export function ContentHeader() {

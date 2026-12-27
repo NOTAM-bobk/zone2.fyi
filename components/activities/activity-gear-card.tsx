@@ -167,15 +167,15 @@ export function ActivityGearCard({
   return (
     <section
       aria-labelledby="activity-gear-heading"
-      className="rounded-2xl surface-3d px-4 py-3.5 shadow-panel sm:px-5"
+      className="rounded-2xl surface-3d p-6 shadow-panel"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 basis-60 items-start gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-container text-muted">
-            <SportIcon aria-hidden="true" className="size-4" strokeWidth={1.75} />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-1 basis-60 items-start gap-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-container text-muted">
+            <SportIcon aria-hidden="true" className="size-5" strokeWidth={1.75} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <h2
                 id="activity-gear-heading"
                 className="text-xs font-medium text-muted"
@@ -183,7 +183,7 @@ export function ActivityGearCard({
                 Gear
               </h2>
               {manual ? (
-                <span className="rounded-full bg-primary-container/50 px-1.5 py-0.5 text-[0.65rem] font-medium text-on-primary-container">
+                <span className="rounded-full bg-primary-container/50 px-2 py-0.5 text-xs font-medium text-on-primary-container">
                   Manual
                 </span>
               ) : null}
@@ -191,10 +191,10 @@ export function ActivityGearCard({
 
             {resolved.length === 0 ? (
               <>
-                <p className="mt-0.5 break-words text-sm font-semibold text-on-surface">
+                <p className="mt-1 break-words text-sm font-semibold text-on-surface">
                   {hasGear ? "No gear assigned" : "No gear tracked yet."}
                 </p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                <p className="mt-1 text-xs leading-relaxed text-muted">
                   {!hasGear
                     ? "Add a shoe, a bike, or other gear below to track its mileage and select it for this activity."
                     : manual
@@ -203,7 +203,7 @@ export function ActivityGearCard({
                 </p>
               </>
             ) : (
-              <ul className="mt-1.5 space-y-2.5">
+              <ul className="mt-2 space-y-4">
                 {resolved.map((item) => {
                   const stat = stats?.[item.id] ?? null;
                   const showStat = stat && !activitiesPending && !activitiesError;
@@ -215,7 +215,7 @@ export function ActivityGearCard({
                       <div className="flex items-center gap-2">
                         <GearKindIcon
                           kind={item.kind}
-                          className="size-3.5 shrink-0 text-muted"
+                          className="size-4 shrink-0 text-muted"
                         />
                         <span className="min-w-0 flex-1 break-words text-sm font-semibold text-on-surface">
                           {item.name}
@@ -226,12 +226,12 @@ export function ActivityGearCard({
                           aria-label={`Remove ${item.name} from this activity`}
                           className="grid size-6 shrink-0 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
-                          <X aria-hidden="true" className="size-3.5" strokeWidth={2} />
+                          <X aria-hidden="true" className="size-4" strokeWidth={2} />
                         </button>
                       </div>
                       {showStat ? (
                         <div className="mt-1 max-w-[18rem]">
-                          <div className="flex items-baseline justify-between gap-3 text-[0.68rem] font-medium text-muted">
+                          <div className="flex items-baseline justify-between gap-4 text-xs font-medium text-muted">
                             <span className="tnum truncate">
                               {formatGearDistance(stat.totalMeters, unitSystem)} of{" "}
                               {formatGearDistance(item.alertMeters, unitSystem)}
@@ -252,7 +252,7 @@ export function ActivityGearCard({
               </ul>
             )}
 
-            <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-muted">
+            <p className="mt-2 max-w-xl text-xs leading-relaxed text-muted">
               {resolved.length > 1
                 ? "Distance is split evenly across this gear. "
                 : ""}
@@ -268,7 +268,7 @@ export function ActivityGearCard({
         </div>
 
         {hasGear ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <label htmlFor="activity-gear-add-select" className="sr-only">
               Add gear to this activity
             </label>
@@ -316,9 +316,9 @@ export function ActivityGearCard({
               className="h-9"
             >
               {formOpen ? (
-                <X aria-hidden="true" className="size-3.5" strokeWidth={1.9} />
+                <X aria-hidden="true" className="size-4" strokeWidth={1.9} />
               ) : (
-                <Plus aria-hidden="true" className="size-3.5" strokeWidth={2} />
+                <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
               )}
               {formOpen ? "Close" : "New gear"}
             </Button>
@@ -329,11 +329,11 @@ export function ActivityGearCard({
       {statusMessage ? (
         <p
           role="status"
-          className="mt-3 flex items-start gap-1.5 text-xs font-medium text-secondary"
+          className="mt-4 flex items-start gap-2 text-xs font-medium text-secondary"
         >
           <Check
             aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0"
+            className="mt-0.5 size-4 shrink-0"
             strokeWidth={2.2}
           />
           <span className="min-w-0 break-words">{statusMessage}</span>
@@ -346,18 +346,18 @@ export function ActivityGearCard({
           onSubmit={handleAddGear}
           noValidate
           aria-label="Add gear"
-          className="mt-3.5 border-t border-outline/70 pt-3.5"
+          className="mt-6 border-t border-outline pt-6"
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h3 className="text-xs font-semibold text-on-surface">
               {hasGear ? "New gear" : "Add your first gear"}
             </h3>
-            <p className="text-[0.68rem] text-muted">
+            <p className="text-xs text-muted">
               Distances are in {unitSystem === "imperial" ? "miles" : "km"}.
             </p>
           </div>
 
-          <div className="mt-2.5 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <div className="min-w-0">
               <label htmlFor="activity-gear-add-name" className={FIELD_LABEL_CLASS}>
                 Name
@@ -380,7 +380,7 @@ export function ActivityGearCard({
                 aria-invalid={formError?.field === "name" ? true : undefined}
                 className={inputClassName(
                   formError?.field === "name",
-                  "mt-1.5 h-9 text-sm",
+                  "mt-2 h-9 text-sm",
                 )}
               />
             </div>
@@ -394,7 +394,7 @@ export function ActivityGearCard({
                 onChange={(event) =>
                   changeDraftKind(event.target.value as GearKind)
                 }
-                className={inputClassName(false, "mt-1.5 h-9 text-sm")}
+                className={inputClassName(false, "mt-2 h-9 text-sm")}
               >
                 {GEAR_KIND_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -424,7 +424,7 @@ export function ActivityGearCard({
                 }
                 className={inputClassName(
                   formError?.field === "starting",
-                  "tnum mt-1.5 h-9 text-sm",
+                  "tnum mt-2 h-9 text-sm",
                 )}
               />
             </div>
@@ -442,21 +442,21 @@ export function ActivityGearCard({
                 aria-invalid={formError?.field === "alert" ? true : undefined}
                 className={inputClassName(
                   formError?.field === "alert",
-                  "tnum mt-1.5 h-9 text-sm",
+                  "tnum mt-2 h-9 text-sm",
                 )}
               />
             </div>
           </div>
 
           {formError ? (
-            <InlineAlert tone="error" className="mt-3">
+            <InlineAlert tone="error" className="mt-4">
               {formError.message}
             </InlineAlert>
           ) : null}
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button type="submit" size="sm">
-              <Plus aria-hidden="true" className="size-3.5" strokeWidth={2} />
+              <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
               Add gear
             </Button>
             {hasGear ? (
@@ -469,7 +469,7 @@ export function ActivityGearCard({
                 Cancel
               </Button>
             ) : null}
-            <p className="text-[0.68rem] leading-relaxed text-muted">
+            <p className="text-xs leading-relaxed text-muted">
               New shoes count every run and new bikes count every ride.
             </p>
           </div>

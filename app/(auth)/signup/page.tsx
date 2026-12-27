@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { AuthScreen } from "@/components/auth/auth-screen";
+import { SignupScreen } from "@/components/auth/signup-screen";
 import {
   ACCOUNT_MODE_COOKIE,
   parseAccountModeCookie,
 } from "@/lib/account-mode";
 import { isAccountStoreConfigured } from "@/lib/account/supabase";
+import { safeAuthNextPath } from "@/lib/auth/next-path";
 import { isGoogleAuthConfigured } from "@/lib/auth/google-config";
 import {
   providersFromSession,
@@ -24,10 +25,16 @@ export const metadata: Metadata = {
 export default async function SignupPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string | string[] }>;
+  searchParams: Promise<{
+    error?: string | string[];
+    next?: string | string[];
+  }>;
 }) {
+  const params = await searchParams;
+  const nextPath = safeAuthNextPath(params.next);
   const session = await readSessionFromCookies();
   if (session && (session.account || session.demo)) {
+    if (!session.demo && nextPath) redirect(nextPath);
     const accountMode = parseAccountModeCookie(
       (await cookies()).get(ACCOUNT_MODE_COOKIE)?.value,
     );
@@ -40,15 +47,14 @@ export default async function SignupPage({
     );
   }
 
-  const params = await searchParams;
   const errorCode = typeof params.error === "string" ? params.error : null;
 
   return (
-    <AuthScreen
-      mode="signup"
+    <SignupScreen
       googleEnabled={isGoogleAuthConfigured()}
       accountsReady={isAccountStoreConfigured()}
       initialError={errorCode}
+      nextPath={nextPath}
     />
   );
 }
