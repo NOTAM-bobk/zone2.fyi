@@ -142,9 +142,9 @@ export function CoachFirstAthleteStep({
     return (
       <div
         role="status"
-        className="mt-6 rounded-xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-4 py-4 sm:px-5"
+        className="mt-6 rounded-xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft p-4"
       >
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-4">
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary">
             <Check aria-hidden="true" className="size-4" strokeWidth={2.4} />
           </span>
@@ -162,7 +162,7 @@ export function CoachFirstAthleteStep({
             <Button
               variant="outline"
               size="sm"
-              className="mt-3"
+              className="mt-4"
               onClick={() => {
                 onRequested(null);
                 setQuery("");
@@ -191,11 +191,11 @@ export function CoachFirstAthleteStep({
         >
           Athlete name or public ID
         </label>
-        <div className="mt-1.5 flex flex-col gap-2.5 sm:flex-row">
+        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
           <div className="relative min-w-0 flex-1">
             <Search
               aria-hidden="true"
-              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted"
               strokeWidth={1.75}
             />
             <input
@@ -248,12 +248,12 @@ export function CoachFirstAthleteStep({
           <p
             id={inputErrorId}
             role="alert"
-            className="mt-1.5 text-sm text-error"
+            className="mt-2 text-sm text-error"
           >
             {fieldError}
           </p>
         ) : (
-          <p className="mt-1.5 text-xs leading-relaxed text-muted">
+          <p className="mt-2 text-xs leading-relaxed text-muted">
             Matches show as you type. Pressing Enter or Send request uses the
             exact text you typed.
           </p>
@@ -270,7 +270,7 @@ export function CoachFirstAthleteStep({
         {trimmed.length < 2 ? (
           <div className="rounded-xl border border-dashed border-outline bg-surface-muted/40 px-4 py-6 text-center">
             <MascotBadge pose="search" size={48} className="mx-auto" />
-            <p className="mt-2.5 text-sm font-medium text-on-surface">
+            <p className="mt-2 text-sm font-medium text-on-surface">
               Search for an athlete
             </p>
             <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted">
@@ -301,27 +301,27 @@ export function CoachFirstAthleteStep({
                     type="button"
                     onClick={() => void handleAddPerson(person)}
                     disabled={busy}
-                    className="flex w-full items-center gap-3 rounded-xl border border-outline bg-surface px-3 py-2.5 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                    className="flex w-full items-center gap-4 rounded-xl border border-outline bg-surface px-4 py-2 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
                   >
                     <AthleteAvatar name={person.name} seed={person.id} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-on-surface">
                         {person.name}
                       </span>
-                      <code className="mt-0.5 block truncate font-mono text-[0.7rem] tracking-wide text-muted">
+                      <code className="mt-1 block truncate font-mono text-xs tracking-wide text-muted">
                         {person.id}
                       </code>
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-secondary">
+                    <span className="inline-flex shrink-0 items-center gap-2 text-xs font-medium text-secondary">
                       {adding ? (
                         <LoaderCircle
                           aria-hidden="true"
-                          className="size-3.5 animate-spin motion-reduce:animate-none"
+                          className="size-4 animate-spin motion-reduce:animate-none"
                         />
                       ) : (
                         <UserPlus
                           aria-hidden="true"
-                          className="size-3.5"
+                          className="size-4"
                           strokeWidth={1.9}
                         />
                       )}
@@ -333,7 +333,7 @@ export function CoachFirstAthleteStep({
             })}
           </ul>
         ) : searchError ? (
-          <p className="rounded-xl border border-outline bg-surface-muted/40 px-3.5 py-3 text-xs leading-relaxed text-muted">
+          <p className="rounded-xl border border-outline bg-surface-muted/40 px-4 py-4 text-xs leading-relaxed text-muted">
             {searchError}
           </p>
         ) : (
