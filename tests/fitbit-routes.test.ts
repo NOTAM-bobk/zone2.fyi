@@ -8,6 +8,8 @@ import {
   FITBIT_OAUTH_COOKIE,
   createFitbitOAuthState,
   createFitbitOAuthStateToken,
+  readFitbitOAuthStateToken,
+  type FitbitReturnTo,
 } from "@/lib/fitbit/oauth-state";
 import {
   getFitbitConfig,
@@ -136,15 +138,14 @@ function redirectTarget(response: Response): URL {
   return new URL(location);
 }
 
-async function pendingStateCookie(): Promise<{
+async function pendingStateCookie(
+  returnTo: FitbitReturnTo = "/settings",
+): Promise<{
   state: string;
   token: string;
 }> {
   const state = createFitbitOAuthState();
-  const token = await createFitbitOAuthStateToken({
-    state,
-    returnTo: "/settings",
-  });
+  const token = await createFitbitOAuthStateToken({ state, returnTo });
   return { state, token };
 }
 
@@ -198,6 +199,48 @@ describe("Fitbit OAuth start", () => {
     );
     // Nothing secret goes in the redirect URL.
     expect(target.toString()).not.toContain(CLIENT_SECRET);
+  });
+
+  it("keeps the onboarding return path and sends start errors back to the wearable step", async () => {
+    mocks.readSession.mockResolvedValue(
+      await sessionFrom(accountCredentials()),
+    );
+    const onboardingRequest = new NextRequest(
+      "https://zone2.fyi/api/fitbit/oauth/start?returnTo=/onboarding",
+      { headers: ORIGIN_HEADERS },
+    );
+    const started = await startGet(onboardingRequest);
+    expect(started.status).toBe(302);
+    const pending = await readFitbitOAuthStateToken(
+      started.cookies.get(FITBIT_OAUTH_COOKIE)?.value,
+    );
+    expect(pending?.returnTo).toBe("/onboarding");
+
+    const unknownReturn = await startGet(
+      new NextRequest(
+        "https://zone2.fyi/api/fitbit/oauth/start?returnTo=/elsewhere",
+        { headers: ORIGIN_HEADERS },
+      ),
+    );
+    expect(
+      (
+        await readFitbitOAuthStateToken(
+          unknownReturn.cookies.get(FITBIT_OAUTH_COOKIE)?.value,
+        )
+      )?.returnTo,
+    ).toBe("/settings");
+
+    mocks.readSession.mockResolvedValue({
+      ...(await sessionFrom(fitbitCredentials())),
+      demo: true,
+    });
+    const demo = await startGet(onboardingRequest);
+    expect(demo.status).toBe(303);
+    const demoUrl = redirectTarget(demo);
+    expect(demoUrl.pathname).toBe("/onboarding");
+    expect(demoUrl.searchParams.get("fitbit")).toBe("error");
+    expect(demoUrl.searchParams.get("reason")).toBe("demo");
+    expect(demoUrl.searchParams.get("step")).toBe("wearable");
   });
 
   it("uses the registered apex callback when the request comes from www.zone2.fyi", () => {
@@ -316,6 +359,54 @@ describe("Fitbit OAuth callback", () => {
     expect(saved?.fitbitConnectedAt).toBeGreaterThanOrEqual(NOW);
     expect(saved?.fitbitHealthUserId).toBe("111111256096816351");
     expect(saved?.fitbitLegacyUserId).toBe("A1B2C3");
+  });
+
+  it("returns to the onboarding wearable step after connecting or failing", async () => {
+    mocks.readSession.mockResolvedValue(
+      await sessionFrom(accountCredentials()),
+    );
+    const pending = await pendingStateCookie("/onboarding");
+    stubFetch((url) => {
+      if (url === "https://oauth2.googleapis.com/token") {
+        return jsonResponse({
+          access_token: ACCESS_TOKEN,
+          refresh_token: NEW_REFRESH_TOKEN,
+          expires_in: 3_600,
+          scope: SCOPES,
+          token_type: "Bearer",
+        });
+      }
+      if (url === "https://health.googleapis.com/v4/users/me/identity") {
+        return jsonResponse({ healthUserId: "111111256096816351" });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    const response = await callbackGet(
+      callbackRequest(
+        `code=auth-code-123&state=${encodeURIComponent(pending.state)}&scope=${encodeURIComponent(SCOPES)}`,
+        `${FITBIT_OAUTH_COOKIE}=${pending.token}`,
+      ),
+    );
+
+    expect(response.status).toBe(303);
+    const target = redirectTarget(response);
+    expect(target.pathname).toBe("/onboarding");
+    expect(target.searchParams.get("fitbit")).toBe("connected");
+    expect(target.searchParams.get("step")).toBe("wearable");
+    expect(response.cookies.get(SESSION_COOKIE_NAME)?.value).toBeTruthy();
+
+    const denied = await callbackGet(
+      callbackRequest(
+        "error=access_denied",
+        `${FITBIT_OAUTH_COOKIE}=${pending.token}`,
+      ),
+    );
+    const deniedUrl = redirectTarget(denied);
+    expect(deniedUrl.pathname).toBe("/onboarding");
+    expect(deniedUrl.searchParams.get("fitbit")).toBe("error");
+    expect(deniedUrl.searchParams.get("reason")).toBe("denied");
+    expect(deniedUrl.searchParams.get("step")).toBe("wearable");
   });
 
   it("does not save the connection when Google answers ACCOUNT_NOT_LINKED", async () => {

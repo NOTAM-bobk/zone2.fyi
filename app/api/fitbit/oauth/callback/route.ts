@@ -37,6 +37,8 @@ function finish(
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
   }
+  // Send the person back to the wearable step in onboarding.
+  if (returnTo === "/onboarding") url.searchParams.set("step", "wearable");
   const response = NextResponse.redirect(url, 303);
   response.headers.set("Cache-Control", "no-store");
   response.cookies.set(

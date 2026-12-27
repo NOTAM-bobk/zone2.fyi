@@ -3,6 +3,14 @@ import { redirect } from "next/navigation";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { AppProviders } from "@/components/providers/app-providers";
 import { loadAccountDataSnapshot } from "@/lib/account/server-data";
+import {
+  FITBIT_HEALTH_SIGNUP_URL,
+  isFitbitConfigured,
+} from "@/lib/fitbit/config";
+import {
+  buildFitbitNotice,
+  isAccountNotLinkedReason,
+} from "@/lib/fitbit/notices";
 import { isGoogleConnectionsConfigured } from "@/lib/google/config";
 import {
   buildGoogleCalendarNotice,
@@ -36,6 +44,15 @@ export default async function OnboardingPage({
     session.demo !== true ? await loadAccountDataSnapshot(account.id) : null;
   const providers = providersFromSession(session);
   const googleConfigured = isGoogleConnectionsConfigured();
+  const fitbitConfigured = isFitbitConfigured();
+  const fitbitNotice = buildFitbitNotice(params);
+  const stepParam = firstParam(params.step);
+  const initialStep =
+    stepParam === "google"
+      ? "google"
+      : stepParam === "wearable"
+        ? "wearable"
+        : undefined;
 
   return (
     <AppProviders account={account} initialAccountData={initialAccountData}>
@@ -44,13 +61,19 @@ export default async function OnboardingPage({
         providers={{
           intervals: providers.intervals,
           garmin: providers.garmin,
+          fitbit: providers.fitbit,
           googleTasks: providers.googleTasks,
           googleCalendar: providers.googleCalendar,
         }}
         googleConfigured={googleConfigured}
-        initialStep={
-          firstParam(params.step) === "google" ? "google" : undefined
+        fitbitConfigured={fitbitConfigured}
+        fitbitNotice={fitbitNotice}
+        fitbitNoticeSignupUrl={
+          fitbitNotice?.tone === "error" && isAccountNotLinkedReason(params.reason)
+            ? FITBIT_HEALTH_SIGNUP_URL
+            : null
         }
+        initialStep={initialStep}
         googleTasksNotice={buildGoogleTasksNotice(params)}
         googleCalendarNotice={buildGoogleCalendarNotice(params)}
       />

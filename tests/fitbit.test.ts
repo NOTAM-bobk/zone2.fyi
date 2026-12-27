@@ -287,6 +287,13 @@ describe("Fitbit OAuth config", () => {
     expect(token).not.toContain(state);
     const pending = await readFitbitOAuthStateToken(token, now + 1_000);
     expect(pending).toMatchObject({ state, returnTo: "/settings" });
+    const onboarding = await createFitbitOAuthStateToken(
+      { state, returnTo: "/onboarding" },
+      now,
+    );
+    expect(
+      await readFitbitOAuthStateToken(onboarding, now + 1_000),
+    ).toMatchObject({ state, returnTo: "/onboarding" });
     expect(await readFitbitOAuthStateToken(token, now + 601_000)).toBeNull();
     expect(
       await readFitbitOAuthStateToken(`${token.slice(0, -2)}xx`, now + 1_000),
