@@ -369,7 +369,7 @@ export function ActivityOverlayPanel({
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <span
             id="activity-overlay-metric-label"
             className="text-xs font-medium text-muted"
@@ -384,7 +384,7 @@ export function ActivityOverlayPanel({
             labelledBy="activity-overlay-metric-label"
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <span
             id="activity-overlay-x-label"
             className="text-xs font-medium text-muted"
@@ -401,7 +401,7 @@ export function ActivityOverlayPanel({
         </div>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
         <div className="min-w-0">
           {fileStreams.isError || activityStreams.isError ? (
             <InlineAlert tone="error" className="mb-3">

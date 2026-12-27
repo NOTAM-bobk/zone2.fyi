@@ -560,7 +560,7 @@ export function ActivityMetricsView({
 
       {storageError ? <InlineAlert tone="error">{storageError}</InlineAlert> : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <section
           aria-labelledby="metric-list-heading"
           className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
@@ -712,7 +712,7 @@ export function ActivityMetricsView({
               ) : null}
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)]">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)]">
               <label className="block min-w-0">
                 <span className="mb-1 block text-xs font-medium text-muted">
                   Name
@@ -853,7 +853,7 @@ export function ActivityMetricsView({
               or file.
             </p>
 
-            <div className="mt-4 grid gap-4 xl:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
               <div>
                 <p
                   id="metric-pick-label"

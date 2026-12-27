@@ -98,7 +98,7 @@ function OverlaySkeleton() {
           <Skeleton className="h-6 w-48" rounded="md" />
           <Skeleton className="mt-2 h-3 w-80 max-w-full" rounded="md" />
         </div>
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
           <Skeleton className="h-72 w-full" rounded="2xl" />
           <Skeleton className="h-80 w-full" rounded="2xl" />
         </div>
@@ -419,7 +419,7 @@ export function ActivityOverlayView({
         </InlineAlert>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)]">
         <div className="space-y-5">
           <section
             aria-labelledby="overlay-pick-heading"
@@ -576,8 +576,8 @@ export function ActivityOverlayView({
                   drawing. Hover a point to compare values.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+                <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                   <span
                     id="overlay-metric-label"
                     className="text-xs font-medium text-muted"
@@ -596,7 +596,7 @@ export function ActivityOverlayView({
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                 <span
                   id="overlay-x-label"
                   className="text-xs font-medium text-muted"
