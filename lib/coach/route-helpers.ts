@@ -6,7 +6,10 @@ import {
   type AccountSession,
 } from "@/lib/account/route-helpers";
 import { CoachStoreError } from "@/lib/coach/supabase";
-import { coachWriteLimiter } from "@/lib/security/rate-limit";
+import {
+  coachReadRateLimiter,
+  coachWriteLimiter,
+} from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 
 export type CoachAuth =
@@ -46,19 +49,19 @@ export async function authorizeCoachRequest(
       ),
     };
   }
-  if (options.write === true) {
-    const limit = coachWriteLimiter.check(session.account.id);
-    if (!limit.allowed) {
-      return {
-        ok: false,
-        response: jsonError(
-          429,
-          "rate_limited",
-          "Too many requests. Wait a minute, then try again.",
-          { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
-        ),
-      };
-    }
+  const limiter =
+    options.write === true ? coachWriteLimiter : coachReadRateLimiter;
+  const limit = limiter.check(session.account.id);
+  if (!limit.allowed) {
+    return {
+      ok: false,
+      response: jsonError(
+        429,
+        "rate_limited",
+        "Too many requests. Wait a minute, then try again.",
+        { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+      ),
+    };
   }
   return { ok: true, session };
 }

@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuth } from "@/lib/auth";
 import { jsonError } from "@/lib/http";
+import {
+  authActionRateLimiter,
+  getClientIp,
+} from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import {
   SESSION_COOKIE_NAME,
@@ -14,6 +18,16 @@ export async function POST(request: NextRequest) {
       403,
       "forbidden",
       "This request came from another site.",
+    );
+  }
+
+  const limit = authActionRateLimiter.check(getClientIp(request));
+  if (!limit.allowed) {
+    return jsonError(
+      429,
+      "rate_limited",
+      "Too many requests. Wait a minute, then try again.",
+      { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
     );
   }
 

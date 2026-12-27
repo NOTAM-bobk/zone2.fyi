@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { jsonError } from "@/lib/http";
 import { avatarUpstreamUrl, isValidAvatarKey } from "@/lib/profile-avatar";
+import {
+  avatarRateLimiter,
+  getClientIp,
+} from "@/lib/security/rate-limit";
 import { TtlCache } from "@/lib/server-cache";
 
 type RouteContext = { params: Promise<{ seed: string }> };
@@ -49,7 +53,16 @@ async function loadAvatarSvg(key: string): Promise<string> {
  * the image from this site lets profile icons load on restricted networks
  * that block api.dicebear.com.
  */
-export async function GET(_request: NextRequest, context: RouteContext) {
+export async function GET(request: NextRequest, context: RouteContext) {
+  const limit = avatarRateLimiter.check(getClientIp(request));
+  if (!limit.allowed) {
+    return jsonError(
+      429,
+      "rate_limited",
+      "Too many avatar requests. Wait a moment, then try again.",
+      { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   const { seed } = await context.params;
   if (!isValidAvatarKey(seed)) {
     return jsonError(404, "not_found", "Avatar not found.");

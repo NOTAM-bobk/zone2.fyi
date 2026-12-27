@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { jsonError } from "@/lib/http";
+import {
+  appReadRateLimiter,
+  automationConfigWriteLimiter,
+} from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import { readSessionFromCookies } from "@/lib/session-server";
 import { noStoreJson } from "@/lib/strava/session";
@@ -45,6 +49,15 @@ function identityFor(session: SessionPayload) {
     stravaAthleteId: hasStravaAccount(session) ? session.stravaAthleteId : null,
     intervalsAthleteId: hasIntervalsAccount(session) ? session.athleteId : null,
   };
+}
+
+function rateLimitResponse(retryAfterSeconds: number): NextResponse {
+  return jsonError(
+    429,
+    "rate_limited",
+    "Too many requests. Wait a minute, then try again.",
+    { headers: { "Retry-After": String(retryAfterSeconds) } },
+  );
 }
 
 function storeFailure(error: unknown): NextResponse {
@@ -110,6 +123,8 @@ export async function GET(request: NextRequest) {
   if (!session) {
     return jsonError(401, "reauth_required", "Connect an account to continue.");
   }
+  const limit = appReadRateLimiter.check(session.sid);
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
   const configured = isAutomationStoreConfigured();
   if (!configured || session.demo) return noStoreJson(inactive(configured));
 
@@ -158,6 +173,10 @@ export async function POST(request: NextRequest) {
       "Demo mode is read-only. Connect your account to run automations.",
     );
   }
+  const limit = automationConfigWriteLimiter.check(
+    session.account?.id ?? session.sid,
+  );
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
   const identity = identityFor(session);
   if (!identity.stravaAthleteId && !identity.intervalsAthleteId) {
     return jsonError(
@@ -276,6 +295,10 @@ export async function DELETE(request: NextRequest) {
       "Demo mode is read-only. Connect your account to run automations.",
     );
   }
+  const limit = automationConfigWriteLimiter.check(
+    session.account?.id ?? session.sid,
+  );
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds);
   const identity = identityFor(session);
   if (isAutomationStoreConfigured()) {
     await forgetStoredAutomation(identity);

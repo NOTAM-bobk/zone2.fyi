@@ -4,6 +4,8 @@ import {
   isCoachStoreConfigured,
   listUnreadCoachNoteActivityIds,
 } from "@/lib/coach/supabase";
+import { jsonError } from "@/lib/http";
+import { appReadRateLimiter } from "@/lib/security/rate-limit";
 import { readSessionFromCookies } from "@/lib/session-server";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +22,15 @@ const EMPTY = { ok: true as const, count: 0, activityIds: [] as string[] };
 export async function GET() {
   const session = await readSessionFromCookies();
   if (!session || session.demo || !session.account) return noStoreJson(EMPTY);
+  const limit = appReadRateLimiter.check(session.sid);
+  if (!limit.allowed) {
+    return jsonError(
+      429,
+      "rate_limited",
+      "Too many requests. Wait a minute, then try again.",
+      { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
   if (!isCoachStoreConfigured()) return noStoreJson(EMPTY);
 
   try {

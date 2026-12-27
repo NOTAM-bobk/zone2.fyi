@@ -14,6 +14,7 @@ import type {
   ActivityVisibilityListResponse,
 } from "@/lib/activity-visibility";
 import { jsonError } from "@/lib/http";
+import { appReadRateLimiter } from "@/lib/security/rate-limit";
 import { readSessionFromCookies } from "@/lib/session-server";
 
 /**
@@ -28,6 +29,15 @@ export async function GET(request: NextRequest) {
       401,
       "reauth_required",
       "Connect your account to read activity visibility.",
+    );
+  }
+  const limit = appReadRateLimiter.check(session.sid);
+  if (!limit.allowed) {
+    return jsonError(
+      429,
+      "rate_limited",
+      "Too many requests. Wait a minute, then try again.",
+      { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
     );
   }
 

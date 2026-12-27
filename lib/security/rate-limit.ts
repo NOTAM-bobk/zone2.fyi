@@ -118,6 +118,27 @@ export const weatherRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
 /** Google Tasks writes and Google Calendar syncs, per session: 30 per minute. */
 export const googleWriteRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
 
+/** Todoist task writes, per session: 30 per minute. */
+export const todoistWriteRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
+
+/** General app reads that are not provider proxies, per session: 120 per minute. */
+export const appReadRateLimiter = new SlidingWindowRateLimiter(120, 60_000);
+
+/** Coach overview reads, per account: 120 per minute. */
+export const coachReadRateLimiter = new SlidingWindowRateLimiter(120, 60_000);
+
+/** Automation rule saves and deletes, per account or session: 30 per minute. */
+export const automationConfigWriteLimiter = new SlidingWindowRateLimiter(
+  30,
+  60_000,
+);
+
+/** Sign-out and disconnect actions, per client IP: 20 per minute. */
+export const authActionRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
+
+/** Public avatar image proxy, per client IP: 120 per minute. */
+export const avatarRateLimiter = new SlidingWindowRateLimiter(120, 60_000);
+
 /** Strava automation scans are limited per session: 10 per minute. */
 export const stravaAutomationRateLimiter = new SlidingWindowRateLimiter(
   10,
