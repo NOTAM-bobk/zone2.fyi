@@ -2,6 +2,7 @@
 
 import {
   useState,
+  type CSSProperties,
   type FormEvent,
   type ReactNode,
 } from "react";
@@ -14,13 +15,21 @@ import {
   EyeOff,
   Info,
   LoaderCircle,
+  LockKeyhole,
+  Mail,
 } from "lucide-react";
 import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/account/rules";
 import { authClient } from "@/lib/auth-client";
+import { AuthField } from "@/components/auth/auth-field";
 
 export type AuthMode = "login" | "signup";
 
 type FieldErrors = { email?: string; password?: string };
+
+/** Staggered entrance delay for the step-th block on the page. */
+function rise(step: number) {
+  return { "--rise-delay": `${step * 70}ms` } as CSSProperties;
+}
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -168,6 +177,7 @@ export function AuthScreen({
     mapOAuthError(initialError),
   );
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [attempt, setAttempt] = useState(0);
   const busy = pending !== null;
 
   const homeAfterAuth = nextPath ?? (isSignup ? "/onboarding" : "/settings");
@@ -196,6 +206,7 @@ export function AuthScreen({
     }
     if (nextErrors.email || nextErrors.password) {
       setFieldErrors(nextErrors);
+      setAttempt((count) => count + 1);
       return;
     }
 
@@ -220,6 +231,7 @@ export function AuthScreen({
         );
         if (mapped.field) {
           setFieldErrors({ [mapped.field]: mapped.message });
+          setAttempt((count) => count + 1);
         } else {
           setError(mapped.message);
         }
@@ -271,7 +283,7 @@ export function AuthScreen({
 
   return (
     <div className="auth-page">
-      <header className="auth-header">
+      <header className="auth-header auth-rise" style={rise(0)}>
         <Link href="/" className="auth-brand" aria-label="zone2.fyi home">
           {/* Fixed local icon, so the plain image element stays crisp. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -291,7 +303,11 @@ export function AuthScreen({
       </header>
 
       <main className="auth-main">
-        <section className="auth-card" aria-labelledby="auth-title">
+        <section
+          className="auth-card auth-rise"
+          style={rise(1)}
+          aria-labelledby="auth-title"
+        >
           <p className="auth-kicker">zone2.fyi account</p>
           <h1 id="auth-title" className="auth-title">
             {isSignup ? "Create your account." : "Welcome back."}
@@ -314,7 +330,7 @@ export function AuthScreen({
 
           <button
             type="button"
-            className="auth-google"
+            className="auth-google auth-press"
             onClick={() => void handleGoogle()}
             disabled={busy || !googleEnabled || !accountsReady}
             aria-busy={pending === "google" || undefined}
@@ -342,73 +358,52 @@ export function AuthScreen({
           </div>
 
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
-            <div className="auth-field">
-              <label htmlFor="auth-email">Email</label>
-              <input
-                id="auth-email"
-                name="email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  setFieldErrors((current) => ({
-                    ...current,
-                    email: undefined,
-                  }));
-                  setError(null);
-                }}
-                placeholder="you@example.com"
-                disabled={busy}
-                aria-invalid={fieldErrors.email ? true : undefined}
-                aria-describedby={fieldErrors.email ? "auth-email-error" : undefined}
-                className="auth-input"
-              />
-              {fieldErrors.email ? (
-                <p id="auth-email-error" role="alert" className="auth-field-error">
-                  {fieldErrors.email}
-                </p>
-              ) : null}
-            </div>
+            <AuthField
+              id="auth-email"
+              label="Email"
+              type="email"
+              icon={Mail}
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              placeholder="you@example.com"
+              disabled={busy}
+              error={fieldErrors.email}
+              attempt={attempt}
+              valid={EMAIL_PATTERN.test(email.trim())}
+              onChange={(value) => {
+                setEmail(value);
+                setFieldErrors((current) => ({ ...current, email: undefined }));
+                setError(null);
+              }}
+            />
 
-            <div className="auth-field">
-              <label htmlFor="auth-password">Password</label>
-              <div className="auth-password">
-                <input
-                  id="auth-password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete={isSignup ? "new-password" : "current-password"}
-                  value={password}
-                  onChange={(event) => {
-                    setPassword(event.target.value);
-                    setFieldErrors((current) => ({
-                      ...current,
-                      password: undefined,
-                    }));
-                    setError(null);
-                  }}
-                  placeholder={
-                    isSignup ? `At least ${PASSWORD_MIN} characters` : "Your password"
-                  }
-                  disabled={busy}
-                  aria-invalid={fieldErrors.password ? true : undefined}
-                  aria-describedby={
-                    fieldErrors.password
-                      ? "auth-password-error"
-                      : isSignup
-                        ? "auth-password-hint"
-                        : undefined
-                  }
-                  className="auth-input auth-input-password"
-                />
+            <AuthField
+              id="auth-password"
+              label="Password"
+              type={showPassword ? "text" : "password"}
+              icon={LockKeyhole}
+              autoComplete={isSignup ? "new-password" : "current-password"}
+              value={password}
+              placeholder={
+                isSignup ? `At least ${PASSWORD_MIN} characters` : "Your password"
+              }
+              disabled={busy}
+              error={fieldErrors.password}
+              attempt={attempt}
+              hint={isSignup ? `Use ${PASSWORD_MIN} or more characters.` : undefined}
+              onChange={(value) => {
+                setPassword(value);
+                setFieldErrors((current) => ({
+                  ...current,
+                  password: undefined,
+                }));
+                setError(null);
+              }}
+              trailing={
                 <button
                   type="button"
-                  className="auth-eye"
+                  className="af-eye"
                   onClick={() => setShowPassword((value) => !value)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   aria-pressed={showPassword}
@@ -420,24 +415,11 @@ export function AuthScreen({
                     <Eye aria-hidden="true" strokeWidth={1.75} />
                   )}
                 </button>
-              </div>
-              {fieldErrors.password ? (
-                <p
-                  id="auth-password-error"
-                  role="alert"
-                  className="auth-field-error"
-                >
-                  {fieldErrors.password}
-                </p>
-              ) : isSignup ? (
-                <p id="auth-password-hint" className="auth-hint">
-                  Use {PASSWORD_MIN} or more characters.
-                </p>
-              ) : null}
-            </div>
+              }
+            />
 
             {error ? (
-              <p role="alert" className="auth-alert">
+              <p role="alert" className="auth-alert auth-pop">
                 <CircleAlert aria-hidden="true" strokeWidth={1.9} />
                 <span>{error}</span>
               </p>
@@ -445,7 +427,7 @@ export function AuthScreen({
 
             <button
               type="submit"
-              className="auth-submit"
+              className="auth-submit auth-press"
               disabled={busy || !accountsReady}
               aria-busy={pending === "email" || undefined}
             >
@@ -466,7 +448,11 @@ export function AuthScreen({
                     : "Sign in"}
               </span>
               {pending === "email" ? null : (
-                <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+                <ArrowRight
+                  aria-hidden="true"
+                  className="auth-nudge"
+                  strokeWidth={1.9}
+                />
               )}
             </button>
           </form>
@@ -480,7 +466,7 @@ export function AuthScreen({
         </section>
       </main>
 
-      <footer className="auth-footer">
+      <footer className="auth-footer auth-rise" style={rise(3)}>
         <ul className="auth-footer-links">
           <li>
             <Link href="/privacy">Privacy</Link>

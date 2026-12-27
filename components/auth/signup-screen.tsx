@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -10,9 +10,17 @@ import {
   EyeOff,
   Info,
   LoaderCircle,
+  LockKeyhole,
+  Mail,
+  UserRound,
 } from "lucide-react";
 import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/account/rules";
 import { authClient } from "@/lib/auth-client";
+import {
+  AuthCheckbox,
+  AuthField,
+  PasswordMeter,
+} from "@/components/auth/auth-field";
 import {
   EMAIL_PATTERN,
   GoogleIcon,
@@ -25,6 +33,11 @@ type FieldName = "firstName" | "lastName" | "email" | "password" | "terms";
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 const NAME_MAX = 60;
+
+/** Staggered entrance delay for the step-th block on the page. */
+function rise(step: number) {
+  return { "--rise-delay": `${step * 60}ms` } as CSSProperties;
+}
 
 /**
  * Sign-up screen: a split layout with the form on an ivory paper panel and a
@@ -59,6 +72,7 @@ export function SignupScreen({
     mapOAuthError(initialError),
   );
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [attempt, setAttempt] = useState(0);
   const busy = pending !== null;
 
   const homeAfterAuth = nextPath ?? "/onboarding";
@@ -99,6 +113,7 @@ export function SignupScreen({
     }
     if (Object.values(nextErrors).some(Boolean)) {
       setFieldErrors(nextErrors);
+      setAttempt((count) => count + 1);
       return;
     }
 
@@ -119,6 +134,7 @@ export function SignupScreen({
         );
         if (mapped.field) {
           setFieldErrors({ [mapped.field]: mapped.message });
+          setAttempt((count) => count + 1);
         } else {
           setError(mapped.message);
         }
@@ -162,7 +178,7 @@ export function SignupScreen({
       <div className="su-grid">
         <section className="su-form-panel" aria-labelledby="su-title">
           <div className="su-form-inner">
-            <header className="su-header">
+            <header className="su-header auth-rise" style={rise(0)}>
               <Link href="/" className="auth-brand" aria-label="zone2.fyi home">
                 {/* Fixed local icon, so the plain image element stays crisp. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -181,7 +197,7 @@ export function SignupScreen({
               </Link>
             </header>
 
-            <div className="su-heading">
+            <div className="su-heading auth-rise" style={rise(1)}>
               <h1 id="su-title" className="su-title">
                 Create an account
               </h1>
@@ -189,7 +205,7 @@ export function SignupScreen({
             </div>
 
             {!accountsReady ? (
-              <p className="auth-notice" role="status">
+              <p className="auth-notice auth-rise" role="status" style={rise(2)}>
                 <Info aria-hidden="true" strokeWidth={1.9} />
                 <span>
                   Sign-up is not set up on this server yet. Add the Supabase
@@ -198,10 +214,10 @@ export function SignupScreen({
               </p>
             ) : null}
 
-            <div className="su-social">
+            <div className="su-social auth-rise" style={rise(2)}>
               <button
                 type="button"
-                className="su-social-btn"
+                className="su-social-btn auth-press"
                 onClick={() => void handleGoogle()}
                 disabled={busy || !googleEnabled || !accountsReady}
                 aria-busy={pending === "google" || undefined}
@@ -227,14 +243,22 @@ export function SignupScreen({
               ) : null}
             </div>
 
-            <div className="su-or" aria-hidden="true">
+            <div className="su-or auth-rise" aria-hidden="true" style={rise(3)}>
               or
             </div>
 
-            <form className="su-form" onSubmit={handleSubmit} noValidate>
+            <form
+              className="su-form auth-rise"
+              style={rise(4)}
+              onSubmit={handleSubmit}
+              noValidate
+            >
               <div className="su-row">
-                <FieldBox
+                <AuthField
                   id="su-first-name"
+                  icon={UserRound}
+                  attempt={attempt}
+                  valid={Boolean(firstName.trim())}
                   label="First name"
                   value={firstName}
                   placeholder="Alex"
@@ -246,8 +270,10 @@ export function SignupScreen({
                     clearError("firstName");
                   }}
                 />
-                <FieldBox
+                <AuthField
                   id="su-last-name"
+                  attempt={attempt}
+                  valid={Boolean(lastName.trim())}
                   label="Last name"
                   value={lastName}
                   placeholder="Rivera"
@@ -261,8 +287,11 @@ export function SignupScreen({
                 />
               </div>
 
-              <FieldBox
+              <AuthField
                 id="su-email"
+                icon={Mail}
+                attempt={attempt}
+                valid={EMAIL_PATTERN.test(email.trim())}
                 label="Email"
                 type="email"
                 value={email}
@@ -277,8 +306,11 @@ export function SignupScreen({
                 }}
               />
 
-              <FieldBox
+              <AuthField
                 id="su-password"
+                icon={LockKeyhole}
+                attempt={attempt}
+                footer={<PasswordMeter password={password} min={PASSWORD_MIN} />}
                 label="Password"
                 type={showPassword ? "text" : "password"}
                 value={password}
@@ -286,7 +318,7 @@ export function SignupScreen({
                 autoComplete="new-password"
                 disabled={busy}
                 error={fieldErrors.password}
-                hint={`Use ${PASSWORD_MIN} or more characters.`}
+                hint={password ? undefined : `Use ${PASSWORD_MIN} or more characters.`}
                 onChange={(value) => {
                   setPassword(value);
                   clearError("password");
@@ -294,7 +326,7 @@ export function SignupScreen({
                 trailing={
                   <button
                     type="button"
-                    className="su-eye"
+                    className="af-eye"
                     onClick={() => setShowPassword((value) => !value)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     aria-pressed={showPassword}
@@ -310,7 +342,8 @@ export function SignupScreen({
               />
 
               <div className="su-checks">
-                <CheckboxLine
+                <AuthCheckbox
+                  attempt={attempt}
                   id="su-terms"
                   checked={acceptedTerms}
                   disabled={busy}
@@ -324,16 +357,20 @@ export function SignupScreen({
                   By creating an account, you agree to our{" "}
                   <Link href="/terms">Terms of Service</Link> and{" "}
                   <Link href="/privacy">Privacy Policy</Link>
-                </CheckboxLine>
+                </AuthCheckbox>
                 {fieldErrors.terms ? (
-                  <p id="su-terms-error" role="alert" className="auth-field-error">
+                  <p
+                    id="su-terms-error"
+                    role="alert"
+                    className="af-message af-message-error"
+                  >
                     {fieldErrors.terms}
                   </p>
                 ) : null}
               </div>
 
               {error ? (
-                <p role="alert" className="auth-alert">
+                <p role="alert" className="auth-alert auth-pop">
                   <CircleAlert aria-hidden="true" strokeWidth={1.9} />
                   <span>{error}</span>
                 </p>
@@ -341,7 +378,7 @@ export function SignupScreen({
 
               <button
                 type="submit"
-                className="su-submit"
+                className="su-submit auth-press"
                 disabled={busy || !accountsReady}
                 aria-busy={pending === "email" || undefined}
               >
@@ -355,10 +392,17 @@ export function SignupScreen({
                 <span>
                   {pending === "email" ? "Creating account…" : "Create account"}
                 </span>
+                {pending === "email" ? null : (
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="auth-nudge"
+                    strokeWidth={1.9}
+                  />
+                )}
               </button>
             </form>
 
-            <p className="su-switch">
+            <p className="su-switch auth-rise" style={rise(5)}>
               Already have an account? <Link href={loginHref}>Sign in</Link>
             </p>
           </div>
@@ -374,138 +418,29 @@ export function SignupScreen({
           </div>
 
           <div className="su-art-content">
-            <h2 className="su-art-title">
+            <h2 className="su-art-title auth-rise" style={rise(2)}>
               Train easy,
               <br />
               race faster
             </h2>
 
-            <Link href={loginHref} className="su-art-link">
+            <Link
+              href={loginHref}
+              className="su-art-link auth-rise"
+              style={rise(5)}
+            >
               <span className="su-art-link-text">
                 Already training with us? Sign in
               </span>
-              <ArrowRight aria-hidden="true" strokeWidth={1.9} />
+              <ArrowRight
+                aria-hidden="true"
+                className="auth-nudge"
+                strokeWidth={1.9}
+              />
             </Link>
           </div>
         </aside>
       </div>
-    </div>
-  );
-}
-
-function FieldBox({
-  id,
-  label,
-  value,
-  onChange,
-  type = "text",
-  placeholder,
-  autoComplete,
-  inputMode,
-  disabled,
-  error,
-  hint,
-  trailing,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  type?: string;
-  placeholder?: string;
-  autoComplete?: string;
-  inputMode?: "email" | "text";
-  disabled?: boolean;
-  error?: string;
-  hint?: string;
-  trailing?: ReactNode;
-}) {
-  const errorId = `${id}-error`;
-  const hintId = `${id}-hint`;
-  const describedBy = error ? errorId : hint ? hintId : undefined;
-
-  return (
-    <div className="su-field">
-      <div
-        className="su-box"
-        data-filled={value ? "" : undefined}
-        data-invalid={error ? "" : undefined}
-      >
-        <input
-          id={id}
-          name={id}
-          type={type}
-          value={value}
-          placeholder={placeholder}
-          autoComplete={autoComplete}
-          inputMode={inputMode}
-          autoCapitalize={type === "email" ? "none" : undefined}
-          autoCorrect={type === "email" ? "off" : undefined}
-          spellCheck={type === "email" ? false : undefined}
-          disabled={disabled}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy}
-          onChange={(event) => onChange(event.target.value)}
-          className="su-input"
-        />
-        <label htmlFor={id} className="su-box-label">
-          {label}
-        </label>
-        {trailing}
-      </div>
-      {error ? (
-        <p id={errorId} role="alert" className="auth-field-error">
-          {error}
-        </p>
-      ) : hint ? (
-        <p id={hintId} className="auth-hint">
-          {hint}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function CheckboxLine({
-  id,
-  checked,
-  onChange,
-  disabled,
-  invalid,
-  describedBy,
-  children,
-}: {
-  id: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  disabled?: boolean;
-  invalid?: boolean;
-  describedBy?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="su-check">
-      <span className="su-check-box">
-        <input
-          id={id}
-          type="checkbox"
-          checked={checked}
-          disabled={disabled}
-          aria-invalid={invalid ? true : undefined}
-          aria-describedby={describedBy}
-          onChange={(event) => onChange(event.target.checked)}
-        />
-        <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
-          <path
-            d="M3 6.2 5 8.1 9 3.9"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
-      <label htmlFor={id}>{children}</label>
     </div>
   );
 }
