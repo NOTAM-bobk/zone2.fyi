@@ -76,10 +76,12 @@ import {
   type DetailStat,
 } from "@/lib/activity-detail";
 import {
+  DEFAULT_TREND_WINDOW_DAYS,
   FEEL_OPTIONS,
   RPE_OPTIONS,
   activityTrendRange,
   type ActivityTrendMetric,
+  type TrendWindowDays,
 } from "@/lib/activity-trends";
 import { detectAutoIntervals } from "@/lib/auto-intervals";
 import { getActivityDateKey } from "@/lib/calendar";
@@ -399,6 +401,9 @@ export function ActivityDetailView({
     useState<ActivityChartFocusRequest | null>(null);
   const focusIdRef = useRef(0);
   const [trendTarget, setTrendTarget] = useState<TrendTarget | null>(null);
+  const [trendDays, setTrendDays] = useState<TrendWindowDays>(
+    DEFAULT_TREND_WINDOW_DAYS,
+  );
 
   // Fitness and fatigue can come from the wellness day when the activity
   // payload does not carry them. The effort stats stay hidden if neither has
@@ -415,8 +420,11 @@ export function ActivityDetailView({
     needsLoadFallback,
   );
   const trendRange = useMemo(
-    () => (trendTarget && activityDay ? activityTrendRange(activityDay) : null),
-    [activityDay, trendTarget],
+    () =>
+      trendTarget && activityDay
+        ? activityTrendRange(activityDay, trendDays)
+        : null,
+    [activityDay, trendDays, trendTarget],
   );
   const trendHistoryQuery = useActivitiesRange(trendRange);
   const trendUsesWellness = Boolean(
@@ -542,6 +550,7 @@ export function ActivityDetailView({
   }, [trendHistoryQuery.data, trendUsesWellness, trendWellnessQuery.data]);
   const trendLoading = trendTarget
     ? trendHistoryQuery.isPending ||
+      trendHistoryQuery.isPlaceholderData ||
       (trendUsesWellness && trendWellnessQuery.isPending)
     : false;
   const trendError =
@@ -779,7 +788,7 @@ export function ActivityDetailView({
 
   /**
    * Pick the graph for a stat click. Stream panels win while streams load or
-   * exist; otherwise the stat falls back to its 90-day trend when it has one.
+   * exist; otherwise the stat falls back to its trend graph when it has one.
    */
   function resolveStatGraph(stat: DetailStat): ResolvedGraph | null {
     const graph = stat.graph;
@@ -1735,6 +1744,8 @@ export function ActivityDetailView({
             void trendHistoryQuery.refetch();
             if (trendUsesWellness) void trendWellnessQuery.refetch();
           }}
+          rangeDays={trendDays}
+          onRangeChange={setTrendDays}
           unitSystem={unitSystem}
           group={group}
           onClose={() => setTrendTarget(null)}

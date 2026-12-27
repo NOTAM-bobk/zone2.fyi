@@ -864,6 +864,12 @@
   .summary-chart .recharts-tooltip-wrapper {
     outline: none;
   }
+
+  /* Trend point dots handle clicks themselves; the larger hover dot must not
+     block the hit area underneath it. */
+  .summary-chart .recharts-active-dot {
+    pointer-events: none;
+  }
 }
 
 @layer utilities {

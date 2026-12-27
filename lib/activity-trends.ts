@@ -19,8 +19,13 @@ import {
   type UnitSystem,
 } from "@/lib/units";
 
-/** Days of activity history shown in a stat trend, including the activity. */
-export const TREND_WINDOW_DAYS = 90;
+/** Date ranges offered in a stat trend, in days, ending on the activity date. */
+export const TREND_RANGE_OPTIONS = [7, 30, 90, 365] as const;
+
+export type TrendWindowDays = (typeof TREND_RANGE_OPTIONS)[number];
+
+/** Default days of activity history shown in a stat trend, including the activity. */
+export const DEFAULT_TREND_WINDOW_DAYS: TrendWindowDays = 90;
 
 export const RPE_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
@@ -433,8 +438,11 @@ export function buildActivityTrendPoints(
   current: ActivitySummary,
   unitSystem: UnitSystem,
   group: SportGroupId,
+  rangeDays: TrendWindowDays = DEFAULT_TREND_WINDOW_DAYS,
 ): ActivityTrendPoint[] {
   const descriptor = getActivityTrendDescriptor(metric);
+  const anchorDay = getActivityDateKey(current);
+  const range = anchorDay ? activityTrendRange(anchorDay, rangeDays) : null;
   const seen = new Map<string, { activity: ActivitySummary; isCurrent: boolean }>();
   for (const activity of history) {
     seen.set(activity.id, { activity, isCurrent: false });
@@ -447,6 +455,7 @@ export function buildActivityTrendPoints(
     if (value === null) continue;
     const dateKey = getActivityDateKey(activity);
     if (!dateKey) continue;
+    if (range && (dateKey < range.from || dateKey > range.to)) continue;
     const timeMs = activityTimeMs(activity);
     if (timeMs === null) continue;
     points.push({
@@ -464,12 +473,15 @@ export function buildActivityTrendPoints(
   );
 }
 
-/** 90-day window ending on the activity date, clamped to the proxy range. */
-export function activityTrendRange(dayKey: DateKey): {
+/** Window ending on the activity date, clamped to the proxy range. */
+export function activityTrendRange(
+  dayKey: DateKey,
+  windowDays: TrendWindowDays = DEFAULT_TREND_WINDOW_DAYS,
+): {
   from: DateKey;
   to: DateKey;
 } {
-  const from = addDays(dayKey, -(TREND_WINDOW_DAYS - 1));
+  const from = addDays(dayKey, -(windowDays - 1));
   return { from: from < MIN_DATE_KEY ? MIN_DATE_KEY : from, to: dayKey };
 }
 

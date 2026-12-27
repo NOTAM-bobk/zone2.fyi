@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, type MouseEvent } from "react";
 import {
   CartesianGrid,
@@ -10,9 +11,11 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type DotItemDotProps,
 } from "recharts";
 import { RefreshCw, X } from "lucide-react";
 import { ChartTooltipCard, type ChartTooltipItem } from "@/components/fitness/chart-tooltip";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   buildActivityTrendPoints,
@@ -20,9 +23,10 @@ import {
   formatTrendAxisTick,
   formatTrendValue,
   getActivityTrendDescriptor,
-  TREND_WINDOW_DAYS,
+  TREND_RANGE_OPTIONS,
   type ActivityTrendMetric,
   type ActivityTrendPoint,
+  type TrendWindowDays,
 } from "@/lib/activity-trends";
 import { getActivityDateKey } from "@/lib/calendar";
 import {
@@ -74,6 +78,65 @@ function buildTrendRows(
   );
 }
 
+const TREND_RANGE_SEGMENTS: readonly { value: string; label: string }[] =
+  TREND_RANGE_OPTIONS.map((days) => ({ value: String(days), label: `${days}d` }));
+
+function isTrendRow(value: unknown): value is TrendRow {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Partial<TrendRow>;
+  return (
+    typeof row.activityId === "string" &&
+    typeof row.activityName === "string" &&
+    typeof row.dateKey === "string" &&
+    typeof row.timeMs === "number" &&
+    typeof row.isCurrent === "boolean"
+  );
+}
+
+type TrendDotProps = Omit<DotItemDotProps, "payload"> & {
+  payload?: unknown;
+  colorVar: string;
+  radius: number;
+  onOpen: (row: TrendRow) => void;
+};
+
+/** A trend point with a larger hit area; a click opens that activity. */
+function TrendDot({
+  cx,
+  cy,
+  payload,
+  colorVar,
+  radius,
+  onOpen,
+}: TrendDotProps) {
+  if (typeof cx !== "number" || typeof cy !== "number" || !isTrendRow(payload)) {
+    return null;
+  }
+  const row = payload;
+  return (
+    <g>
+      {!row.isCurrent ? (
+        <circle
+          cx={cx}
+          cy={cy}
+          r={12}
+          fill="transparent"
+          pointerEvents="all"
+          className="cursor-pointer"
+          onClick={() => onOpen(row)}
+        />
+      ) : null}
+      <circle
+        cx={cx}
+        cy={cy}
+        r={radius}
+        fill={`var(${colorVar})`}
+        pointerEvents="none"
+      />
+    </g>
+  );
+}
+
 type TrendTooltipProps = {
   active?: boolean;
   payload?: ReadonlyArray<{ payload?: TrendRow }>;
@@ -120,15 +183,16 @@ function TrendTooltip({
       title={formatDayShort(row.dateKey, true)}
       subtitle={row.activityName}
       items={items}
-      footer={row.isCurrent ? "This activity" : undefined}
+      footer={row.isCurrent ? "This activity" : "Click or tap to open"}
     />
   );
 }
 
 /**
- * A 90-day history graph for one activity stat. Opens when a stat without an
+ * A history graph for one activity stat. Opens when a stat without an
  * in-activity stream panel is clicked, or as a fallback when the activity has
- * no matching stream.
+ * no matching stream. The range is 7, 30, 90, or 365 days; a click on a point
+ * opens that activity.
  */
 export function ActivityStatGraphDialog({
   statLabel,
@@ -140,6 +204,8 @@ export function ActivityStatGraphDialog({
   loading,
   error,
   onRetry,
+  rangeDays,
+  onRangeChange,
   unitSystem,
   group,
   onClose,
@@ -153,13 +219,17 @@ export function ActivityStatGraphDialog({
   loading: boolean;
   error: Error | null;
   onRetry: () => void;
+  rangeDays: TrendWindowDays;
+  onRangeChange: (days: TrendWindowDays) => void;
   unitSystem: UnitSystem;
   group: SportGroupId;
   onClose: () => void;
 }) {
+  const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
+  const rangeLabelId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -181,8 +251,9 @@ export function ActivityStatGraphDialog({
         current,
         unitSystem,
         group,
+        rangeDays,
       ),
-    [current, group, history, primaryMetric, unitSystem],
+    [current, group, history, primaryMetric, rangeDays, unitSystem],
   );
   const secondaryPoints = useMemo(
     () =>
@@ -193,9 +264,10 @@ export function ActivityStatGraphDialog({
             current,
             unitSystem,
             group,
+            rangeDays,
           )
         : [],
-    [current, group, history, secondaryMetric, unitSystem],
+    [current, group, history, rangeDays, secondaryMetric, unitSystem],
   );
   const rows = useMemo(
     () => buildTrendRows(primaryPoints, secondaryPoints),
@@ -224,6 +296,12 @@ export function ActivityStatGraphDialog({
 
   const description = describeTrend(statLabel, primaryPoints);
 
+  function openTrendActivity(row: TrendRow) {
+    if (row.isCurrent) return;
+    onClose();
+    router.push(`/activities/${encodeURIComponent(row.activityId)}`);
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -243,7 +321,7 @@ export function ActivityStatGraphDialog({
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
               <p className="text-xs font-medium text-muted">
-                Last {TREND_WINDOW_DAYS} days
+                Last {rangeDays} days
               </p>
               <h2
                 id={titleId}
@@ -268,6 +346,23 @@ export function ActivityStatGraphDialog({
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <span id={rangeLabelId} className="text-xs font-medium text-muted">
+                Range
+              </span>
+              <SegmentedControl
+                name="activity-trend-range"
+                value={String(rangeDays)}
+                options={TREND_RANGE_SEGMENTS}
+                onChange={(value) => {
+                  const next = TREND_RANGE_OPTIONS.find(
+                    (days) => String(days) === value,
+                  );
+                  if (next) onRangeChange(next);
+                }}
+                labelledBy={rangeLabelId}
+              />
+            </div>
             {loading ? (
               <div aria-busy="true" aria-label="Loading stat history">
                 <Skeleton className="h-64 w-full sm:h-72" rounded="xl" />
@@ -290,7 +385,7 @@ export function ActivityStatGraphDialog({
             ) : !hasData ? (
               <p className="rounded-2xl border border-dashed border-outline-strong bg-surface-muted/40 px-4 py-9 text-center text-sm text-muted">
                 No {primaryDescriptor.label.toLowerCase()} values in the last{" "}
-                {TREND_WINDOW_DAYS} days yet.
+                {rangeDays} days yet.
               </p>
             ) : (
               <>
@@ -377,11 +472,14 @@ export function ActivityStatGraphDialog({
                         name={statLabel}
                         stroke={`var(${primaryDescriptor.colorVar})`}
                         strokeWidth={2.25}
-                        dot={{
-                          r: 2.6,
-                          strokeWidth: 0,
-                          fill: `var(${primaryDescriptor.colorVar})`,
-                        }}
+                        dot={(props) => (
+                          <TrendDot
+                            {...props}
+                            colorVar={primaryDescriptor.colorVar}
+                            radius={2.6}
+                            onOpen={openTrendActivity}
+                          />
+                        )}
                         activeDot={{ r: 4.5, strokeWidth: 0 }}
                         connectNulls
                         isAnimationActive={false}
@@ -394,11 +492,14 @@ export function ActivityStatGraphDialog({
                           stroke={`var(${secondaryDescriptor.colorVar})`}
                           strokeWidth={2}
                           strokeDasharray="4 3"
-                          dot={{
-                            r: 2.4,
-                            strokeWidth: 0,
-                            fill: `var(${secondaryDescriptor.colorVar})`,
-                          }}
+                          dot={(props) => (
+                            <TrendDot
+                              {...props}
+                              colorVar={secondaryDescriptor.colorVar}
+                              radius={2.4}
+                              onOpen={openTrendActivity}
+                            />
+                          )}
                           activeDot={{ r: 4, strokeWidth: 0 }}
                           connectNulls
                           isAnimationActive={false}
@@ -444,9 +545,9 @@ export function ActivityStatGraphDialog({
 
           {activityDay ? (
             <div className="border-t border-outline px-5 py-3 text-[0.68rem] leading-relaxed text-muted sm:px-6">
-              {primaryDescriptor.label} from {TREND_WINDOW_DAYS} days ending{" "}
-              {formatDayLong(activityDay)}. Hover or tap a point to read the
-              session.
+              {primaryDescriptor.label} from the last {rangeDays} days ending{" "}
+              {formatDayLong(activityDay)}. Click or tap a point to open that
+              activity.
             </div>
           ) : null}
         </div>

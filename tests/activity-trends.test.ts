@@ -177,12 +177,48 @@ describe("buildActivityTrendPoints", () => {
     expect(carbs.map((point) => point.formatted)).toEqual(["90 g"]);
   });
 
-  it("builds a 90-day range ending on the activity date and clamps early dates", () => {
+  it("builds ranges for each window option and clamps early dates", () => {
     expect(activityTrendRange("2026-12-26")).toEqual({
       from: "2026-09-28",
       to: "2026-12-26",
     });
+    expect(activityTrendRange("2026-12-26", 7)).toEqual({
+      from: "2026-12-20",
+      to: "2026-12-26",
+    });
+    expect(activityTrendRange("2026-12-26", 30).from).toBe("2026-11-27");
+    expect(activityTrendRange("2026-12-26", 365).from).toBe("2025-12-27");
     expect(activityTrendRange("2000-01-10").from).toBe("2000-01-01");
+  });
+
+  it("drops history points outside the chosen window", () => {
+    const old = activity({
+      id: "old",
+      startDateLocal: "2026-12-01T07:00:00",
+      rpe: 4,
+    });
+    const recent = activity({
+      id: "recent",
+      startDateLocal: "2026-12-12T07:00:00",
+      rpe: 6,
+    });
+    const current = activity({
+      id: "current",
+      startDateLocal: "2026-12-15T07:00:00",
+      rpe: 8,
+    });
+    const points = buildActivityTrendPoints(
+      "rpe",
+      [old, recent],
+      current,
+      "metric",
+      "run",
+      7,
+    );
+    expect(points.map((point) => point.activityId)).toEqual([
+      "recent",
+      "current",
+    ]);
   });
 
   it("describes a trend for screen readers", () => {
