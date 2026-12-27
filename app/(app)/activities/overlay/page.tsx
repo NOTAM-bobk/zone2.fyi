@@ -12,7 +12,9 @@ export default async function ActivityOverlayPage() {
   const providers = providersFromSession(session);
   return (
     <ActivityOverlayView
-      activitiesEnabled={providers.intervals || providers.garmin}
+      activitiesEnabled={
+        providers.intervals || providers.garmin || providers.fitbit
+      }
     />
   );
 }

@@ -1,4 +1,10 @@
 import { serverAiConfig } from "@/lib/ai/config";
+import { isFitbitConfigured } from "@/lib/fitbit/config";
+import {
+  buildFitbitNotice,
+  isAccountNotLinkedReason,
+} from "@/lib/fitbit/notices";
+import { FITBIT_HEALTH_SIGNUP_URL } from "@/lib/fitbit/config";
 import { isGoogleConnectionsConfigured } from "@/lib/google/config";
 import {
   buildGoogleCalendarNotice,
@@ -65,6 +71,7 @@ export type SettingsSearchParams = {
   googleTasks?: string | string[];
   googleCalendar?: string | string[];
   googleCleanup?: string | string[];
+  fitbit?: string | string[];
   welcome?: string | string[];
 };
 
@@ -90,8 +97,10 @@ export async function loadSettingsPanelProps(
       providers.todoist ||
       providers.googleTasks ||
       providers.googleCalendar ||
+      providers.fitbit ||
       session.aiApiKey,
   );
+  const fitbitNotice = buildFitbitNotice(params);
   return {
     keyStorage: session.keyStore === "local" ? "local" : "account",
     hasSavedKeys,
@@ -105,6 +114,12 @@ export async function loadSettingsPanelProps(
     googleTasksNotice: buildGoogleTasksNotice(params),
     googleCalendarNotice:
       buildGoogleCalendarNotice(params) ?? buildGoogleCleanupNotice(params),
+    fitbitConfigured: isFitbitConfigured(),
+    fitbitNotice,
+    fitbitNoticeSignupUrl:
+      fitbitNotice?.tone === "error" && isAccountNotLinkedReason(params.reason)
+        ? FITBIT_HEALTH_SIGNUP_URL
+        : null,
     account: session.account ?? null,
     welcome,
     readOnly: Boolean(session.demo),

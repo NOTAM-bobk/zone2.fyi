@@ -278,13 +278,16 @@ export default function PrivacyPage() {
             tokens, athlete ID and name, granted permissions, and connection
             time, for Google Tasks and Google Calendar each connection&apos;s
             separate access and refresh tokens and connection time plus the
-            chosen Google calendar ID, task list ID, and sync time zone, and
-            your Todoist API token. It also marks a read-only demo session. It
+            chosen Google calendar ID, task list ID, and sync time zone, for
+            Fitbit through Google Health the access and refresh tokens,
+            connection time, and Google Health user IDs, and your Todoist API
+            token. It also marks a read-only demo session. It
             expires after 30 days or when you sign out.
           </li>
           <li>
-            Connection keys (intervals.icu, Garmin, Strava, Google Tasks and
-            Google Calendar, Garmin MCP, Todoist, and AI settings) are saved to
+            Connection keys (intervals.icu, Garmin, Fitbit, Strava, Google
+            Tasks and Google Calendar, Garmin MCP, Todoist, and AI settings)
+            are saved to
             your zone2 account by default, encrypted with AES-256-GCM, in{" "}
             <code className="font-mono text-[0.9em]">
               mytempo_account_connections
@@ -306,11 +309,15 @@ export default function PrivacyPage() {
             , and{" "}
             <code className="font-mono text-[0.9em]">
               splitline_google_oauth
+            </code>
+            , and{" "}
+            <code className="font-mono text-[0.9em]">
+              splitline_fitbit_oauth
             </code>{" "}
-            hold pending Garmin MCP, Strava, and Google Tasks or Google Calendar
-            browser sign-in state for up to 10 minutes. They are scoped to the
-            matching sign-in routes. Gmail sign-in keeps its pending OAuth
-            state in a short-lived Better Auth cookie in the same way.
+            hold pending Garmin MCP, Strava, Google, and Fitbit browser sign-in
+            state for up to 10 minutes. They are scoped to the matching sign-in
+            routes. Gmail sign-in keeps its pending OAuth state in a
+            short-lived Better Auth cookie in the same way.
           </li>
           <li>
             Display preferences, Progress history, Athlete Brain notes,
@@ -370,8 +377,11 @@ export default function PrivacyPage() {
           your Strava access token to Strava to read gear and activities and
           to update the activities that match your rules. It also sends your
           Google tokens to Google to read tasks and calendar events and to
-          sync planned training, and your Todoist API token to Todoist to read
-          tasks with due dates. The raw keys and tokens stay on the server.
+          sync planned training. When Fitbit is connected, it sends your
+          Google OAuth token to the Google Health API (health.googleapis.com)
+          to read workouts, heart rate, sleep, steps, and weight. It sends
+          your Todoist API token to Todoist to read tasks with due dates. The
+          raw keys and tokens stay on the server.
           Account pages and sync routes read and write the Supabase tables
           through the server only. For intervals.icu, fields such as the email
           address are removed before anything reaches the browser. Activity
@@ -430,6 +440,21 @@ export default function PrivacyPage() {
           Cron or a Cloudflare Cron Trigger), even when the site is closed.
           zone2.fyi does not keep a server-side copy of your Strava
           activities.
+        </p>
+        <p>
+          If you connect Fitbit, sign-in happens on accounts.google.com and
+          zone2.fyi never sees your Google password. zone2.fyi asks Google for
+          read-only access to activity and fitness, sleep, and health
+          measurements, then reads them through the Google Health API
+          (health.googleapis.com). Google replaced the Fitbit Web API with the
+          Google Health API. Fitbit tokens are stored in your encrypted
+          session cookie and, by default, your account connection store, and
+          refresh automatically. Fitbit data is requested live and is not
+          copied to your zone2 account. Removing Fitbit deletes the saved
+          tokens and revokes the Google grant. If your Google Account is not
+          linked to Google Health yet, zone2.fyi does not save the connection
+          and asks you to link Google Health or move your Fitbit account
+          first.
         </p>
         <p>
           If you connect Todoist, zone2.fyi sends your Todoist API token to

@@ -12,7 +12,9 @@ export default async function ActivityMetricsPage() {
   const providers = providersFromSession(session);
   return (
     <ActivityMetricsView
-      activitiesEnabled={providers.intervals || providers.garmin}
+      activitiesEnabled={
+        providers.intervals || providers.garmin || providers.fitbit
+      }
     />
   );
 }

@@ -14,7 +14,7 @@ const PROVIDER_COPY = {
   },
   wearable: {
     name: "a wearable",
-    body: "This page builds on your training data. Connect intervals.icu or Garmin Connect in Settings to fill this page.",
+    body: "This page builds on your training data. Connect intervals.icu, Garmin Connect, or Fitbit in Settings to fill this page.",
   },
 } as const;
 

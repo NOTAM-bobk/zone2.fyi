@@ -106,6 +106,15 @@ export default function CookiesPage() {
           registration; the Strava cookie holds the pending Strava sign-in
           state.
         </p>
+        <p>
+          Starting a Fitbit connection sets the same kind of cookie, named{" "}
+          <code className="font-mono text-[0.9em]">splitline_fitbit_oauth</code>.
+          It uses the same encryption and flags, expires after 10 minutes, and
+          is scoped to{" "}
+          <code className="font-mono text-[0.9em]">/api/fitbit/oauth</code>. It
+          holds the pending Google sign-in state for the Fitbit connection
+          through the Google Health API.
+        </p>
       </LegalSection>
 
       <LegalSection title="Analytics cookies">

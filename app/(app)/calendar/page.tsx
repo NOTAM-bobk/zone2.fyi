@@ -18,8 +18,8 @@ export default async function CalendarPage({
   const account = session.account ?? null;
   // A zone2 account without a wearable still gets a calendar: planned
   // activities from accepted coaches show there. Without intervals.icu,
-  // Garmin, or an account there is nothing to show yet.
-  if (!providers.intervals && !providers.garmin && !account) {
+  // Garmin, Fitbit, or an account there is nothing to show yet.
+  if (!providers.intervals && !providers.garmin && !providers.fitbit && !account) {
     return <ConnectRequired title="Calendar" provider="wearable" />;
   }
   const upload = params.upload;

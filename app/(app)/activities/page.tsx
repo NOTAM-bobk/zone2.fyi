@@ -24,7 +24,12 @@ export default async function ActivitiesPage({
 }) {
   const [session, params] = await Promise.all([requireSession(), searchParams]);
   const hasTrainingData = Boolean(
-    session.demo || (session.apiKey && session.athleteId) || session.garminApiKey,
+    session.demo ||
+      (session.apiKey && session.athleteId) ||
+      session.garminApiKey ||
+      (session.fitbitAccessToken &&
+        session.fitbitRefreshToken &&
+        session.fitbitConnectedAt),
   );
   const rawFrom = firstParam(params.from);
   const rawTo = firstParam(params.to);

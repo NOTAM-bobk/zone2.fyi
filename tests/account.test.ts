@@ -615,6 +615,7 @@ describe("account profile, sync data, and sessions", () => {
     expect(providersFromSession(session ?? {})).toEqual({
       intervals: false,
       garmin: false,
+      fitbit: false,
       strava: false,
       garminMcp: false,
 

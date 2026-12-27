@@ -269,6 +269,7 @@ describe("preferences", () => {
         {
           intervals: false,
           garmin: false,
+          fitbit: false,
           strava: false,
           garminMcp: false,
 
@@ -311,6 +312,7 @@ describe("preferences", () => {
     const providers = {
       intervals: false,
       garmin: false,
+      fitbit: false,
       strava: false,
       garminMcp: false,
 
@@ -328,7 +330,7 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "fitness",
-        { intervals: false, garmin: true, strava: false, garminMcp: false,
+        { intervals: false, garmin: true, fitbit: false, strava: false, garminMcp: false,
  todoist: false, googleTasks: false, googleCalendar: false, ai: false },
         preferences,
       ),
@@ -339,7 +341,7 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "progress",
-        { intervals: true, garmin: false, strava: false, garminMcp: false,
+        { intervals: true, garmin: false, fitbit: false, strava: false, garminMcp: false,
  todoist: false, googleTasks: false, googleCalendar: false, ai: false },
         { progressEnabled: false },
       ),
@@ -347,7 +349,7 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "progress",
-        { intervals: true, garmin: false, strava: false, garminMcp: false,
+        { intervals: true, garmin: false, fitbit: false, strava: false, garminMcp: false,
  todoist: false, googleTasks: false, googleCalendar: false, ai: false },
         { progressEnabled: true },
       ),

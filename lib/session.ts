@@ -36,6 +36,7 @@ const STRAVA_TOKEN_PATTERN = /^[\x21-\x7E]{8,512}$/;
 const STRAVA_ATHLETE_ID_PATTERN = /^\d{1,20}$/;
 const STRAVA_ATHLETE_NAME_PATTERN = /^[\x20-\x7E]{1,120}$/;
 const STRAVA_SCOPE_PATTERN = /^[A-Za-z0-9_:, ]{0,200}$/;
+const FITBIT_USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const ACCOUNT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -96,6 +97,12 @@ const sessionPayloadSchema = z
     googleCalendarId: z.string().regex(GOOGLE_CALENDAR_ID_PATTERN).optional(),
     googleTaskListId: z.string().regex(GOOGLE_TASK_LIST_ID_PATTERN).optional(),
     googleTimeZone: z.string().regex(GOOGLE_TIME_ZONE_PATTERN).optional(),
+    fitbitAccessToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
+    fitbitRefreshToken: z.string().regex(GOOGLE_TOKEN_PATTERN).optional(),
+    fitbitExpiresAt: z.number().int().positive().optional(),
+    fitbitConnectedAt: z.number().int().positive().optional(),
+    fitbitHealthUserId: z.string().regex(FITBIT_USER_ID_PATTERN).optional(),
+    fitbitLegacyUserId: z.string().regex(FITBIT_USER_ID_PATTERN).optional(),
     demo: z.literal(true).optional(),
     demoDate: z
       .string()
@@ -194,6 +201,30 @@ const sessionPayloadSchema = z
         message: "A demo session cannot include a Google Calendar connection.",
       });
     }
+    const fitbitCore = [
+      value.fitbitAccessToken,
+      value.fitbitRefreshToken,
+      value.fitbitExpiresAt,
+      value.fitbitConnectedAt,
+    ];
+    const hasFitbitAny =
+      fitbitCore.some((item) => item !== undefined) ||
+      value.fitbitHealthUserId !== undefined ||
+      value.fitbitLegacyUserId !== undefined;
+    if (hasFitbitAny && !fitbitCore.every((item) => item !== undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["fitbitAccessToken"],
+        message: "Fitbit connection details are incomplete.",
+      });
+    }
+    if (value.demo === true && hasFitbitAny) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["fitbitAccessToken"],
+        message: "A demo session cannot include a Fitbit connection.",
+      });
+    }
     if (
       value.demo !== true &&
       value.account === undefined &&
@@ -202,7 +233,8 @@ const sessionPayloadSchema = z
       value.stravaRefreshToken === undefined &&
       value.todoistApiKey === undefined &&
       value.googleTasksRefreshToken === undefined &&
-      value.googleCalendarRefreshToken === undefined
+      value.googleCalendarRefreshToken === undefined &&
+      value.fitbitRefreshToken === undefined
     ) {
       ctx.addIssue({
         code: "custom",
@@ -286,6 +318,13 @@ export type SessionInput = {
   googleTaskListId?: string;
   /** IANA time zone used when syncing planned training to Google Calendar. */
   googleTimeZone?: string;
+  /** Fitbit through the Google Health API (Google OAuth tokens). */
+  fitbitAccessToken?: string;
+  fitbitRefreshToken?: string;
+  fitbitExpiresAt?: number;
+  fitbitConnectedAt?: number;
+  fitbitHealthUserId?: string;
+  fitbitLegacyUserId?: string;
   /** Demo sessions need no credentials and are read-only. */
   demo?: true;
   /** Local date (YYYY-MM-DD) the demo viewer started on. */
@@ -350,6 +389,23 @@ export function sessionCredentials(session: SessionPayload): SessionInput {
       : {}),
     ...(session.googleTimeZone
       ? { googleTimeZone: session.googleTimeZone }
+      : {}),
+    ...(session.fitbitAccessToken &&
+    session.fitbitRefreshToken &&
+    session.fitbitExpiresAt &&
+    session.fitbitConnectedAt
+      ? {
+          fitbitAccessToken: session.fitbitAccessToken,
+          fitbitRefreshToken: session.fitbitRefreshToken,
+          fitbitExpiresAt: session.fitbitExpiresAt,
+          fitbitConnectedAt: session.fitbitConnectedAt,
+        }
+      : {}),
+    ...(session.fitbitHealthUserId
+      ? { fitbitHealthUserId: session.fitbitHealthUserId }
+      : {}),
+    ...(session.fitbitLegacyUserId
+      ? { fitbitLegacyUserId: session.fitbitLegacyUserId }
       : {}),
   };
 }
@@ -564,6 +620,36 @@ export async function createSessionToken(
       throw new Error("Cannot create a session from invalid credentials.");
     }
   }
+  const hasFitbit =
+    input.fitbitAccessToken !== undefined ||
+    input.fitbitRefreshToken !== undefined ||
+    input.fitbitExpiresAt !== undefined ||
+    input.fitbitConnectedAt !== undefined ||
+    input.fitbitHealthUserId !== undefined ||
+    input.fitbitLegacyUserId !== undefined;
+  if (hasFitbit) {
+    if (isDemo) {
+      throw new Error("Cannot create a demo session with credentials.");
+    }
+    if (
+      input.fitbitAccessToken === undefined ||
+      input.fitbitRefreshToken === undefined ||
+      input.fitbitExpiresAt === undefined ||
+      input.fitbitConnectedAt === undefined ||
+      !GOOGLE_TOKEN_PATTERN.test(input.fitbitAccessToken) ||
+      !GOOGLE_TOKEN_PATTERN.test(input.fitbitRefreshToken) ||
+      !Number.isSafeInteger(input.fitbitExpiresAt) ||
+      input.fitbitExpiresAt <= 0 ||
+      !Number.isSafeInteger(input.fitbitConnectedAt) ||
+      input.fitbitConnectedAt <= 0 ||
+      (input.fitbitHealthUserId !== undefined &&
+        !FITBIT_USER_ID_PATTERN.test(input.fitbitHealthUserId)) ||
+      (input.fitbitLegacyUserId !== undefined &&
+        !FITBIT_USER_ID_PATTERN.test(input.fitbitLegacyUserId))
+    ) {
+      throw new Error("Cannot create a session from invalid credentials.");
+    }
+  }
   if (
     (input.googleCalendarId !== undefined &&
       !GOOGLE_CALENDAR_ID_PATTERN.test(input.googleCalendarId)) ||
@@ -615,7 +701,8 @@ export async function createSessionToken(
     !hasStrava &&
     input.todoistApiKey === undefined &&
     !hasGoogleTasks &&
-    !hasGoogleCalendar
+    !hasGoogleCalendar &&
+    !hasFitbit
   ) {
     throw new Error("Cannot create a session without a connected account.");
   }
@@ -690,6 +777,20 @@ export async function createSessionToken(
       : {}),
     ...(input.googleTimeZone !== undefined
       ? { googleTimeZone: input.googleTimeZone }
+      : {}),
+    ...(hasFitbit
+      ? {
+          fitbitAccessToken: input.fitbitAccessToken,
+          fitbitRefreshToken: input.fitbitRefreshToken,
+          fitbitExpiresAt: input.fitbitExpiresAt,
+          fitbitConnectedAt: input.fitbitConnectedAt,
+          ...(input.fitbitHealthUserId !== undefined
+            ? { fitbitHealthUserId: input.fitbitHealthUserId }
+            : {}),
+          ...(input.fitbitLegacyUserId !== undefined
+            ? { fitbitLegacyUserId: input.fitbitLegacyUserId }
+            : {}),
+        }
       : {}),
     iat: issuedAt,
     exp: issuedAt + SESSION_TTL_SECONDS,
