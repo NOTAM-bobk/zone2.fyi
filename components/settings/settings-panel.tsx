@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   Bell,
   CircleUserRound,
   LifeBuoy,
@@ -70,7 +72,12 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { useAthleteProfile } from "@/hooks/use-athlete";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import type { AccountInfo } from "@/lib/account/rules";
-import { getNavUnavailableReason, NAV_ITEM_META } from "@/lib/nav";
+import {
+  getNavUnavailableReason,
+  moveNavItem,
+  NAV_ITEM_META,
+  resolveNavOrder,
+} from "@/lib/nav";
 import type { CalendarView, NavItemId, ThemePreference } from "@/lib/prefs";
 import type { ProviderId, ProviderStatus } from "@/lib/providers";
 import type { UnitSystem } from "@/lib/units";
@@ -446,6 +453,18 @@ export function SettingsPanel({
       hiddenNavItems: visible ? remaining : [...remaining, id],
     });
   }
+
+  function moveNavItemOrder(id: NavItemId, direction: -1 | 1) {
+    setPreference({ navOrder: moveNavItem(preferences.navOrder, id, direction) });
+  }
+
+  const navOrder = resolveNavOrder(preferences.navOrder);
+  const orderedNavItems = navOrder.map(
+    (id) => NAV_ITEM_META.find((item) => item.id === id)!,
+  );
+  const navOrderCustomized = navOrder.some(
+    (id, index) => id !== NAV_ITEM_META[index]?.id,
+  );
 
   function toggleConnection(id: ProviderId) {
     setOpenConnection((current) => (current === id ? null : id));
@@ -1354,21 +1373,32 @@ export function SettingsPanel({
 
             <SettingsGroup
               title="Sidebar navigation"
-              description="Choose which pages appear in the sidebar, mobile menu, and bottom bar. Hidden pages still open from direct links."
+              description="Choose which pages appear and their order in the sidebar, mobile menu, and bottom bar. Hidden pages still open from direct links."
             >
               <div className="divide-y divide-outline">
-                {preferences.hiddenNavItems.length > 0 ? (
-                  <div className="flex justify-end px-5 py-2.5 sm:px-6">
-                    <button
-                      type="button"
-                      onClick={() => setPreference({ hiddenNavItems: [] })}
-                      className="rounded-md text-xs font-medium text-secondary underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      Show all
-                    </button>
+                {preferences.hiddenNavItems.length > 0 || navOrderCustomized ? (
+                  <div className="flex items-center justify-end gap-4 px-5 py-2 sm:px-6">
+                    {navOrderCustomized ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreference({ navOrder: [] })}
+                        className="rounded-md text-xs font-medium text-secondary underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        Reset order
+                      </button>
+                    ) : null}
+                    {preferences.hiddenNavItems.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreference({ hiddenNavItems: [] })}
+                        className="rounded-md text-xs font-medium text-secondary underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
+                        Show all
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
-                {NAV_ITEM_META.map((item) => {
+                {orderedNavItems.map((item, index) => {
                   const unavailable = getNavUnavailableReason(
                     item.id,
                     providers,
@@ -1382,12 +1412,42 @@ export function SettingsPanel({
                       title={item.label}
                       description={unavailable ?? item.description}
                       control={
-                        <ToggleSwitch
-                          labelledBy={`nav-${item.id}-label`}
-                          checked={!preferences.hiddenNavItems.includes(item.id)}
-                          disabled={unavailable !== null}
-                          onChange={(value) => setNavItemVisible(item.id, value)}
-                        />
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => moveNavItemOrder(item.id, -1)}
+                            disabled={index === 0}
+                            aria-label={`Move ${item.label} up`}
+                            title="Move up"
+                            className="grid size-8 shrink-0 place-items-center rounded-lg border border-outline text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40"
+                          >
+                            <ArrowUp
+                              aria-hidden="true"
+                              className="size-4"
+                              strokeWidth={1.9}
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveNavItemOrder(item.id, 1)}
+                            disabled={index === orderedNavItems.length - 1}
+                            aria-label={`Move ${item.label} down`}
+                            title="Move down"
+                            className="grid size-8 shrink-0 place-items-center rounded-lg border border-outline text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40"
+                          >
+                            <ArrowDown
+                              aria-hidden="true"
+                              className="size-4"
+                              strokeWidth={1.9}
+                            />
+                          </button>
+                          <ToggleSwitch
+                            labelledBy={`nav-${item.id}-label`}
+                            checked={!preferences.hiddenNavItems.includes(item.id)}
+                            disabled={unavailable !== null}
+                            onChange={(value) => setNavItemVisible(item.id, value)}
+                          />
+                        </div>
                       }
                     />
                   );

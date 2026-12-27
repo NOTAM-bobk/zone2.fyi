@@ -48,7 +48,7 @@ import {
   useUnreadMessageCount,
 } from "@/hooks/use-unread";
 import type { AccountInfo } from "@/lib/account/rules";
-import { isNavItemHidden } from "@/lib/nav";
+import { isNavItemHidden, resolveNavOrder } from "@/lib/nav";
 import { isNavItemId, type NavItemId } from "@/lib/prefs";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
@@ -302,8 +302,17 @@ export function AppShell({
   // missing open to a connect prompt instead of hiding from the sidebar.
   const isShellNavAvailable = (item: ShellNavItem) =>
     item.requires === "progress" ? preferences.progressEnabled : true;
+  // Saved sidebar order applies to athlete mode. Coach mode keeps its own
+  // fixed order because its items are different pages.
+  const navOrder = resolveNavOrder(preferences.navOrder);
+  const navOrderIndex = new Map<NavItemId, number>(
+    navOrder.map((id, index) => [id, index]),
+  );
+  const navRank = (id: ShellNavItem["id"]) =>
+    isCoachMode || !isNavItemId(id) ? 0 : (navOrderIndex.get(id) ?? 0);
   const sidebarItems = (isCoachMode ? COACH_NAV : SHELL_NAV)
     .filter((item) => isShellNavAvailable(item) && showNavItem(item.id))
+    .sort((a, b) => navRank(a.id) - navRank(b.id))
     .map((item) => ({
       ...item,
       tourId: item.id,
