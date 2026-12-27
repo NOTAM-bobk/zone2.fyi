@@ -43,6 +43,16 @@ async function requestTokens(
     client_secret: config.clientSecret,
   });
   const fetchImpl = options.fetchImpl ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(),
+    options.timeoutMs ?? 10_000,
+  );
+  const onAbort = () => controller.abort();
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener("abort", onAbort, { once: true });
+  }
   let response: Response;
   try {
     response = await fetchImpl(FITBIT_TOKEN_URL, {
@@ -55,10 +65,13 @@ async function requestTokens(
       cache: "no-store",
       // Never follow redirects with the client secret attached.
       redirect: "manual",
-      signal: options.signal ?? AbortSignal.timeout(options.timeoutMs ?? 10_000),
+      signal: controller.signal,
     });
   } catch {
     throw new FitbitTokenError("network");
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener("abort", onAbort);
   }
 
   if (response.status === 400 || response.status === 401) {

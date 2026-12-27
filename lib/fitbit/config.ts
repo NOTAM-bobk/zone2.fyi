@@ -12,9 +12,6 @@ export const FITBIT_OAUTH_CALLBACK_PATH = "/api/fitbit/oauth/callback";
 export const FITBIT_HEALTH_API_BASE = "https://health.googleapis.com";
 /** Where Google asks people to link Google Health or migrate Fitbit. */
 export const FITBIT_HEALTH_SIGNUP_URL = "https://fitbit.google.com/auth/signup";
-/** Where people move an existing Fitbit account to a Google Account. */
-export const FITBIT_MIGRATION_HELP_URL =
-  "https://support.google.com/fitbit/answer/14237024";
 
 const CLIENT_ID_PATTERN = /^[A-Za-z0-9_-]{6,120}\.apps\.googleusercontent\.com$/;
 const CLIENT_SECRET_PATTERN = /^[\x21-\x7E]{8,256}$/;
@@ -91,6 +88,8 @@ export function resolveFitbitRedirectUri(
         origin = `${proto}://${forwardedHost}`;
       }
     }
+    // The registered OAuth client only allows the apex host for zone2.fyi.
+    if (origin === "https://www.zone2.fyi") origin = "https://zone2.fyi";
     candidate = `${origin.replace(/\/+$/, "")}${FITBIT_OAUTH_CALLBACK_PATH}`;
   }
 

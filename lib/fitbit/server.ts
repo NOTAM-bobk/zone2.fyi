@@ -410,7 +410,6 @@ async function healthFetch(
         signal: controller.signal,
       });
     } catch {
-      if (options.signal?.aborted) throw new FitbitHealthError("network");
       throw new FitbitHealthError("network");
     }
     if (

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
+import { ExternalLink, Link2, LoaderCircle, RefreshCw } from "lucide-react";
 import { RemoveConnectionButton } from "@/components/settings/connection-forms";
 import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -14,8 +14,8 @@ const MIGRATE_HELP_LINK = "https://support.google.com/fitbit/answer/14237024";
 type Notice = { tone: "success" | "error"; message: string; help?: boolean };
 
 /**
- * Connected Fitbit panel: test the Google Health link, open Fitness &
- * wellness, and remove the connection.
+ * Connected Fitbit panel: test the Google Health link, reconnect, open
+ * Fitness & wellness, and remove the connection.
  */
 export function FitbitConnectionSettings({
   intervalsConnected = false,
@@ -92,6 +92,15 @@ export function FitbitConnectionSettings({
           )}
           {testing ? "Checking..." : "Test connection"}
         </button>
+        {/* OAuth start is a server redirect, so it needs a full page load. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a
+          href="/api/fitbit/oauth/start?returnTo=/settings"
+          className={buttonClassName({ variant: "outline", size: "sm" })}
+        >
+          <Link2 aria-hidden="true" className="size-4" />
+          Reconnect
+        </a>
         <Link
           href="/fitness"
           className={buttonClassName({ variant: "outline", size: "sm" })}

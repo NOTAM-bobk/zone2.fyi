@@ -16,6 +16,10 @@ const PROVIDER_COPY = {
     name: "a wearable",
     body: "This page builds on your training data. Connect intervals.icu, Garmin Connect, or Fitbit in Settings to fill this page.",
   },
+  training: {
+    name: "intervals.icu or Garmin Connect",
+    body: "Progress uses training load and activity history from intervals.icu or Garmin Connect. Fitbit does not record training load. Connect intervals.icu or Garmin Connect in Settings to fill this page.",
+  },
 } as const;
 
 /**

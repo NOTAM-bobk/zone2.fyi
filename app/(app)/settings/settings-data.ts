@@ -1,10 +1,12 @@
 import { serverAiConfig } from "@/lib/ai/config";
-import { isFitbitConfigured } from "@/lib/fitbit/config";
+import {
+  FITBIT_HEALTH_SIGNUP_URL,
+  isFitbitConfigured,
+} from "@/lib/fitbit/config";
 import {
   buildFitbitNotice,
   isAccountNotLinkedReason,
 } from "@/lib/fitbit/notices";
-import { FITBIT_HEALTH_SIGNUP_URL } from "@/lib/fitbit/config";
 import { isGoogleConnectionsConfigured } from "@/lib/google/config";
 import {
   buildGoogleCalendarNotice,

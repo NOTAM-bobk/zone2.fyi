@@ -16,10 +16,6 @@ import { readSessionFromCookies } from "@/lib/session-server";
 
 export const dynamic = "force-dynamic";
 
-function safeReturnTo(value: string | null): FitbitReturnTo {
-  return value === "/settings" ? "/settings" : "/settings";
-}
-
 function finish(
   request: NextRequest,
   returnTo: FitbitReturnTo,
@@ -44,7 +40,7 @@ function errorRedirect(
 }
 
 export async function GET(request: NextRequest) {
-  const returnTo = safeReturnTo(request.nextUrl.searchParams.get("returnTo"));
+  const returnTo: FitbitReturnTo = "/settings";
   const session = await readSessionFromCookies();
   if (!session) {
     return NextResponse.redirect(new URL("/", request.nextUrl.origin), 303);

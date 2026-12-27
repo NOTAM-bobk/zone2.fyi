@@ -176,11 +176,3 @@ export function fitbitFailure(error: unknown): FitbitFailure {
   };
 }
 
-/** True for errors that mean the saved Fitbit tokens should be renewed. */
-export function isFitbitReauthError(error: unknown): boolean {
-  return (
-    (error instanceof FitbitTokenError && error.kind === "unauthorized") ||
-    (error instanceof FitbitHealthError &&
-      (error.kind === "unauthorized" || error.kind === "forbidden"))
-  );
-}

@@ -375,6 +375,12 @@ function SectionError({
   onRetry: () => void;
   isRetrying: boolean;
 }) {
+  const needsReconnect =
+    error instanceof ApiClientError &&
+    (error.status === 401 ||
+      error.code === "reauth_required" ||
+      error.code === "fitbit_reauth_required");
+  const isFitbit = error instanceof ApiClientError && error.code === "fitbit_reauth_required";
   return (
     <div
       role="alert"
@@ -383,19 +389,28 @@ function SectionError({
       <span>
         <span className="font-semibold">{title}.</span> {error.message}
       </span>
-      <button
-        type="button"
-        onClick={onRetry}
-        disabled={isRetrying}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50 disabled:opacity-60"
-      >
-        {isRetrying ? (
-          <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
-        ) : (
-          <RefreshCw aria-hidden="true" className="size-3.5" />
-        )}
-        Try again
-      </button>
+      {needsReconnect ? (
+        <Link
+          href={isFitbit ? "/settings#connections-heading" : "/"}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50"
+        >
+          {isFitbit ? "Open Settings" : "Reconnect"}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          onClick={onRetry}
+          disabled={isRetrying}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50 disabled:opacity-60"
+        >
+          {isRetrying ? (
+            <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+          ) : (
+            <RefreshCw aria-hidden="true" className="size-3.5" />
+          )}
+          Try again
+        </button>
+      )}
     </div>
   );
 }

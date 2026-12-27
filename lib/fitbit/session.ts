@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  persistConnectionKeys,
-  type ConnectionKeys,
-} from "@/lib/account/connections";
+import { persistConnectionKeys } from "@/lib/account/connections";
 import {
   SESSION_COOKIE_NAME,
   createSessionToken,
@@ -64,29 +61,6 @@ export function getFitbitConnection(
   };
 }
 
-/** Build connection tokens from saved account keys (used by background sync). */
-export function fitbitConnectionFromKeys(
-  keys: ConnectionKeys | null | undefined,
-): FitbitConnectionTokens | null {
-  if (
-    !keys ||
-    !keys.fitbitAccessToken ||
-    !keys.fitbitRefreshToken ||
-    !keys.fitbitExpiresAt ||
-    !keys.fitbitConnectedAt
-  ) {
-    return null;
-  }
-  return {
-    accessToken: keys.fitbitAccessToken,
-    refreshToken: keys.fitbitRefreshToken,
-    expiresAt: keys.fitbitExpiresAt,
-    connectedAt: keys.fitbitConnectedAt,
-    healthUserId: keys.fitbitHealthUserId ?? null,
-    legacyUserId: keys.fitbitLegacyUserId ?? null,
-  };
-}
-
 /** Refresh the access token shortly before it expires. */
 const REFRESH_WINDOW_SECONDS = 300;
 
@@ -128,14 +102,7 @@ export async function ensureFitbitTokens(
   }
 }
 
-export async function ensureFitbitAccessToken(
-  session: SessionPayload,
-  options: FitbitTokenRequestOptions = {},
-): Promise<{ accessToken: string; refreshed: RefreshedFitbitTokens | null }> {
-  return ensureFitbitTokens(getFitbitConnection(session), options);
-}
-
-export function applyRefreshedFitbitTokens(
+function applyRefreshedFitbitTokens(
   credentials: SessionInput,
   refreshed: RefreshedFitbitTokens,
 ): SessionInput {

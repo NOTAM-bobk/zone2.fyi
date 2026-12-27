@@ -21,7 +21,10 @@ export function SectionError({
 }) {
   const needsReconnect =
     error instanceof ApiClientError &&
-    (error.status === 401 || error.code === "reauth_required");
+    (error.status === 401 ||
+      error.code === "reauth_required" ||
+      error.code === "fitbit_reauth_required");
+  const isFitbit = error instanceof ApiClientError && error.code === "fitbit_reauth_required";
 
   return (
     <div
@@ -33,10 +36,10 @@ export function SectionError({
       </span>
       {needsReconnect ? (
         <Link
-          href="/"
+          href={isFitbit ? "/settings#connections-heading" : "/"}
           className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50"
         >
-          Reconnect
+          {isFitbit ? "Open Settings" : "Reconnect"}
         </Link>
       ) : (
         <button

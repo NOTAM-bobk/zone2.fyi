@@ -12,7 +12,7 @@ export default async function ProgressPage() {
   const session = await requireSession();
   const providers = providersFromSession(session);
   if (!providers.intervals && !providers.garmin) {
-    return <ConnectRequired title="Progress" provider="wearable" />;
+    return <ConnectRequired title="Progress" provider="training" />;
   }
   return <ProgressView providers={providers} />;
 }
