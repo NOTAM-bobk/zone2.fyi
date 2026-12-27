@@ -498,6 +498,7 @@ export async function revokeOAuthTokenById(tokenId: string): Promise<void> {
 export async function rotateOAuthToken(
   tokenId: string,
   next: {
+    scopes: readonly ApiScope[];
     accessTokenHash: string;
     refreshTokenHash: string;
     accessExpiresAt: string;
@@ -509,6 +510,7 @@ export async function rotateOAuthToken(
     query: { id: `eq.${tokenId}`, revoked_at: "is.null" },
     prefer: "return=minimal",
     body: {
+      scopes: formatScopes(next.scopes),
       access_token_hash: next.accessTokenHash,
       refresh_token_hash: next.refreshTokenHash,
       access_expires_at: next.accessExpiresAt,

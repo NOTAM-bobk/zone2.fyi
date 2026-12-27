@@ -14,6 +14,37 @@ const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Methods": "GET, OPTIONS",
 };
 
+function firstHeaderValue(value: string | null): string | null {
+  return value?.split(",")[0]?.trim() || null;
+}
+
+/**
+ * Public origin for redirects back to this site. Prefers the forwarded host
+ * when a proxy or preview sets it, so people are never sent to an internal
+ * bind address such as 0.0.0.0.
+ */
+export function requestOrigin(request: Request): string {
+  const fallback = new URL(request.url);
+  const host =
+    firstHeaderValue(request.headers.get("x-forwarded-host")) ??
+    firstHeaderValue(request.headers.get("host"));
+  const protoHeader = firstHeaderValue(
+    request.headers.get("x-forwarded-proto"),
+  );
+  const proto = (protoHeader ?? fallback.protocol.replace(":", "")).toLowerCase();
+  const safeProto =
+    proto === "https" || proto === "http"
+      ? proto
+      : fallback.protocol.replace(":", "");
+  const safeHost =
+    host && /^[A-Za-z0-9.:\[\]-]{1,255}$/.test(host) ? host : fallback.host;
+  try {
+    return new URL(`${safeProto}://${safeHost}`).origin;
+  } catch {
+    return fallback.origin;
+  }
+}
+
 export function publicApiJson(
   payload: unknown,
   status = 200,

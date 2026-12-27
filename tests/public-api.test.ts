@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   OAUTH_ACCESS_TOKEN_PREFIX,
   API_KEY_PREFIX,
@@ -25,7 +25,11 @@ import {
   parsePublicApiRange,
 } from "@/lib/public-api/data";
 import { safeAuthNextPath } from "@/lib/auth/next-path";
-import type { StoredOAuthClient } from "@/lib/public-api/store";
+import { requestOrigin } from "@/lib/public-api/http";
+import {
+  rotateOAuthToken,
+  type StoredOAuthClient,
+} from "@/lib/public-api/store";
 
 describe("public API scopes", () => {
   it("parses space and comma lists in canonical order", () => {
@@ -255,5 +259,94 @@ describe("sign-in next path", () => {
     expect(safeAuthNextPath("/\\evil")).toBeNull();
     expect(safeAuthNextPath("/login?next=/x")).toBeNull();
     expect(safeAuthNextPath(undefined)).toBeNull();
+  });
+});
+
+describe("public API redirect origin", () => {
+  function fakeRequest(url: string, headers: Record<string, string>): Request {
+    return { url, headers: new Headers(headers) } as unknown as Request;
+  }
+
+  it("prefers the public host over the server bind address", () => {
+    expect(
+      requestOrigin(
+        fakeRequest("http://0.0.0.0:3015/api/oauth/authorize", {
+          host: "127.0.0.1:3015",
+        }),
+      ),
+    ).toBe("http://127.0.0.1:3015");
+  });
+
+  it("prefers the first forwarded host and protocol from a proxy", () => {
+    expect(
+      requestOrigin(
+        fakeRequest("http://0.0.0.0:3015/api/oauth/authorize", {
+          host: "internal:3015",
+          "x-forwarded-host": "preview.example.site, internal:3015",
+          "x-forwarded-proto": "https,http",
+        }),
+      ),
+    ).toBe("https://preview.example.site");
+  });
+
+  it("falls back to the request URL for unsafe forwarded values", () => {
+    expect(
+      requestOrigin(
+        fakeRequest("http://127.0.0.1:3015/x", {
+          "x-forwarded-host": "bad host/<script>",
+          "x-forwarded-proto": "ftp",
+        }),
+      ),
+    ).toBe("http://127.0.0.1:3015");
+  });
+});
+
+describe("OAuth token rotation storage", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("saves narrowed scopes together with rotated token hashes", async () => {
+    vi.stubEnv("SUPABASE_URL", "http://db.example.test");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key");
+    const calls: {
+      url: string;
+      method: string;
+      body: Record<string, unknown> | null;
+    }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({
+          url: String(input),
+          method: init?.method ?? "GET",
+          body:
+            typeof init?.body === "string"
+              ? (JSON.parse(init.body) as Record<string, unknown>)
+              : null,
+        });
+        return new Response(null, { status: 204 });
+      }),
+    );
+
+    await rotateOAuthToken("token-id", {
+      scopes: ["profile:read"],
+      accessTokenHash: "a".repeat(64),
+      refreshTokenHash: "b".repeat(64),
+      accessExpiresAt: "2026-12-27T13:00:00.000Z",
+      refreshExpiresAt: "2027-01-26T12:00:00.000Z",
+    });
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.method).toBe("PATCH");
+    expect(calls[0]?.url).toContain("/rest/v1/mytempo_oauth_tokens");
+    expect(calls[0]?.url).toContain("id=eq.token-id");
+    expect(calls[0]?.url).toContain("revoked_at=is.null");
+    expect(calls[0]?.body).toMatchObject({
+      scopes: "profile:read",
+      access_token_hash: "a".repeat(64),
+      refresh_token_hash: "b".repeat(64),
+    });
   });
 });

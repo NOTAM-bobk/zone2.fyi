@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readAccountSession } from "@/lib/account/route-helpers";
 import { AccountStoreError } from "@/lib/account/supabase";
+import { requestOrigin } from "@/lib/public-api/http";
 import {
   AUTH_CODE_TTL_SECONDS,
   oauthError,
@@ -113,9 +114,9 @@ export async function POST(request: NextRequest) {
     if (state) next.set("state", state);
     next.set("code_challenge", codeChallenge);
     next.set("code_challenge_method", "S256");
-    return redirectTo(
-      `/login?next=${encodeURIComponent(`/oauth/authorize?${next.toString()}`)}`,
-    );
+    const loginUrl = new URL("/login", requestOrigin(request));
+    loginUrl.searchParams.set("next", `/oauth/authorize?${next.toString()}`);
+    return redirectTo(loginUrl.toString());
   }
 
   try {

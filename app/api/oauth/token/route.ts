@@ -210,6 +210,7 @@ export async function POST(request: NextRequest) {
       const access = await generateOpaqueToken("z2a", 32);
       const refresh = await generateOpaqueToken("z2r", 32);
       await rotateOAuthToken(record.id, {
+        scopes,
         accessTokenHash: access.hash,
         refreshTokenHash: refresh.hash,
         accessExpiresAt: new Date(now + ACCESS_TOKEN_TTL_SECONDS * 1_000).toISOString(),
