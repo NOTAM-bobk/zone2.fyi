@@ -169,6 +169,12 @@ export const accountSyncLimiter = new SlidingWindowRateLimiter(
   60_000,
 );
 
+/** Billing status and invoice reads, per account: 30 per minute. */
+export const billingReadLimiter = new SlidingWindowRateLimiter(30, 60_000);
+
+/** Checkout and billing portal sessions, per account: 10 per minute. */
+export const billingWriteLimiter = new SlidingWindowRateLimiter(10, 60_000);
+
 /** Update checks, per session: 30 per minute. */
 export const appUpdateCheckLimiter = new SlidingWindowRateLimiter(
   30,

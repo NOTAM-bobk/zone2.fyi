@@ -16,6 +16,7 @@ import {
   CalendarDays,
   ChevronDown,
   Code2,
+  CreditCard,
   ExternalLink,
   Footprints,
   HeartPulse,
@@ -38,6 +39,7 @@ import {
   type ActivityVisibility,
 } from "@/lib/activity-visibility";
 import { AppSupportSettings } from "@/components/settings/app-support-settings";
+import { BillingSettings } from "@/components/settings/billing-settings";
 import { ConnectionKeySettings } from "@/components/settings/connection-key-settings";
 import {
   AddConnectionForm,
@@ -189,6 +191,7 @@ const VIEW_OPTIONS: readonly SegmentedOption<CalendarView>[] = [
 
 type SectionId =
   | "account"
+  | "billing"
   | "connections"
   | "notifications"
   | "appearance"
@@ -230,6 +233,13 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         label: "Notifications",
         icon: Bell,
         keywords: "browser alerts reminders planned sessions new activities notes",
+      },
+      {
+        id: "billing",
+        label: "Plan & billing",
+        icon: CreditCard,
+        keywords:
+          "subscription plan plus clubs upgrade manage billing invoice invoices payment receipts stripe cancel",
       },
     ],
   },
@@ -298,6 +308,8 @@ const HASH_SECTIONS: Record<string, SectionId> = {
   "connections-heading": "connections",
   "account-heading": "account",
   "hr-zones-heading": "zones",
+  "billing": "billing",
+  "billing-heading": "billing",
 };
 
 function matchesQuery(entry: NavEntry, query: string) {
@@ -955,6 +967,9 @@ export function SettingsPanel({
             </SettingsGroup>
           </>
         );
+
+      case "billing":
+        return <BillingSettings account={account} readOnly={readOnly} />;
 
       case "connections":
         return (

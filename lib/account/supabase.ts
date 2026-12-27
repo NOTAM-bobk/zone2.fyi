@@ -66,7 +66,7 @@ export function isAccountStoreConfigured(): boolean {
   return storeConfig() !== null;
 }
 
-type RestOptions = {
+export type RestOptions = {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   query?: Record<string, string | undefined>;
   body?: unknown;
@@ -153,6 +153,9 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     );
   }
 }
+
+/** Shared PostgREST helper for other server stores (billing). */
+export { rest as accountStoreRest };
 
 /* -------------------------------------------------------------------------- */
 /* Accounts                                                                   */

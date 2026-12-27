@@ -362,7 +362,8 @@ export function SettingsAccountSection({
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
               Permanently deletes your profile, saved connection keys, synced
               data, added calendar events, and Zone2 Group chats you created.
-              Your data at intervals.icu, Garmin, and Strava is not touched.
+              An active paid plan is canceled. Your data at intervals.icu,
+              Garmin, and Strava is not touched.
             </p>
           </div>
           <button
@@ -418,9 +419,9 @@ export function SettingsAccountSection({
                   <p className="text-sm leading-relaxed text-muted">
                     Your profile, saved connection keys, synced Progress,
                     Athlete Brain, Automation, settings, added calendar events,
-                    and Zone2 Group chats you created are removed. Your
-                    intervals.icu, Garmin, and Strava data stays with those
-                    services.
+                    and Zone2 Group chats you created are removed. An active
+                    paid plan is canceled. Your intervals.icu, Garmin, and
+                    Strava data stays with those services.
                   </p>
                   <div>
                     <label

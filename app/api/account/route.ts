@@ -19,6 +19,8 @@ import {
 } from "@/lib/account/supabase";
 import { deleteAccountActivityObjects } from "@/lib/activity-files/object-storage";
 import { forgetStoredAutomation } from "@/lib/automation-server";
+import { BillingError } from "@/lib/billing/errors";
+import { cancelSubscriptionsForAccountDeletion } from "@/lib/billing/service";
 import { deleteMyTempoAccountData } from "@/lib/messages/supabase";
 import { getAuth } from "@/lib/auth";
 import { MANAGED_PASSWORD_PLACEHOLDER } from "@/lib/auth/provision";
@@ -172,6 +174,16 @@ export async function DELETE(request: NextRequest) {
 
   const account = session.account;
   try {
+    // Stop any live paid plan first. If Stripe cannot be reached, keep the
+    // account so the athlete is not charged for a plan they can no longer see.
+    try {
+      await cancelSubscriptionsForAccountDeletion(account.id);
+    } catch (error) {
+      if (error instanceof BillingError) {
+        return jsonError(error.status, error.code, error.message);
+      }
+      throw error;
+    }
     const result = await getAuth().api.deleteUser({
       body: {},
       headers: new Headers(request.headers),

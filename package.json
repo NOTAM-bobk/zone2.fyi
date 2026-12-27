@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:worker": "opennextjs-cloudflare build",
+    "stripe:setup": "node scripts/stripe-setup.mjs",
     "preview:worker": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy:worker": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "postinstall": "node scripts/workers-ci-build.mjs"
