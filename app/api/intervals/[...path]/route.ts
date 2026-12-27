@@ -491,11 +491,14 @@ async function fitbitRead(
         {
           accessToken,
           accountName: account?.displayName ?? null,
-          loadAccountEvents: account
-            ? () => listAccountEvents(account.id, 1_000)
-            : undefined,
+                      loadAccountEvents: account
+              ? () => listAccountEvents(account.id, 1_000)
+              : undefined,
         },
-        { signal: request.signal },
+        {
+          signal: request.signal,
+          bypassCache: wantsFreshData(request),
+        },
       );
     // Saved account events change on every edit, so they are never cached.
     const cacheable = isServerCacheEnabled() && target.resource !== "events";

@@ -373,11 +373,24 @@ export function FitnessView({
     [today],
   );
 
+  // Fitbit-only sessions open on the Wellness tab, which needs wellness days
+  // only. Workout, zone, and lifetime queries wait until the tab that shows
+  // them is open, so the first load does not read the same days twice. Zone
+  // summaries use the activity range; the chart still totals the visible
+  // range only.
+  const showActivityQueries = tab === "fitness" || tab === "volume";
+  const showVolumeQueries = tab === "volume";
   const wellnessQuery = useWellnessRange(trainingFetchRange);
-  const activitiesQuery = useFitnessActivities(activityFetchRange);
-  const zonesQuery = useActivityZones(range);
-  const lifetimeActivitiesQuery = useFitnessActivities(allTimeRange);
-  const lifetimeWellnessQuery = useWellnessRange(allTimeRange);
+  const activitiesQuery = useFitnessActivities(
+    activityFetchRange,
+    showActivityQueries,
+  );
+  const zonesQuery = useActivityZones(activityFetchRange, showVolumeQueries);
+  const lifetimeActivitiesQuery = useFitnessActivities(
+    allTimeRange,
+    showVolumeQueries,
+  );
+  const lifetimeWellnessQuery = useWellnessRange(allTimeRange, showVolumeQueries);
 
   const weekStartsOn = preferences.firstDayOfWeek;
   // Weekly targets need events from the first chart week through the end of

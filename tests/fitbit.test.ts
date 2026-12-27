@@ -26,6 +26,7 @@ import {
   buildFitbitProxyPayload,
   buildFitbitStreams,
   buildFitbitWellnessDays,
+  clearFitbitReadCaches,
   fallbackExerciseName,
   fitbitTypeToIntervals,
   fitbitZoneSets,
@@ -1298,5 +1299,164 @@ describe("Fitbit proxy payloads", () => {
         lastName: "Runner",
       }),
     });
+  });
+
+  it("shares exercise reads between activities and zones and reuses wellness days across ranges", async () => {
+    clearFitbitReadCaches();
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const requests: { url: URL; body: Record<string, unknown> | null }[] =
+        [];
+      const fetchImpl = vi.fn(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = new URL(String(input));
+          let body: Record<string, unknown> | null = null;
+          if (typeof init?.body === "string") {
+            body = JSON.parse(init.body) as Record<string, unknown>;
+          }
+          requests.push({ url, body });
+          if (url.pathname.endsWith("/exercise/dataPoints:reconcile")) {
+            return json({ dataPoints: [exercisePoint] });
+          }
+          if (url.pathname.endsWith("/daily-resting-heart-rate/dataPoints")) {
+            return json({
+              dataPoints: [
+                {
+                  dailyRestingHeartRate: {
+                    date: { year: 2026, month: 12, day: 10 },
+                    beatsPerMinute: "52",
+                  },
+                },
+              ],
+            });
+          }
+          if (url.pathname.endsWith("/daily-heart-rate-variability/dataPoints")) {
+            return json({ dataPoints: [] });
+          }
+          if (url.pathname.endsWith("/sleep/dataPoints:reconcile")) {
+            return json({ dataPoints: [sleepPoint] });
+          }
+          if (url.pathname.endsWith("/steps/dataPoints:dailyRollUp")) {
+            return json({
+              rollupDataPoints: [
+                {
+                  civilStartTime: {
+                    date: { year: 2026, month: 12, day: 10 },
+                  },
+                  steps: { countSum: "9300" },
+                },
+              ],
+            });
+          }
+          if (url.pathname.endsWith("/weight/dataPoints:dailyRollUp")) {
+            return json({ rollupDataPoints: [] });
+          }
+          return json({ error: { code: 404, message: "Not found" } }, 404);
+        },
+      );
+      vi.stubGlobal("fetch", fetchImpl);
+
+      const context = { accessToken: ACCESS_TOKEN, accountName: "Sam Runner" };
+      const activityRange = { oldest: "2026-12-14", newest: "2026-12-20" };
+      const [activities, zones] = await Promise.all([
+        buildFitbitProxyPayload(
+          {
+            resource: "activities",
+            upstreamPath: "/athlete/fitbit/activities",
+            query: activityRange,
+          },
+          ["athlete", "0", "activities"],
+          context,
+        ),
+        buildFitbitProxyPayload(
+          {
+            resource: "activityZones",
+            upstreamPath: "/athlete/fitbit/activity-zones",
+            query: activityRange,
+          },
+          ["athlete", "0", "activity-zones"],
+          context,
+        ),
+      ]);
+      expect(activities?.activities).toHaveLength(1);
+      expect(zones?.activities).toHaveLength(1);
+      const exerciseCalls = () =>
+        requests.filter((item) =>
+          item.url.pathname.endsWith("/exercise/dataPoints:reconcile"),
+        );
+      // The two routes asked for the same workouts at the same time; Google
+      // Health was read once.
+      expect(exerciseCalls()).toHaveLength(1);
+
+      const again = await buildFitbitProxyPayload(
+        {
+          resource: "activities",
+          upstreamPath: "/athlete/fitbit/activities",
+          query: activityRange,
+        },
+        ["athlete", "0", "activities"],
+        context,
+      );
+      expect(again?.activities).toHaveLength(1);
+      expect(exerciseCalls()).toHaveLength(1);
+
+      const wellnessTarget = (oldest: string, newest: string) => ({
+        resource: "wellnessRange" as const,
+        upstreamPath: "/athlete/fitbit/wellness",
+        query: { oldest, newest },
+      });
+      const wellnessPath = ["athlete", "0", "wellness"];
+
+      requests.length = 0;
+      const first = await buildFitbitProxyPayload(
+        wellnessTarget("2026-12-01", "2026-12-10"),
+        wellnessPath,
+        context,
+      );
+      expect(first?.wellness).toEqual([
+        expect.objectContaining({
+          date: "2026-12-10",
+          restingHeartRate: 52,
+          steps: 9_300,
+        }),
+      ]);
+      expect(requests).toHaveLength(5);
+
+      requests.length = 0;
+      const cached = await buildFitbitProxyPayload(
+        wellnessTarget("2026-12-01", "2026-12-10"),
+        wellnessPath,
+        context,
+      );
+      expect(cached).toEqual(first);
+      expect(requests).toHaveLength(0);
+
+      requests.length = 0;
+      const extended = await buildFitbitProxyPayload(
+        wellnessTarget("2026-12-01", "2026-12-13"),
+        wellnessPath,
+        context,
+      );
+      expect(extended?.wellness).toEqual(first?.wellness);
+      expect(requests).toHaveLength(5);
+      const stepsCall = requests.find((item) =>
+        item.url.pathname.endsWith("/steps/dataPoints:dailyRollUp"),
+      );
+      expect(stepsCall?.body).toMatchObject({
+        range: {
+          start: { date: { year: 2026, month: 12, day: 11 } },
+          end: { date: { year: 2026, month: 12, day: 14 } },
+        },
+      });
+      const sleepCall = requests.find((item) =>
+        item.url.pathname.endsWith("/sleep/dataPoints:reconcile"),
+      );
+      const sleepFilter = sleepCall?.url.searchParams.get("filter") ?? "";
+      expect(sleepFilter).toContain('>= "2026-12-11"');
+      expect(sleepFilter).toContain('< "2026-12-14"');
+    } finally {
+      clearFitbitReadCaches();
+      vi.unstubAllEnvs();
+    }
   });
 });

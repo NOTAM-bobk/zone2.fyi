@@ -36,6 +36,7 @@ import {
   type FitbitHeartRateSample,
   type FitbitSleepSession,
 } from "./server";
+import { DayWindowCache, isFitbitReadCacheEnabled } from "./read-cache";
 
 const FITBIT_ACTIVITY_ID = /^fb([A-Za-z0-9_-]{1,60})$/;
 /** Daily health data is read for at most the last year of a range. */
@@ -45,7 +46,47 @@ const MAX_STREAM_POINTS = 2_000;
 /** A sleep session at least this long counts as night sleep without a main flag. */
 const MIN_MAIN_SLEEP_MINUTES = 180;
 
-type Options = { signal?: AbortSignal };
+type Options = { signal?: AbortSignal; bypassCache?: boolean };
+
+/**
+ * The Fitness page can ask for the same days through several routes at once
+ * (activities and activity zones, a training range and an all-time range).
+ * These windows keep one Google Health read per day for two minutes, about
+ * as long as the browser keeps its own query data.
+ */
+const READ_CACHE_TTL_MS = 2 * 60 * 1_000;
+const exerciseWindowCache = new DayWindowCache<FitbitExercise>({
+  ttlMs: READ_CACHE_TTL_MS,
+  dateOf: (exercise) => dateOf(exercise.startDateLocal),
+  keyOf: (exercise) => exercise.id,
+  compare: (a, b) =>
+    a.startTime.localeCompare(b.startTime) || a.id.localeCompare(b.id),
+});
+const wellnessWindowCache = new DayWindowCache<WellnessDay>({
+  ttlMs: READ_CACHE_TTL_MS,
+  dateOf: (day) => day.date,
+  keyOf: (day) => day.date,
+  compare: (a, b) => a.date.localeCompare(b.date),
+});
+
+/** Drop cached Fitbit read windows (used by tests). */
+export function clearFitbitReadCaches(): void {
+  exerciseWindowCache.clear();
+  wellnessWindowCache.clear();
+}
+
+const cacheKeyEncoder = new TextEncoder();
+
+/** Cache key for one Fitbit user; the access token itself is never a map key. */
+async function cacheUserKey(accessToken: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    cacheKeyEncoder.encode(accessToken),
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
 
 export type FitbitProxyContext = {
   accessToken: string;
@@ -572,6 +613,33 @@ async function emptyWhenMissing<T>(promise: Promise<T[]>): Promise<T[]> {
   }
 }
 
+/** Read every health metric for one day window and merge it into days. */
+async function loadWellnessDays(
+  accessToken: string,
+  from: DateKey,
+  to: DateKey,
+  options: Options = {},
+): Promise<WellnessDay[]> {
+  const rangeInput = { from, to };
+  const fetchOptions = { signal: options.signal };
+  const [resting, hrv, sleep, steps, weight] = await Promise.all([
+    emptyWhenMissing(
+      listFitbitRestingHeartRate(accessToken, rangeInput, fetchOptions),
+    ),
+    emptyWhenMissing(listFitbitHrv(accessToken, rangeInput, fetchOptions)),
+    emptyWhenMissing(listFitbitSleep(accessToken, rangeInput, fetchOptions)),
+    emptyWhenMissing(listFitbitSteps(accessToken, rangeInput, fetchOptions)),
+    emptyWhenMissing(listFitbitWeight(accessToken, rangeInput, fetchOptions)),
+  ]);
+  return buildFitbitWellnessDays(from, to, {
+    resting,
+    hrv,
+    sleep,
+    steps,
+    weight,
+  });
+}
+
 async function wellnessRange(
   accessToken: string,
   oldest: string,
@@ -583,21 +651,41 @@ async function wellnessRange(
   const earliest = addDays(end, -(MAX_WELLNESS_DAYS - 1));
   const start = oldest < earliest ? earliest : oldest;
   if (start > end) return [];
-  const rangeInput = { from: start, to: end };
-  const [resting, hrv, sleep, steps, weight] = await Promise.all([
-    emptyWhenMissing(listFitbitRestingHeartRate(accessToken, rangeInput, options)),
-    emptyWhenMissing(listFitbitHrv(accessToken, rangeInput, options)),
-    emptyWhenMissing(listFitbitSleep(accessToken, rangeInput, options)),
-    emptyWhenMissing(listFitbitSteps(accessToken, rangeInput, options)),
-    emptyWhenMissing(listFitbitWeight(accessToken, rangeInput, options)),
-  ]);
-  return buildFitbitWellnessDays(start, end, {
-    resting,
-    hrv,
-    sleep,
-    steps,
-    weight,
-  });
+  if (!isFitbitReadCacheEnabled()) {
+    return loadWellnessDays(accessToken, start, end, options);
+  }
+  // Shared reads must not depend on one caller's abort signal, so the cached
+  // path lets the per-request timeout guard every Google Health call.
+  return wellnessWindowCache.load(
+    await cacheUserKey(accessToken),
+    start,
+    end,
+    (range) => loadWellnessDays(accessToken, range.from, range.to),
+    { bypass: options.bypassCache },
+  );
+}
+
+/** Exercise sessions in [from, to], shared across overlapping reads. */
+async function exercisesInRange(
+  accessToken: string,
+  from: string,
+  to: string,
+  options: Options,
+): Promise<FitbitExercise[]> {
+  if (!isFitbitReadCacheEnabled()) {
+    return listFitbitExercises(
+      accessToken,
+      { from, to },
+      { signal: options.signal },
+    );
+  }
+  return exerciseWindowCache.load(
+    await cacheUserKey(accessToken),
+    from,
+    to,
+    (range) => listFitbitExercises(accessToken, range),
+    { bypass: options.bypassCache },
+  );
 }
 
 function athleteProfile(context: FitbitProxyContext): AthleteProfile {
@@ -669,9 +757,10 @@ export async function buildFitbitProxyPayload(
     case "activities": {
       const r = range(target);
       if (!r) return null;
-      const exercises = await listFitbitExercises(
+      const exercises = await exercisesInRange(
         accessToken,
-        { from: r.oldest, to: r.newest },
+        r.oldest,
+        r.newest,
         options,
       );
       const activities = summariesFrom(exercises).filter((activity) => {
@@ -683,9 +772,10 @@ export async function buildFitbitProxyPayload(
     case "activityZones": {
       const r = range(target);
       if (!r) return null;
-      const exercises = await listFitbitExercises(
+      const exercises = await exercisesInRange(
         accessToken,
-        { from: r.oldest, to: r.newest },
+        r.oldest,
+        r.newest,
         options,
       );
       const activities = exercises
@@ -730,9 +820,10 @@ export async function buildFitbitProxyPayload(
       const date = dateOf(exercise.startDateLocal);
       if (!date) return null;
       const list = summariesFrom(
-        await listFitbitExercises(
+        await exercisesInRange(
           accessToken,
-          { from: addDays(date, -60), to: addDays(date, 60) },
+          addDays(date, -60),
+          addDays(date, 60),
           options,
         ),
       );
