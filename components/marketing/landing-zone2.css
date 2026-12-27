@@ -1639,10 +1639,178 @@
   }
 }
 
+/* ---------- Rotating brand (hero) ---------- */
+
+/* "Replace ___." sits on its own line so a word change never reflows the tail. */
+.lp .hero-title .lead {
+  display: block;
+}
+
+.lp .brand-slot {
+  white-space: nowrap;
+}
+
+.lp .brand-rotator {
+  position: relative;
+  display: inline-block;
+  vertical-align: bottom;
+  white-space: nowrap;
+  text-align: left;
+  perspective: 800px;
+  transition: width 0.55s var(--ease);
+}
+
+.lp .brand-word {
+  display: inline-block;
+  transform-origin: 50% 50% -0.4em;
+  will-change: transform, filter, opacity;
+}
+
+.lp .brand-word.is-in {
+  animation: brand-in 0.62s var(--ease) both;
+}
+
+.lp .brand-word.is-out {
+  position: absolute;
+  inset: 0 auto auto 0;
+  animation: brand-out 0.46s var(--ease) both;
+  pointer-events: none;
+}
+
+.lp .brand-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.lp .brand-measure > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+}
+
+@keyframes brand-in {
+  from {
+    opacity: 0;
+    filter: blur(12px);
+    transform: rotateX(-80deg) translateY(0.32em);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+@keyframes brand-out {
+  from {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    filter: blur(12px);
+    transform: rotateX(80deg) translateY(-0.32em);
+  }
+}
+
+/* ---------- Demo button ---------- */
+
+.lp .demo-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.lp .btn-demo {
+  gap: 8px;
+}
+
+.lp .btn-demo[disabled] {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.lp .demo-spin {
+  animation: demo-spin 0.9s linear infinite;
+}
+
+@keyframes demo-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.lp .demo-error {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(320px, 90vw);
+  font-size: 13px;
+  line-height: 1.4;
+  color: #b42318;
+}
+
+.lp .demo-error:empty {
+  display: none;
+}
+
+.lp .cta-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+@media (max-width: 520px) {
+  /* Long names (TrainingPeaks, Garmin Connect) don't fit beside "Replace" on
+     a phone, so the word always takes its own line and the page never jumps. */
+  .lp .brand-slot {
+    display: block;
+  }
+
+  .lp .hero-actions .demo-wrap,
+  .lp .cta-buttons,
+  .lp .cta-buttons > .btn,
+  .lp .cta-buttons .demo-wrap,
+  .lp .cta-buttons .btn {
+    width: 100%;
+  }
+
+  .lp .cta-buttons {
+    flex-direction: column;
+  }
+
+  .lp .demo-error {
+    position: static;
+    translate: none;
+    margin-top: 6px;
+    width: auto;
+  }
+
+  .lp .demo-wrap {
+    flex-direction: column;
+  }
+}
+
 /* ---------- Reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {
   .lp .rise {
+    animation: none;
+  }
+
+  .lp .brand-rotator {
+    transition: none;
+  }
+
+  .lp .brand-word.is-in,
+  .lp .brand-word.is-out {
     animation: none;
   }
 
