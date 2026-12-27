@@ -2055,6 +2055,7 @@ export function ActivityDetailView({
                           streams={streams}
                           cursorIndex={cursorIndex}
                           highlightRange={highlightRange}
+                          highlightLabel={highlightLabel}
                           unitSystem={unitSystem}
                         />
                       </section>

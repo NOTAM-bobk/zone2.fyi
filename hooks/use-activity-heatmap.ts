@@ -5,14 +5,31 @@ import {
   activityStreamsQueryKey,
   fetchActivityStreams,
 } from "@/hooks/use-activity-detail";
+import { ApiClientError } from "@/lib/api-client";
 import { getRoutePoints } from "@/lib/activity-analysis";
 import type { HeatmapRoute } from "@/lib/activity-heatmap";
 import { getActivityDateKey } from "@/lib/calendar";
-import type { ActivitySummary } from "@/lib/intervals/types";
+import type { ActivityStreams, ActivitySummary } from "@/lib/intervals/types";
 import { getSportGroup } from "@/lib/sports";
 
 /** Stream requests that run at once while the map fills in routes. */
 export const MAX_CONCURRENT_HEATMAP_STREAMS = 6;
+
+const MAX_STREAM_RATE_LIMIT_RETRIES = 3;
+const DEFAULT_RATE_LIMIT_WAIT_MS = 20_000;
+const MAX_RATE_LIMIT_WAIT_MS = 75_000;
+
+function rateLimitWaitMs(error: ApiClientError, attempt: number): number {
+  const retryAfterMs = error.retryAfterSeconds
+    ? error.retryAfterSeconds * 1_000
+    : DEFAULT_RATE_LIMIT_WAIT_MS;
+  const baseMs = Math.min(
+    Math.max(retryAfterMs, 1_000),
+    MAX_RATE_LIMIT_WAIT_MS,
+  );
+  // Spread the wake-up times so retries do not all hit the window at once.
+  return baseMs + attempt * 250 + Math.floor(Math.random() * 250);
+}
 
 export type HeatmapRoutesResult = {
   routes: HeatmapRoute[];
@@ -48,12 +65,26 @@ function releaseStreamSlot(): void {
   if (next) next();
 }
 
-async function fetchStreamsQueued(id: string) {
-  await acquireStreamSlot();
-  try {
-    return await fetchActivityStreams(id);
-  } finally {
-    releaseStreamSlot();
+async function fetchStreamsQueued(id: string): Promise<ActivityStreams | null> {
+  for (let attempt = 0; ; attempt += 1) {
+    await acquireStreamSlot();
+    let waitMs = 0;
+    try {
+      return await fetchActivityStreams(id);
+    } catch (error) {
+      if (
+        !(error instanceof ApiClientError) ||
+        error.status !== 429 ||
+        attempt >= MAX_STREAM_RATE_LIMIT_RETRIES
+      ) {
+        throw error;
+      }
+      waitMs = rateLimitWaitMs(error, attempt);
+    } finally {
+      releaseStreamSlot();
+    }
+    // Wait outside the queue so other requests can use the free slots.
+    await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
   }
 }
 
@@ -61,7 +92,9 @@ async function fetchStreamsQueued(id: string) {
  * Load routes for the selected activities. Streams are cached for 30 minutes,
  * missing routes (404) resolve to null, and failures do not retry so one bad
  * activity cannot hold up the map. Requests are limited to a few at a time so
- * the all-activities map loads smoothly.
+ * the all-activities map loads smoothly. A large route set can exceed the
+ * proxy's per-minute request limit; those 429 responses wait for Retry-After
+ * outside the queue and try again.
  */
 export function useHeatmapRoutes(
   activities: readonly ActivitySummary[],

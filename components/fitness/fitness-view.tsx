@@ -801,7 +801,7 @@ export function FitnessView({
                 aria-labelledby="workload-heading"
                 className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
               >
-                <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                   <div>
                     <h2
                       id="workload-heading"
@@ -817,12 +817,12 @@ export function FitnessView({
                   {workloadLatest &&
                   workloadLatest.ratio !== null &&
                   workloadState ? (
-                    <div className="text-right">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 sm:block sm:text-right">
                       <AnimatedValue
                         text={`${workloadLatest.ratio.toFixed(1)}×`}
                         className="tnum display-number block text-[1.5rem] leading-none text-on-surface"
                       />
-                      <p className="mt-1 text-[0.68rem] font-medium text-muted">
+                      <p className="text-[0.68rem] font-medium text-muted sm:mt-1">
                         {formatDayShort(workloadLatest.date)} ·{" "}
                         <span className={WORKLOAD_TONE_CLASS[workloadState.tone]}>
                           {workloadState.label}

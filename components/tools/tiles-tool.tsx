@@ -112,7 +112,7 @@ function StatCard({
     <div className="min-w-0 rounded-2xl border border-outline bg-surface-muted/40 p-4">
       <div className="flex items-center gap-1.5 text-xs font-medium text-muted">
         <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.8} />
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 leading-tight">{label}</span>
       </div>
       <p className="tnum display-number mt-2 text-[1.6rem] leading-none text-on-surface">
         {value}
