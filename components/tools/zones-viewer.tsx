@@ -21,6 +21,7 @@ import {
   type HrZoneSettings,
 } from "@/lib/hr-zones";
 import type { SportZoneGroup } from "@/lib/intervals/types";
+import { orderZoneGroupsBySport, zoneKindOrder } from "@/lib/training-profile";
 import { SPORT_GROUPS } from "@/lib/sports";
 import {
   formatHeartRateZoneRows,
@@ -265,9 +266,27 @@ function SportZoneCard({
       ) : null}
 
       <div className="mt-5 grid gap-x-6 gap-y-6 border-t border-outline pt-5 md:grid-cols-3">
-        <ZoneList title="Heart rate" rows={heartRateRows} />
-        <ZoneList title="Power" rows={powerRows} />
-        <ZoneList title="Pace" rows={paceRows} />
+        {zoneKindOrder(preferences.trainingProfile?.effortTracking ?? null).map(
+          (kind) => (
+            <ZoneList
+              key={kind}
+              title={
+                kind === "heartRate"
+                  ? "Heart rate"
+                  : kind === "power"
+                    ? "Power"
+                    : "Pace"
+              }
+              rows={
+                kind === "heartRate"
+                  ? heartRateRows
+                  : kind === "power"
+                    ? powerRows
+                    : paceRows
+              }
+            />
+          ),
+        )}
       </div>
     </section>
   );
@@ -279,11 +298,20 @@ export function ZonesViewer() {
   const query = useSportSettings();
   const groups = useMemo(
     () =>
-      applySportHrZonesToGroups(query.data ?? [], {
-        hrZones: preferences.hrZones,
-        sportHrZones: preferences.sportHrZones,
-      }),
-    [query.data, preferences.hrZones, preferences.sportHrZones],
+      orderZoneGroupsBySport(
+        applySportHrZonesToGroups(query.data ?? [], {
+          hrZones: preferences.hrZones,
+          sportHrZones: preferences.sportHrZones,
+        }),
+        preferences.trainingProfile?.mainSport ?? null,
+        getZoneSportGroup,
+      ),
+    [
+      query.data,
+      preferences.hrZones,
+      preferences.sportHrZones,
+      preferences.trainingProfile?.mainSport,
+    ],
   );
 
   if (query.isPending) return <ZonesSkeleton />;

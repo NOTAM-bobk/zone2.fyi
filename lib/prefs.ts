@@ -9,6 +9,7 @@ import {
 } from "@/lib/google/shared";
 import { hrZoneSettingsSchema, sportHrZonesSchema } from "@/lib/hr-zones";
 import { DEFAULT_CHAT_MASCOT_POSE, MASCOT_POSES } from "@/lib/mascot";
+import { trainingProfileSchema } from "@/lib/training-profile";
 
 export const UNIT_SYSTEMS = ["metric", "imperial"] as const;
 export const THEMES = ["system", "light", "dark"] as const;
@@ -85,6 +86,8 @@ export const preferencesSchema = z.object({
   notifyNotes: z.boolean().default(true),
   hrZones: hrZoneSettingsSchema.nullable().default(null),
   sportHrZones: sportHrZonesSchema.default({}),
+  /** Onboarding answers that personalize plans, charts, zones, and tips. */
+  trainingProfile: trainingProfileSchema.nullable().default(null),
   chatMascotPose: z.enum(MASCOT_POSES).default(DEFAULT_CHAT_MASCOT_POSE),
   hiddenNavItems: z
     .array(z.enum(NAV_ITEM_IDS))
@@ -140,6 +143,7 @@ export const preferencesPatchSchema = z
     notifyNotes: z.boolean().optional(),
     hrZones: hrZoneSettingsSchema.nullable().optional(),
     sportHrZones: sportHrZonesSchema.optional(),
+    trainingProfile: trainingProfileSchema.nullable().optional(),
     chatMascotPose: z.enum(MASCOT_POSES).optional(),
     hiddenNavItems: z
       .array(z.enum(NAV_ITEM_IDS))
@@ -190,6 +194,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   notifyNotes: true,
   hrZones: null,
   sportHrZones: {},
+  trainingProfile: null,
   chatMascotPose: DEFAULT_CHAT_MASCOT_POSE,
   hiddenNavItems: [],
 };

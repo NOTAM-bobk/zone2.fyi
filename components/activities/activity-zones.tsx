@@ -14,6 +14,7 @@ import type {
 } from "@/lib/intervals/types";
 import { buildPaceDistribution } from "@/lib/pace-distribution";
 import type { SportGroupId } from "@/lib/sports";
+import { orderZoneSetsByEffort } from "@/lib/training-profile";
 import {
   formatDuration,
   formatDurationShort,
@@ -223,7 +224,10 @@ export function ActivityZones({
   const { preferences } = usePreferences();
   const customHrUpper =
     getSportHrZoneSettings(preferences, group)?.upper ?? null;
-  const sets = zoneSets.filter(hasZoneTime);
+  const sets = orderZoneSetsByEffort(
+    zoneSets.filter(hasZoneTime),
+    preferences.trainingProfile?.effortTracking ?? null,
+  );
   if (sets.length === 0) return null;
 
   return (
@@ -261,7 +265,10 @@ export function ActivityZonesPace({
   const { preferences } = usePreferences();
   const customHrUpper =
     getSportHrZoneSettings(preferences, group)?.upper ?? null;
-  const active = zoneSets.filter(hasZoneTime);
+  const active = orderZoneSetsByEffort(
+    zoneSets.filter(hasZoneTime),
+    preferences.trainingProfile?.effortTracking ?? null,
+  );
   const zoneCards = active.filter((set) => set.kind !== "pace");
   const paceSets = active.filter((set) => set.kind === "pace");
   const hasPaceZones = paceSets.length > 0;

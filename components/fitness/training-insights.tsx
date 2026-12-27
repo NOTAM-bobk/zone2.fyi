@@ -8,6 +8,7 @@ import type {
   FitnessInsight,
   InsightTone,
 } from "@/lib/insights";
+import type { TrainingExperience } from "@/lib/training-profile";
 import { cn } from "@/lib/utils";
 
 /** Plain-language help for the less common training insights. */
@@ -63,9 +64,47 @@ function ToneMark({ tone }: { tone: InsightTone }) {
   );
 }
 
+/** Extra plain-language notes shown for athletes new to structured training. */
+const TIP_EXPLAINERS: Record<string, string> = {
+  "slow-the-build":
+    "Load is rising fast. Hold this week steady so your body can absorb the work.",
+  "take-a-recovery-day":
+    "Rest lets your fitness catch up with your training. One easy day now prevents a forced break later.",
+  "you-are-fresh":
+    "Fresh form means you are recovered. It is a good time for a key session.",
+  "good-time-to-build":
+    "Your form is in the build zone. A small rise in load this week is safe.",
+  "keep-the-rhythm":
+    "Steady weeks build fitness. Keep the same pattern instead of adding a big jump.",
+  "restart-gently":
+    "After a break, start with shorter, easier sessions for a week or two.",
+  "stay-consistent":
+    "Regular sessions matter more than one hard day. A few easy sessions keep the habit going.",
+  "vary-your-sports":
+    "Mixing sports spreads the load and keeps training interesting.",
+  "good-sport-mix":
+    "A mix of sports builds overall fitness while limiting repeated stress.",
+};
+
 /** Short coaching tips that adapt to the athlete's recent load and recovery. */
-export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
+export function AdaptiveTips({
+  tips,
+  experience = null,
+}: {
+  tips: readonly AdaptiveTip[];
+  /** Onboarding answer: new athletes see explainers, competitive athletes see fewer tips. */
+  experience?: TrainingExperience | null;
+}) {
   if (tips.length === 0) return null;
+  const limit = experience === "competitive" ? 3 : 4;
+  const visibleTips = tips.slice(0, limit);
+  const explain = experience === "new";
+  const subtitle =
+    experience === "competitive"
+      ? "The three signals that matter most from your last 4 weeks."
+      : explain
+        ? "From your last 4 weeks. Each tip explains what it means."
+        : "From your last 4 weeks of training and recovery.";
 
   return (
     <Reveal>
@@ -80,13 +119,19 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
         >
           Adaptive tips
         </h2>
-        <p className="text-xs text-muted">
-          From your last 4 weeks of training and recovery.
-        </p>
+        <p className="text-xs text-muted">{subtitle}</p>
       </div>
 
+      {explain ? (
+        <p className="mt-3 rounded-lg bg-surface-muted/60 px-3 py-2 text-xs leading-relaxed text-muted">
+          New to structured training: start with the easy sessions and let the
+          hard ones stay short. The tips below read your recent training and
+          point out what to keep or change.
+        </p>
+      ) : null}
+
       <ul className="mt-4 flex flex-col divide-y divide-outline border-t border-outline">
-        {tips.map((tip) => (
+        {visibleTips.map((tip) => (
           <li
             key={tip.id}
             className="flex min-w-0 flex-col gap-2 py-4 sm:flex-row sm:items-start sm:gap-4"
@@ -101,6 +146,11 @@ export function AdaptiveTips({ tips }: { tips: readonly AdaptiveTip[] }) {
               <p className="mt-0.5 max-w-[72ch] text-sm leading-relaxed text-muted">
                 {tip.body}
               </p>
+              {explain && TIP_EXPLAINERS[tip.id] ? (
+                <p className="mt-1 max-w-[72ch] text-xs leading-relaxed text-secondary">
+                  What it means: {TIP_EXPLAINERS[tip.id]}
+                </p>
+              ) : null}
             </div>
             {tip.href ? (
               <Link

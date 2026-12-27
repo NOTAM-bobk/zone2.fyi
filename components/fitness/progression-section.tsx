@@ -102,6 +102,7 @@ export function ProgressionSection({
   range,
   weekStartsOn,
   unitSystem,
+  defaultSport = null,
 }: {
   wellness: readonly WellnessDay[];
   activities: readonly ActivitySummary[];
@@ -112,8 +113,13 @@ export function ProgressionSection({
   range: DateRange;
   weekStartsOn: 0 | 1;
   unitSystem: UnitSystem;
+  /** Main sport from onboarding; picks the first sport chart shown. */
+  defaultSport?: SportGroupId | null;
 }) {
   const [selectedSport, setSelectedSport] = useState<SportGroupId | null>(null);
+  // Fall back to the onboarding main sport until the athlete picks a chart.
+  // Deriving it also picks up saved preferences after hydration.
+  const preferredSport = selectedSport ?? defaultSport;
 
   const fitness = useMemo(
     () => buildFitnessProgression(wellness, activities, range, weekStartsOn),
@@ -124,7 +130,7 @@ export function ProgressionSection({
     [activities, range, weekStartsOn],
   );
   const activeSport =
-    sports.find((item) => item.group === selectedSport) ?? sports[0] ?? null;
+    sports.find((item) => item.group === preferredSport) ?? sports[0] ?? null;
   const trendLabel = `${fitness.trendWindow}-${
     fitness.granularity === "week" ? "week" : "month"
   } average`;

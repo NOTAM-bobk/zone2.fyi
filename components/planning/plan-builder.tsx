@@ -12,6 +12,7 @@ import {
   Waves,
   type LucideIcon,
 } from "lucide-react";
+import { usePreferences } from "@/components/providers/preferences-provider";
 import { PlanCalendarAction } from "@/components/planning/plan-calendar-action";
 import { PlanPreview } from "@/components/planning/plan-preview";
 import { PlanningField } from "@/components/planning/planning-field";
@@ -23,7 +24,17 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { inputClassName } from "@/components/ui/secret-input";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
-import { distanceUnitLabel } from "@/lib/units";
+import { isValidDateKey } from "@/lib/date-keys";
+import {
+  defaultTrainingProfile,
+  isRaceTemplateId,
+  planDaysPerWeek,
+  planLevelForExperience,
+  planTemplateForProfile,
+  weeklyDistanceKmForHours,
+  type TrainingProfile,
+} from "@/lib/training-profile";
+import { distanceUnitLabel, type UnitSystem } from "@/lib/units";
 import {
   LONG_RUN_DAY_OPTIONS,
   PLAN_GOAL_OPTIONS,
@@ -95,6 +106,53 @@ const WEEKLY_DISTANCE_HINTS: Partial<Record<PlanTemplateId, string>> = {
 };
 
 /**
+ * Apply the onboarding training profile to a template's default form: race
+ * distance and date, weekly days or distance, level, and a fitness goal.
+ */
+function withProfileDefaults(
+  base: PlanFormValues,
+  templateId: PlanTemplateId,
+  profile: TrainingProfile | null,
+  today: string,
+  units: UnitSystem,
+): PlanFormValues {
+  if (!profile) return base;
+  const template = getPlanTemplate(templateId);
+  const next = { ...base };
+  if (profile.goal === "fitness") {
+    next.goal = "distance";
+  } else if (
+    profile.goal === "race" &&
+    profile.raceTemplateId === templateId &&
+    profile.raceDate &&
+    profile.raceDate > today
+  ) {
+    next.goal = "race";
+    next.raceDate = profile.raceDate;
+  }
+  const days = planDaysPerWeek(profile.weeklyMode, profile.weeklyValue);
+  if (days !== null) next.daysPerWeek = String(days);
+  const level = planLevelForExperience(profile.experience);
+  next.level = level;
+  let weeklyKm: number | null = null;
+  if (
+    profile.weeklyMode === "hours" &&
+    typeof profile.weeklyValue === "number" &&
+    profile.weeklyValue > 0
+  ) {
+    weeklyKm = weeklyDistanceKmForHours(template.family, profile.weeklyValue);
+  } else if (profile.weeklyValue !== null || profile.experience !== null) {
+    weeklyKm = template.baseWeeklyKm[level];
+  }
+  if (weeklyKm !== null) {
+    const unitMeters = units === "imperial" ? 1_609.344 : 1_000;
+    const display = Math.max(1, Math.round((weeklyKm * 1_000) / unitMeters));
+    next.weeklyDistance = String(display);
+  }
+  return next;
+}
+
+/**
  * Race and event plan templates (1 mile to 50K trail, century rides, 1.5 km to
  * 5 km swims, and sprint to half-Ironman triathlons with bricks) with a short
  * form that scales the schedule to the athlete's date, weekly distance, and
@@ -106,16 +164,32 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
   const distanceUnit = distanceUnitLabel(unitSystem);
   const calendar = usePlanCalendar();
   const formRef = useRef<HTMLFormElement>(null);
+  const { preferences, setPreference } = usePreferences();
+  const profile = preferences.trainingProfile;
 
-  const [templateId, setTemplateId] = useState<PlanTemplateId>("10k");
+  // Null until the athlete picks a card, so onboarding answers keep setting
+  // the starting distance while saved preferences arrive.
+  const [templateId, setTemplateId] = useState<PlanTemplateId | null>(null);
   const [override, setOverride] = useState<PlanFormValues | null>(null);
   const [errors, setErrors] = useState<PlanFormErrors>({});
   const [plan, setPlan] = useState<TrainingPlan | null>(null);
 
-  const template = getPlanTemplate(templateId);
+  const resolvedTemplateId = templateId ?? planTemplateForProfile(profile);
+  const template = getPlanTemplate(resolvedTemplateId);
   const baseForm = useMemo(
-    () => defaultPlanForm(templateId, todayKey ?? "2000-01-01", unitSystem),
-    [templateId, todayKey, unitSystem],
+    () =>
+      withProfileDefaults(
+        defaultPlanForm(
+          resolvedTemplateId,
+          todayKey ?? "2000-01-01",
+          unitSystem,
+        ),
+        resolvedTemplateId,
+        profile,
+        todayKey ?? "2000-01-01",
+        unitSystem,
+      ),
+    [resolvedTemplateId, todayKey, unitSystem, profile],
   );
   const form = override ?? baseForm;
 
@@ -126,11 +200,17 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
   }
 
   function selectTemplate(nextId: PlanTemplateId) {
-    if (nextId === templateId) return;
+    if (nextId === resolvedTemplateId) return;
     setTemplateId(nextId);
     // Keep the chosen goal when switching distance or sport.
     setOverride({
-      ...defaultPlanForm(nextId, todayKey ?? "2000-01-01", unitSystem),
+      ...withProfileDefaults(
+        defaultPlanForm(nextId, todayKey ?? "2000-01-01", unitSystem),
+        nextId,
+        profile,
+        todayKey ?? "2000-01-01",
+        unitSystem,
+      ),
       goal: form.goal ?? "race",
     });
     clearResult();
@@ -169,7 +249,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
     event.preventDefault();
     if (!todayKey) return;
     const result = buildTrainingPlan(
-      { ...form, templateId },
+      { ...form, templateId: resolvedTemplateId },
       { today: todayKey, units: unitSystem },
     );
     if (!result.ok) {
@@ -183,6 +263,17 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
     setErrors({});
     setPlan(result.plan);
     calendar.reset();
+    // The built plan sets the race for the countdown on Planning.
+    if (isRaceTemplateId(resolvedTemplateId) && isValidDateKey(form.raceDate)) {
+      setPreference({
+        trainingProfile: {
+          ...(profile ?? defaultTrainingProfile()),
+          goal: "race",
+          raceDate: form.raceDate,
+          raceTemplateId: resolvedTemplateId,
+        },
+      });
+    }
   }
 
   const errorDescribedBy = (field: PlanFormField) =>
@@ -232,7 +323,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                 Sport and distance
               </span>
               {PLAN_TEMPLATES.map((option) => {
-                const selected = option.id === templateId;
+                const selected = option.id === resolvedTemplateId;
                 const Icon = TEMPLATE_ICONS[option.id];
                 return (
                   <button

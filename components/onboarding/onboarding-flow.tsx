@@ -6,12 +6,20 @@ import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  Bike,
   Check,
   CheckCircle2,
+  CircleHelp,
+  Flag,
   Footprints,
+  Gauge,
   HeartPulse,
+  Layers,
   LoaderCircle,
+  Trophy,
   Users,
+  Waves,
+  Zap,
 } from "lucide-react";
 import { CopyPublicIdButton } from "@/components/account/copy-public-id";
 import {
@@ -30,6 +38,7 @@ import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
+import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
   cleanDisplayNameInput,
@@ -37,12 +46,42 @@ import {
   type AccountInfo,
 } from "@/lib/account/rules";
 import { ApiClientError, apiJson } from "@/lib/api-client";
+import { formatDayShort } from "@/lib/calendar-format";
+import {
+  addDays,
+  isValidDateKey,
+  startOfWeekKey,
+} from "@/lib/date-keys";
+import { getPlanTemplate } from "@/lib/plan-templates";
 import {
   ACCENT_OPTIONS,
   type AccountMode,
   type CalendarView,
   type ThemePreference,
 } from "@/lib/prefs";
+import {
+  EFFORT_TRACKER_LABELS,
+  HOURS_PER_WEEK_CHOICES,
+  RACE_DISTANCE_OPTIONS,
+  SESSIONS_PER_WEEK_CHOICES,
+  TRAINING_EXPERIENCE_HINTS,
+  TRAINING_EXPERIENCE_LABELS,
+  TRAINING_EXPERIENCE_LEVELS,
+  TRAINING_GOAL_LABELS,
+  TRAINING_SPORT_LABELS,
+  WEEKLY_MODE_LABELS,
+  daysToRace,
+  defaultTrainingProfile,
+  effortTrackersForSport,
+  planDaysPerWeek,
+  trainingProfileSummary,
+  type EffortTracker,
+  type TrainingExperience,
+  type TrainingGoal,
+  type TrainingProfile,
+  type TrainingSport,
+  type WeeklyTrainingMode,
+} from "@/lib/training-profile";
 import type { ProviderStatus } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import type { UnitSystem } from "@/lib/units";
@@ -51,6 +90,12 @@ type WearableProvider = "intervals" | "garmin";
 
 type StepId =
   | "profile"
+  | "sport"
+  | "goal"
+  | "race"
+  | "weekly"
+  | "experience"
+  | "effort"
   | "mode"
   | "athlete"
   | "wearable"
@@ -113,6 +158,99 @@ const WEARABLES: readonly {
   },
 ];
 
+const SPORT_OPTIONS: readonly {
+  value: TrainingSport;
+  label: string;
+  summary: string;
+  icon: typeof Activity;
+}[] = [
+  {
+    value: "run",
+    label: "Run",
+    summary: "Running is your main training.",
+    icon: Footprints,
+  },
+  {
+    value: "ride",
+    label: "Ride",
+    summary: "Cycling is your main training.",
+    icon: Bike,
+  },
+  {
+    value: "swim",
+    label: "Swim",
+    summary: "Swimming is your main training.",
+    icon: Waves,
+  },
+  {
+    value: "tri",
+    label: "Triathlon",
+    summary: "Swim, bike, and run for triathlon.",
+    icon: Trophy,
+  },
+  {
+    value: "mix",
+    label: "Mix",
+    summary: "You mix several sports through the week.",
+    icon: Layers,
+  },
+];
+
+const GOAL_OPTIONS: readonly {
+  value: TrainingGoal;
+  label: string;
+  summary: string;
+  points: readonly string[];
+  icon: typeof Activity;
+}[] = [
+  {
+    value: "race",
+    label: "Race",
+    summary: "A race with a date and distance.",
+    points: [
+      "Builds your plan to race day",
+      "Adds a countdown on Planning",
+    ],
+    icon: Flag,
+  },
+  {
+    value: "fitness",
+    label: TRAINING_GOAL_LABELS.fitness,
+    summary: "Train steadily without a race date.",
+    points: ["Keeps steady weekly volume", "No countdown or taper"],
+    icon: HeartPulse,
+  },
+];
+
+const EXPERIENCE_OPTIONS: readonly {
+  value: TrainingExperience;
+  label: string;
+  summary: string;
+}[] = TRAINING_EXPERIENCE_LEVELS.map((value) => ({
+  value,
+  label: TRAINING_EXPERIENCE_LABELS[value],
+  summary: TRAINING_EXPERIENCE_HINTS[value],
+}));
+
+const EFFORT_ICONS: Record<EffortTracker, typeof Activity> = {
+  heartRate: HeartPulse,
+  pace: Gauge,
+  power: Zap,
+  unsure: CircleHelp,
+};
+
+const EFFORT_HINTS: Record<EffortTracker, string> = {
+  heartRate: "Heart-rate zones show first on charts and in Tools.",
+  pace: "Pace zones show first on charts and in Tools.",
+  power: "Power zones show first on charts and in Tools.",
+  unsure: "Heart-rate zones show first until you pick a tracker.",
+};
+
+const WEEKLY_MODE_OPTIONS: readonly SegmentedOption<WeeklyTrainingMode>[] = [
+  { value: "sessions", label: WEEKLY_MODE_LABELS.sessions },
+  { value: "hours", label: WEEKLY_MODE_LABELS.hours },
+];
+
 const UNIT_OPTIONS: readonly SegmentedOption<UnitSystem>[] = [
   { value: "metric", label: "Metric" },
   { value: "imperial", label: "Imperial" },
@@ -147,10 +285,14 @@ export function OnboardingFlow({
   providers: Pick<ProviderStatus, "intervals" | "garmin">;
 }) {
   const { preferences, setPreference } = usePreferences();
+  const todayKey = useTodayKey();
   const [stepIndex, setStepIndex] = useState(0);
+  const [stepError, setStepError] = useState<string | null>(null);
+  const profile = preferences.trainingProfile;
   const nameId = useId();
   const nameErrorId = useId();
   const publicLabelId = useId();
+  const raceDateId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const didMountRef = useRef(false);
   const [savedProfile, setSavedProfile] = useState({
@@ -182,8 +324,20 @@ export function OnboardingFlow({
   const steps = useMemo<OnboardingStep[]>(() => {
     const list: OnboardingStep[] = [
       { id: "profile", label: "Name" },
-      { id: "mode", label: "Mode" },
+      { id: "sport", label: "Sport" },
+      { id: "goal", label: "Goal" },
     ];
+    // The race step only shows when the goal is a race, so the questions
+    // stay short for general fitness.
+    if (preferences.trainingProfile?.goal === "race") {
+      list.push({ id: "race", label: "Race" });
+    }
+    list.push(
+      { id: "weekly", label: "Training time" },
+      { id: "experience", label: "Experience" },
+      { id: "effort", label: "Effort" },
+      { id: "mode", label: "Mode" },
+    );
     if (preferences.accountMode === "coach") {
       list.push({ id: "athlete", label: "First athlete" });
     }
@@ -193,7 +347,7 @@ export function OnboardingFlow({
       { id: "finish", label: "Finish" },
     );
     return list;
-  }, [preferences.accountMode]);
+  }, [preferences.accountMode, preferences.trainingProfile?.goal]);
 
   const safeStepIndex = Math.min(stepIndex, steps.length - 1);
   const currentStep = steps[safeStepIndex]!;
@@ -251,12 +405,98 @@ export function OnboardingFlow({
   }, [safeStepIndex]);
 
   function goToStep(next: number) {
+    setStepError(null);
     setStepIndex(Math.max(0, Math.min(next, steps.length - 1)));
   }
 
   function goTo(id: StepId) {
+    setStepError(null);
     const next = steps.findIndex((step) => step.id === id);
     if (next >= 0) setStepIndex(next);
+  }
+
+  function saveProfile(patch: Partial<TrainingProfile>) {
+    setPreference({
+      trainingProfile: {
+        ...(preferences.trainingProfile ?? defaultTrainingProfile()),
+        ...patch,
+      },
+    });
+  }
+
+  function selectSport(next: TrainingSport) {
+    const distanceOptions = RACE_DISTANCE_OPTIONS[next];
+    const previous = preferences.trainingProfile;
+    const raceTemplateId =
+      previous?.raceTemplateId &&
+      distanceOptions.some(
+        (option) => option.templateId === previous.raceTemplateId,
+      )
+        ? previous.raceTemplateId
+        : null;
+    const effortOptions = effortTrackersForSport(next);
+    const effortTracking =
+      previous?.effortTracking && effortOptions.includes(previous.effortTracking)
+        ? previous.effortTracking
+        : null;
+    saveProfile({ mainSport: next, raceTemplateId, effortTracking });
+    setStepError(null);
+  }
+
+  function selectGoal(next: TrainingGoal) {
+    saveProfile(
+      next === "fitness"
+        ? { goal: next, raceDate: null, raceTemplateId: null }
+        : { goal: next },
+    );
+    setStepError(null);
+  }
+
+  function handleRaceContinue() {
+    const sport = preferences.trainingProfile?.mainSport ?? "run";
+    const options = RACE_DISTANCE_OPTIONS[sport];
+    const raceTemplateId =
+      preferences.trainingProfile?.raceTemplateId ??
+      options[0]?.templateId ??
+      null;
+    const raceDate = preferences.trainingProfile?.raceDate ?? null;
+    if (!raceTemplateId) {
+      setStepError("Choose a race distance.");
+      return;
+    }
+    if (!todayKey) return;
+    if (!raceDate || !isValidDateKey(raceDate)) {
+      setStepError("Pick your race date.");
+      return;
+    }
+    if (raceDate <= todayKey) {
+      setStepError("Pick a race date after today.");
+      return;
+    }
+    const template = getPlanTemplate(raceTemplateId);
+    const earliestRaceWeek = addDays(
+      startOfWeekKey(todayKey, 1),
+      (template.minWeeks - 1) * 7,
+    );
+    if (raceDate < earliestRaceWeek) {
+      setStepError(
+        `A ${template.name} plan needs at least ${template.minWeeks} weeks. Pick a date on or after ${formatDayShort(
+          earliestRaceWeek,
+          true,
+        )}.`,
+      );
+      return;
+    }
+    saveProfile({ raceTemplateId, raceDate });
+    goTo("weekly");
+  }
+
+  function handleWeeklyContinue() {
+    const mode: WeeklyTrainingMode = profile?.weeklyMode ?? "sessions";
+    const fallback = mode === "sessions" ? 4 : 5;
+    const value = profile?.weeklyValue ?? fallback;
+    saveProfile({ weeklyMode: mode, weeklyValue: value });
+    goTo("experience");
   }
 
   async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
@@ -277,7 +517,7 @@ export function OnboardingFlow({
       cleaned === savedProfile.displayName &&
       namePublic === savedProfile.namePublic
     ) {
-      goTo("mode");
+      goTo("sport");
       return;
     }
     setSavingProfile(true);
@@ -295,7 +535,7 @@ export function OnboardingFlow({
       });
       setNameInput(data.account.displayName);
       setNamePublic(data.account.namePublic);
-      goTo("mode");
+      goTo("sport");
     } catch (caught) {
       if (caught instanceof ApiClientError) {
         if (caught.field === "displayName") setNameError(caught.message);
@@ -317,6 +557,27 @@ export function OnboardingFlow({
 
   const activeWearableMeta =
     WEARABLES.find((item) => item.id === activeWearable) ?? WEARABLES[0]!;
+
+  const sportValue = profile?.mainSport ?? null;
+  const goalValue = profile?.goal ?? null;
+  const effortOptions = effortTrackersForSport(sportValue);
+  const effortValue =
+    profile?.effortTracking && effortOptions.includes(profile.effortTracking)
+      ? profile.effortTracking
+      : null;
+  const weeklyMode: WeeklyTrainingMode = profile?.weeklyMode ?? "sessions";
+  const weeklyValue =
+    profile?.weeklyValue ?? (weeklyMode === "sessions" ? 4 : 5);
+  const weeklyDays = planDaysPerWeek(weeklyMode, weeklyValue);
+  const raceSport = sportValue ?? "run";
+  const raceOptions = RACE_DISTANCE_OPTIONS[raceSport];
+  const raceDistance = profile?.raceTemplateId ?? null;
+  const firstName = savedProfile.displayName.trim().split(/\s+/)[0] || "there";
+  const profileSummary = trainingProfileSummary(profile);
+  const profileRaceDays =
+    todayKey && profile?.goal === "race" && profile.raceDate
+      ? daysToRace(profile.raceDate, todayKey)
+      : null;
 
   const headingClass =
     "display-title text-[1.55rem] leading-tight text-on-surface focus:outline-none sm:text-[1.85rem]";
@@ -474,6 +735,596 @@ export function OnboardingFlow({
             </form>
           ) : null}
 
+          {currentStep.id === "sport" ? (
+            <>
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
+                What&apos;s your main sport, {firstName}?
+              </h1>
+              <p className={introClass}>
+                This picks your default charts and the zones that show first.
+                You can change it any time.
+              </p>
+              <div
+                role="radiogroup"
+                aria-label="Main sport"
+                className="mt-5 grid gap-3 sm:grid-cols-2"
+              >
+                {SPORT_OPTIONS.map((option) => {
+                  const Icon = option.icon;
+                  const selected = sportValue === option.value;
+                  return (
+                    <label
+                      key={option.value}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                        selected
+                          ? "border-primary bg-primary-container/45"
+                          : "border-outline bg-surface hover:bg-surface-muted/60",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="onboarding-sport"
+                        value={option.value}
+                        checked={selected}
+                        onChange={() => selectSport(option.value)}
+                        className="sr-only"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "grid size-9 shrink-0 place-items-center rounded-lg",
+                          selected
+                            ? "bg-primary text-on-primary"
+                            : "bg-surface-muted text-muted",
+                        )}
+                      >
+                        <Icon className="size-4" strokeWidth={1.85} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-on-surface">
+                            {option.label}
+                          </span>
+                          {selected ? (
+                            <CheckCircle2
+                              aria-hidden="true"
+                              className="size-4 shrink-0 text-secondary"
+                              strokeWidth={2}
+                            />
+                          ) : null}
+                        </span>
+                        <span className="mt-1 block text-xs leading-relaxed text-muted">
+                          {option.summary}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className={footerClass}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => goTo("profile")}
+                >
+                  {backIcon}
+                  Back
+                </Button>
+                <Button
+                  size="lg"
+                  disabled={!sportValue}
+                  onClick={() => goTo("goal")}
+                >
+                  Continue
+                  {nextIcon}
+                </Button>
+              </div>
+            </>
+          ) : null}
+
+          {currentStep.id === "goal" ? (
+            <>
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
+                What are you training for?
+              </h1>
+              <p className={introClass}>
+                Your goal sets your plan and whether Planning shows a race
+                countdown.
+              </p>
+              <div
+                role="radiogroup"
+                aria-label="Training goal"
+                className="mt-5 grid gap-3 sm:grid-cols-2"
+              >
+                {GOAL_OPTIONS.map((option) => {
+                  const Icon = option.icon;
+                  const selected = goalValue === option.value;
+                  return (
+                    <label
+                      key={option.value}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                        selected
+                          ? "border-primary bg-primary-container/45"
+                          : "border-outline bg-surface hover:bg-surface-muted/60",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="onboarding-goal"
+                        value={option.value}
+                        checked={selected}
+                        onChange={() => selectGoal(option.value)}
+                        className="sr-only"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "grid size-9 shrink-0 place-items-center rounded-lg",
+                          selected
+                            ? "bg-primary text-on-primary"
+                            : "bg-surface-muted text-muted",
+                        )}
+                      >
+                        <Icon className="size-4" strokeWidth={1.85} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-on-surface">
+                            {option.label}
+                          </span>
+                          {selected ? (
+                            <CheckCircle2
+                              aria-hidden="true"
+                              className="size-4 shrink-0 text-secondary"
+                              strokeWidth={2}
+                            />
+                          ) : null}
+                        </span>
+                        <span className="mt-1 block text-xs leading-relaxed text-muted">
+                          {option.summary}
+                        </span>
+                        <span className="mt-2.5 flex flex-col gap-1.5">
+                          {option.points.map((point) => (
+                            <span
+                              key={point}
+                              className="flex items-start gap-1.5 text-xs leading-relaxed text-muted"
+                            >
+                              <Check
+                                aria-hidden="true"
+                                className="mt-0.5 size-3 shrink-0 text-secondary"
+                                strokeWidth={2.4}
+                              />
+                              {point}
+                            </span>
+                          ))}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className={footerClass}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => goTo("sport")}
+                >
+                  {backIcon}
+                  Back
+                </Button>
+                <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
+                  {goalValue === "race"
+                    ? "Next: your race distance and date."
+                    : "Next: how much time you have each week."}
+                </p>
+                <Button
+                  size="lg"
+                  disabled={!goalValue}
+                  onClick={() => goToStep(safeStepIndex + 1)}
+                >
+                  {goalValue === "race" ? "Set your race" : "Continue"}
+                  {nextIcon}
+                </Button>
+              </div>
+            </>
+          ) : null}
+
+          {currentStep.id === "race" ? (
+            <>
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
+                Which race are you aiming for?
+              </h1>
+              <p className={introClass}>
+                {sportValue
+                  ? `Pick the distance closest to your ${TRAINING_SPORT_LABELS[
+                      sportValue
+                    ].toLowerCase()} race and the race date.`
+                  : "Pick a distance and the race date."}{" "}
+                Your plan counts down to this day.
+              </p>
+              <div className="mt-6 space-y-5">
+                <div>
+                  <p
+                    id="onboarding-race-distance-label"
+                    className="text-sm font-medium text-on-surface"
+                  >
+                    Race distance
+                  </p>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="onboarding-race-distance-label"
+                    className="mt-2 flex flex-wrap gap-2"
+                  >
+                    {raceOptions.map((option) => {
+                      const selected = raceDistance === option.templateId;
+                      return (
+                        <label
+                          key={option.templateId}
+                          className={cn(
+                            "cursor-pointer rounded-lg border px-3 py-2 text-sm font-medium transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                            selected
+                              ? "border-primary bg-primary-container/45 text-on-surface"
+                              : "border-outline bg-surface text-muted hover:bg-surface-muted/60 hover:text-on-surface",
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="onboarding-race-distance"
+                            value={option.templateId}
+                            checked={selected}
+                            onChange={() => {
+                              saveProfile({ raceTemplateId: option.templateId });
+                              setStepError(null);
+                            }}
+                            className="sr-only"
+                          />
+                          {option.label}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor={raceDateId}
+                    className="block text-sm font-medium text-on-surface"
+                  >
+                    Race date
+                  </label>
+                  <input
+                    id={raceDateId}
+                    name="raceDate"
+                    type="date"
+                    value={profile?.raceDate ?? ""}
+                    min={todayKey ?? undefined}
+                    onChange={(event) => {
+                      saveProfile({
+                        raceDate: isValidDateKey(event.target.value)
+                          ? event.target.value
+                          : null,
+                      });
+                      setStepError(null);
+                    }}
+                    className={inputClassName(
+                      Boolean(stepError),
+                      "mt-1.5 max-w-xs tnum",
+                    )}
+                  />
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                    Your plan starts from your next training week and tapers
+                    into this date.
+                  </p>
+                </div>
+              </div>
+              {stepError ? (
+                <div className="mt-4">
+                  <InlineAlert tone="error">{stepError}</InlineAlert>
+                </div>
+              ) : null}
+              <div className={footerClass}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => goTo("goal")}
+                >
+                  {backIcon}
+                  Back
+                </Button>
+                <Button size="lg" onClick={handleRaceContinue}>
+                  Continue
+                  {nextIcon}
+                </Button>
+              </div>
+            </>
+          ) : null}
+
+          {currentStep.id === "weekly" ? (
+            <>
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
+                How much time do you have each week?
+              </h1>
+              <p className={introClass}>
+                Pick the way you plan your week, then the amount. Your plan
+                stays inside it.
+              </p>
+              <div className="mt-6 space-y-5">
+                <div>
+                  <span
+                    id="onboarding-weekly-mode-label"
+                    className="block text-sm font-medium text-on-surface"
+                  >
+                    Plan by
+                  </span>
+                  <div className="mt-2">
+                    <SegmentedControl
+                      name="onboarding-weekly-mode"
+                      value={weeklyMode}
+                      options={WEEKLY_MODE_OPTIONS}
+                      onChange={(value) => {
+                        saveProfile({
+                          weeklyMode: value,
+                          weeklyValue: value === "sessions" ? 4 : 5,
+                        });
+                        setStepError(null);
+                      }}
+                      labelledBy="onboarding-weekly-mode-label"
+                      size="md"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <span
+                    id="onboarding-weekly-value-label"
+                    className="block text-sm font-medium text-on-surface"
+                  >
+                    {weeklyMode === "sessions"
+                      ? "Sessions per week"
+                      : "Hours per week"}
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="onboarding-weekly-value-label"
+                    className="mt-2 flex flex-wrap gap-2"
+                  >
+                    {(weeklyMode === "sessions"
+                      ? SESSIONS_PER_WEEK_CHOICES
+                      : HOURS_PER_WEEK_CHOICES
+                    ).map((value) => {
+                      const selected = weeklyValue === value;
+                      return (
+                        <label
+                          key={value}
+                          className={cn(
+                            "min-w-11 cursor-pointer rounded-lg border px-3 py-2 text-center text-sm font-medium tnum transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                            selected
+                              ? "border-primary bg-primary-container/45 text-on-surface"
+                              : "border-outline bg-surface text-muted hover:bg-surface-muted/60 hover:text-on-surface",
+                          )}
+                        >
+                          <input
+                            type="radio"
+                            name="onboarding-weekly-value"
+                            value={value}
+                            checked={selected}
+                            onChange={() => {
+                              saveProfile({ weeklyValue: value });
+                              setStepError(null);
+                            }}
+                            className="sr-only"
+                          />
+                          {value}
+                          {weeklyMode === "hours" ? " h" : ""}
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-muted">
+                    {weeklyMode === "sessions"
+                      ? `${weeklyValue} sessions a week sets your plan to ${
+                          weeklyDays ?? 4
+                        } training days.`
+                      : `${weeklyValue} hours a week builds around ${
+                          weeklyDays ?? 4
+                        } training days and a matched weekly distance.`}
+                  </p>
+                </div>
+              </div>
+              <div className={footerClass}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => goToStep(safeStepIndex - 1)}
+                >
+                  {backIcon}
+                  Back
+                </Button>
+                <Button size="lg" onClick={handleWeeklyContinue}>
+                  Continue
+                  {nextIcon}
+                </Button>
+              </div>
+            </>
+          ) : null}
+
+          {currentStep.id === "experience" ? (
+            <>
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
+                How much structured training have you done?
+              </h1>
+              <p className={introClass}>
+                This sets your plan level and how much the tips explain.
+              </p>
+              <div
+                role="radiogroup"
+                aria-label="Training experience"
+                className="mt-5 grid gap-3"
+              >
+                {EXPERIENCE_OPTIONS.map((option) => {
+                  const selected = profile?.experience === option.value;
+                  return (
+                    <label
+                      key={option.value}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                        selected
+                          ? "border-primary bg-primary-container/45"
+                          : "border-outline bg-surface hover:bg-surface-muted/60",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="onboarding-experience"
+                        value={option.value}
+                        checked={selected}
+                        onChange={() => {
+                          saveProfile({ experience: option.value });
+                          setStepError(null);
+                        }}
+                        className="sr-only"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-on-surface">
+                            {option.label}
+                          </span>
+                          {selected ? (
+                            <CheckCircle2
+                              aria-hidden="true"
+                              className="size-4 shrink-0 text-secondary"
+                              strokeWidth={2}
+                            />
+                          ) : null}
+                        </span>
+                        <span className="mt-1 block text-xs leading-relaxed text-muted">
+                          {option.summary}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className={footerClass}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => goTo("weekly")}
+                >
+                  {backIcon}
+                  Back
+                </Button>
+                <Button
+                  size="lg"
+                  disabled={!profile?.experience}
+                  onClick={() => goTo("effort")}
+                >
+                  Continue
+                  {nextIcon}
+                </Button>
+              </div>
+            </>
+          ) : null}
+
+          {currentStep.id === "effort" ? (
+            <>
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
+                How do you track effort?
+              </h1>
+              <p className={introClass}>
+                {sportValue
+                  ? `We will put the zones you use first for your ${TRAINING_SPORT_LABELS[
+                      sportValue
+                    ].toLowerCase()} charts and tools.`
+                  : "We will put the zones you use first on charts and tools."}
+              </p>
+              <div
+                role="radiogroup"
+                aria-label="Effort tracking"
+                className="mt-5 grid gap-3 sm:grid-cols-2"
+              >
+                {effortOptions.map((option) => {
+                  const Icon = EFFORT_ICONS[option];
+                  const selected = effortValue === option;
+                  return (
+                    <label
+                      key={option}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                        selected
+                          ? "border-primary bg-primary-container/45"
+                          : "border-outline bg-surface hover:bg-surface-muted/60",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="onboarding-effort"
+                        value={option}
+                        checked={selected}
+                        onChange={() => {
+                          saveProfile({ effortTracking: option });
+                          setStepError(null);
+                        }}
+                        className="sr-only"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "grid size-9 shrink-0 place-items-center rounded-lg",
+                          selected
+                            ? "bg-primary text-on-primary"
+                            : "bg-surface-muted text-muted",
+                        )}
+                      >
+                        <Icon className="size-4" strokeWidth={1.85} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-semibold text-on-surface">
+                            {EFFORT_TRACKER_LABELS[option]}
+                          </span>
+                          {selected ? (
+                            <CheckCircle2
+                              aria-hidden="true"
+                              className="size-4 shrink-0 text-secondary"
+                              strokeWidth={2}
+                            />
+                          ) : null}
+                        </span>
+                        <span className="mt-1 block text-xs leading-relaxed text-muted">
+                          {EFFORT_HINTS[option]}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className={footerClass}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => goTo("experience")}
+                >
+                  {backIcon}
+                  Back
+                </Button>
+                <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
+                  {effortValue
+                    ? EFFORT_HINTS[effortValue]
+                    : "Pick the one you use most."}
+                </p>
+                <Button
+                  size="lg"
+                  disabled={!effortValue}
+                  onClick={() => goTo("mode")}
+                >
+                  Continue
+                  {nextIcon}
+                </Button>
+              </div>
+            </>
+          ) : null}
+
           {currentStep.id === "mode" ? (
             <>
               <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
@@ -572,7 +1423,7 @@ export function OnboardingFlow({
                     ? "Next: add your first athlete."
                     : "Athlete mode picks Calendar as your home."}
                 </p>
-                <Button size="lg" onClick={() => goToStep(2)}>
+                <Button size="lg" onClick={() => goToStep(safeStepIndex + 1)}>
                   {isCoachMode ? "Add your first athlete" : "Continue"}
                   {nextIcon}
                 </Button>
@@ -992,6 +1843,109 @@ export function OnboardingFlow({
                       </button>
                     </div>
                   ) : null}
+                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                    <dt className="text-xs font-medium text-muted">Main sport</dt>
+                    <dd className="text-sm font-medium text-on-surface">
+                      {profileSummary.sport ?? (
+                        <span className="font-normal text-muted">Not set</span>
+                      )}
+                    </dd>
+                    <button
+                      type="button"
+                      onClick={() => goTo("sport")}
+                      aria-label="Change main sport"
+                      className={summaryChangeClass()}
+                    >
+                      Change
+                    </button>
+                  </div>
+                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                    <dt className="text-xs font-medium text-muted">Goal</dt>
+                    <dd className="text-sm font-medium text-on-surface">
+                      {profileSummary.goal ? (
+                        <>
+                          {profileSummary.goal}
+                          {profile?.goal === "race" && profile.raceDate ? (
+                            <span className="font-normal text-muted">
+                              {" · "}
+                              {formatDayShort(profile.raceDate, true)}
+                              {profileRaceDays !== null && profileRaceDays >= 0
+                                ? profileRaceDays === 0
+                                  ? " · today"
+                                  : ` · ${profileRaceDays} ${
+                                      profileRaceDays === 1 ? "day" : "days"
+                                    } to go`
+                                : ""}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        <span className="font-normal text-muted">Not set</span>
+                      )}
+                    </dd>
+                    <button
+                      type="button"
+                      onClick={() => goTo("goal")}
+                      aria-label="Change training goal"
+                      className={summaryChangeClass()}
+                    >
+                      Change
+                    </button>
+                  </div>
+                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                    <dt className="text-xs font-medium text-muted">
+                      Weekly training
+                    </dt>
+                    <dd className="text-sm font-medium text-on-surface">
+                      {profileSummary.weekly ?? (
+                        <span className="font-normal text-muted">Not set</span>
+                      )}
+                    </dd>
+                    <button
+                      type="button"
+                      onClick={() => goTo("weekly")}
+                      aria-label="Change weekly training time"
+                      className={summaryChangeClass()}
+                    >
+                      Change
+                    </button>
+                  </div>
+                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                    <dt className="text-xs font-medium text-muted">
+                      Experience
+                    </dt>
+                    <dd className="text-sm font-medium text-on-surface">
+                      {profileSummary.experience ?? (
+                        <span className="font-normal text-muted">Not set</span>
+                      )}
+                    </dd>
+                    <button
+                      type="button"
+                      onClick={() => goTo("experience")}
+                      aria-label="Change training experience"
+                      className={summaryChangeClass()}
+                    >
+                      Change
+                    </button>
+                  </div>
+                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                    <dt className="text-xs font-medium text-muted">
+                      Effort tracking
+                    </dt>
+                    <dd className="text-sm font-medium text-on-surface">
+                      {profileSummary.effort ?? (
+                        <span className="font-normal text-muted">Not set</span>
+                      )}
+                    </dd>
+                    <button
+                      type="button"
+                      onClick={() => goTo("effort")}
+                      aria-label="Change effort tracking"
+                      className={summaryChangeClass()}
+                    >
+                      Change
+                    </button>
+                  </div>
                   <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
                     <dt className="text-xs font-medium text-muted">Wearable</dt>
                     <dd className="text-sm font-medium text-on-surface">

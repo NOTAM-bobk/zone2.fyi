@@ -13,6 +13,7 @@ import {
 import { ScrollEdgeMask } from "@/components/ui/scroll-edge-mask";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useScrollEdges } from "@/hooks/use-scroll-edges";
+import { RaceCountdown } from "@/components/planning/race-countdown";
 import type { WorkoutBuilderLoadRequest } from "@/components/planning/workout-builder";
 import { useWorkoutLibrary } from "@/hooks/use-workout-library";
 import type { ProviderStatus } from "@/lib/providers";
@@ -147,6 +148,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
 
   return (
     <div className="space-y-5 sm:space-y-6">
+      <RaceCountdown />
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 max-w-full">
           <div

@@ -102,6 +102,7 @@ import type { UnitSystem } from "@/lib/units";
 import { saveFitnessOfflineSnapshot } from "@/lib/offline-snapshot";
 import type { GarminRangeId } from "@/lib/garmin/types";
 import { buildWellnessSeries } from "@/lib/wellness";
+import { mainSportGroup } from "@/lib/training-profile";
 import { cn } from "@/lib/utils";
 
 const FORM_TONE_CLASS: Record<FormTone, string> = {
@@ -632,7 +633,12 @@ export function FitnessView({
                   ) : null}
                 </EmptyPanel>
               </section>
-              {tips.length > 0 ? <AdaptiveTips tips={tips} /> : null}
+              {tips.length > 0 ? (
+                <AdaptiveTips
+                  tips={tips}
+                  experience={preferences.trainingProfile?.experience ?? null}
+                />
+              ) : null}
             </>
           ) : (
             <>
@@ -692,7 +698,12 @@ export function FitnessView({
                 </Reveal>
               </div>
 
-              {tips.length > 0 ? <AdaptiveTips tips={tips} /> : null}
+              {tips.length > 0 ? (
+                <AdaptiveTips
+                  tips={tips}
+                  experience={preferences.trainingProfile?.experience ?? null}
+                />
+              ) : null}
 
               <Reveal>
               <section
@@ -1061,6 +1072,9 @@ export function FitnessView({
         range={range}
         weekStartsOn={preferences.firstDayOfWeek}
         unitSystem={unitSystem}
+        defaultSport={mainSportGroup(
+          preferences.trainingProfile?.mainSport ?? null,
+        )}
       />
 
       <Reveal>
