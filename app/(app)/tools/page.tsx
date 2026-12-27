@@ -36,6 +36,8 @@ export default async function ToolsPage({
     searchParams,
   ]);
   const providers = providersFromSession(session);
+  const fitbitOnly =
+    providers.fitbit && !providers.intervals && !providers.garmin;
   const hasTrainingData = Boolean(
     session.demo ||
       (session.apiKey && session.athleteId) ||
@@ -59,6 +61,7 @@ export default async function ToolsPage({
       initialTool={initialTool}
       intervalsConnected={providers.intervals}
       filesOnly={!hasTrainingData}
+      fitbitOnly={fitbitOnly}
     />
   );
 }

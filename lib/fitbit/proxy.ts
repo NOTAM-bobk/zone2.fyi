@@ -15,11 +15,21 @@ import type {
   AthleteCurve,
   AthleteProfile,
   CalendarEventSummary,
+  CurvePoint,
   SportZoneGroup,
   WellnessDay,
 } from "@/lib/intervals/types";
 import type { ProxyTarget } from "@/lib/intervals/proxy-policy";
+import {
+  buildAthleteCurve,
+  computePaceCurvePoints,
+  curveLabel,
+  curveSpecRange,
+  daysBetweenKeys,
+} from "@/lib/curves";
 import { addDays, isValidDateKey, type DateKey } from "@/lib/date-keys";
+import { TtlCache } from "@/lib/server-cache";
+import { getSportGroup } from "@/lib/sports";
 import { FitbitHealthError } from "./errors";
 import {
   getFitbitExercise,
@@ -69,10 +79,33 @@ const wellnessWindowCache = new DayWindowCache<WellnessDay>({
   compare: (a, b) => a.date.localeCompare(b.date),
 });
 
+/** One curve request reads at most this many uncached run streams. */
+const MAX_CURVE_STREAMS = 8;
+/** "All time" pace curves look back ten years to cover an athlete's history. */
+const FITBIT_ALL_CURVE_DAYS = 3_650;
+/** Runs shorter than this have no useful curve points beyond the easy end. */
+const CURVE_RUN_MIN_METERS = 400;
+/** Finished streams do not change, so their chart data stays cached. */
+const STREAM_CACHE_TTL_MS = 12 * 60 * 60 * 1_000;
+const STREAM_CACHE_MAX_ENTRIES = 100;
+const activityStreamsCache = new TtlCache<ActivityStreams | null>({
+  maxEntries: STREAM_CACHE_MAX_ENTRIES,
+});
+/** Curve points are small, so finished sessions stay cached longer. */
+const CURVE_POINTS_TTL_MS = 12 * 60 * 60 * 1_000;
+const CURVE_CACHE_MAX_ENTRIES = 2_000;
+const curvePointsCache = new TtlCache<CurvePoint[]>({
+  maxEntries: CURVE_CACHE_MAX_ENTRIES,
+});
+/** Empty results get a short cache so a late sync can still fill them in. */
+const EMPTY_CACHE_TTL_MS = 30 * 60 * 1_000;
+
 /** Drop cached Fitbit read windows (used by tests). */
 export function clearFitbitReadCaches(): void {
   exerciseWindowCache.clear();
   wellnessWindowCache.clear();
+  activityStreamsCache.clear();
+  curvePointsCache.clear();
 }
 
 const cacheKeyEncoder = new TextEncoder();
@@ -704,7 +737,7 @@ function athleteProfile(context: FitbitProxyContext): AthleteProfile {
   };
 }
 
-async function activityStreams(
+async function loadActivityStreams(
   accessToken: string,
   exercise: FitbitExercise,
   options: Options,
@@ -727,6 +760,45 @@ async function activityStreams(
   return buildFitbitStreams(exercise, heartRates, distances);
 }
 
+/** Cache key for one exercise's chart streams; never holds the raw token. */
+function exerciseCacheKey(userKey: string, exercise: FitbitExercise): string {
+  return `${userKey}\0${exercise.id}\0${exercise.startTime}\0${exercise.endTime}`;
+}
+
+/** Cache key for one exercise's pace curve points. */
+function curvePointsKey(userKey: string, exercise: FitbitExercise): string {
+  return `${userKey}\0pace\0${exercise.id}\0${exercise.startTime}\0${exercise.endTime}`;
+}
+
+/**
+ * Chart streams for one exercise. The same heart-rate and distance read feeds
+ * the activity chart and Fitbit pace curves, so cached streams are shared
+ * between the Fitness and Tools pages.
+ */
+async function activityStreams(
+  accessToken: string,
+  exercise: FitbitExercise,
+  options: Options,
+): Promise<ActivityStreams | null> {
+  if (!isFitbitReadCacheEnabled()) {
+    return loadActivityStreams(accessToken, exercise, options);
+  }
+  const userKey = await cacheUserKey(accessToken);
+  const key = exerciseCacheKey(userKey, exercise);
+  // Shared reads drop the caller's abort signal; each Google Health call
+  // still has its own timeout.
+  const streams = await activityStreamsCache.getOrLoad(
+    key,
+    STREAM_CACHE_TTL_MS,
+    () => loadActivityStreams(accessToken, exercise, {}),
+    { bypass: options.bypassCache },
+  );
+  if (streams === null) {
+    activityStreamsCache.set(key, null, EMPTY_CACHE_TTL_MS);
+  }
+  return streams;
+}
+
 function eventsInRange(
   events: CalendarEventSummary[],
   oldest: string,
@@ -738,6 +810,260 @@ function eventsInRange(
       return date !== null && date >= oldest && date <= newest;
     })
     .sort((a, b) => (a.startDateLocal ?? "").localeCompare(b.startDateLocal ?? ""));
+}
+
+type FitbitCurveWindow = {
+  spec: string;
+  oldest: string;
+  newest: string;
+  allTime: boolean;
+};
+
+function curveNewestFirst(a: FitbitExercise, b: FitbitExercise): number {
+  return (
+    (b.startDateLocal ?? "").localeCompare(a.startDateLocal ?? "") ||
+    b.id.localeCompare(a.id)
+  );
+}
+
+/** Likely effort quality: average speed for runs. */
+function curveStrength(exercise: FitbitExercise): number {
+  return exercise.averageSpeedMps ?? 0;
+}
+
+/** Longest sessions cover the long end of the curve. */
+function curveLength(exercise: FitbitExercise): number {
+  return exercise.distanceMeters ?? 0;
+}
+
+/**
+ * Newest first, then midpoints of the remaining dates, so a few reads are
+ * spread across the whole period instead of only its newest end.
+ */
+function spreadAcrossDates(
+  newestFirstExercises: readonly FitbitExercise[],
+): FitbitExercise[] {
+  if (newestFirstExercises.length === 0) return [];
+  const spread: FitbitExercise[] = [newestFirstExercises[0]!];
+  const ranges: [number, number][] = [[1, newestFirstExercises.length - 1]];
+  for (let head = 0; head < ranges.length; head += 1) {
+    const [start, end] = ranges[head]!;
+    if (start > end) continue;
+    const middle = Math.floor((start + end) / 2);
+    spread.push(newestFirstExercises[middle]!);
+    ranges.push([start, middle - 1], [middle + 1, end]);
+  }
+  return spread;
+}
+
+/**
+ * Order runs so the next batch is likely to hold best efforts and still
+ * covers the whole period: interleave top average speed, longest sessions,
+ * and sessions spread across the dates.
+ */
+function orderCurveCandidates(
+  candidates: readonly FitbitExercise[],
+): FitbitExercise[] {
+  const byStrength = [...candidates].sort(
+    (a, b) => curveStrength(b) - curveStrength(a) || curveNewestFirst(a, b),
+  );
+  const byLength = [...candidates].sort(
+    (a, b) => curveLength(b) - curveLength(a) || curveNewestFirst(a, b),
+  );
+  const byDate = spreadAcrossDates([...candidates].sort(curveNewestFirst));
+  const lanes = [byStrength, byLength, byDate];
+  const seen = new Set<string>();
+  const ordered: FitbitExercise[] = [];
+  for (let round = 0; round < candidates.length; round += 1) {
+    for (const lane of lanes) {
+      const exercise = lane[round];
+      if (!exercise || seen.has(exercise.id)) continue;
+      seen.add(exercise.id);
+      ordered.push(exercise);
+    }
+  }
+  return ordered;
+}
+
+/**
+ * Build pace curves for one or two periods from Fitbit heart-rate and
+ * distance streams. Every qualifying run in a period is a candidate. Each
+ * request reads the next batch of uncached streams, chosen from likely best
+ * efforts across the whole period, and caches each run's streams and points.
+ * The curve merges every cached run, so later requests widen coverage without
+ * reading the same streams again.
+ */
+async function fitbitPaceCurves(
+  accessToken: string,
+  specs: readonly string[],
+  options: Options,
+): Promise<AthleteCurve[]> {
+  if (specs.length === 0 || specs.length > 2) return [];
+  const today = utcTodayKey();
+  const windows: FitbitCurveWindow[] = [];
+  for (const spec of specs) {
+    if (spec === "all") {
+      windows.push({
+        spec,
+        oldest: addDays(today, -(FITBIT_ALL_CURVE_DAYS - 1)),
+        newest: today,
+        allTime: true,
+      });
+      continue;
+    }
+    const range = curveSpecRange(spec);
+    if (!range) return [];
+    windows.push({
+      spec,
+      oldest: range.oldest,
+      newest: range.newest,
+      allTime: false,
+    });
+  }
+  const overallOldest = windows.reduce(
+    (min, window) => (window.oldest < min ? window.oldest : min),
+    windows[0]!.oldest,
+  );
+  const overallNewest = windows.reduce(
+    (max, window) => (window.newest > max ? window.newest : max),
+    windows[0]!.newest,
+  );
+  const exercises = await exercisesInRange(
+    accessToken,
+    overallOldest,
+    overallNewest,
+    options,
+  );
+  const perWindow = windows.map((window) => ({
+    window,
+    candidates: exercises.filter((exercise) => {
+      const date = dateOf(exercise.startDateLocal);
+      if (!date || date < window.oldest || date > window.newest) return false;
+      if (getSportGroup(fitbitTypeToIntervals(exercise.exerciseType)) !== "run") {
+        return false;
+      }
+      return (exercise.distanceMeters ?? 0) >= CURVE_RUN_MIN_METERS;
+    }),
+  }));
+
+  // Cached sessions count toward every window they fall in. An empty cached
+  // value marks a run already tried that has no usable distance data.
+  const userKey = isFitbitReadCacheEnabled()
+    ? await cacheUserKey(accessToken)
+    : null;
+  const computed = new Map<string, CurvePoint[]>();
+  const known = new Set<string>();
+  if (userKey && !options.bypassCache) {
+    for (const { candidates } of perWindow) {
+      for (const exercise of candidates) {
+        if (known.has(exercise.id)) continue;
+        const points = curvePointsCache.get(curvePointsKey(userKey, exercise));
+        if (points === undefined) continue;
+        known.add(exercise.id);
+        if (points.length > 0) computed.set(exercise.id, points);
+      }
+    }
+  }
+
+  const perWindowBudget = Math.max(
+    1,
+    Math.floor(MAX_CURVE_STREAMS / windows.length),
+  );
+  const planned = new Set<string>();
+  const toFetch: FitbitExercise[] = [];
+  for (const { candidates } of perWindow) {
+    const uncached = candidates.filter(
+      (exercise) => !known.has(exercise.id) && !planned.has(exercise.id),
+    );
+    let budget = perWindowBudget;
+    for (const exercise of orderCurveCandidates(uncached)) {
+      if (budget <= 0) break;
+      planned.add(exercise.id);
+      toFetch.push(exercise);
+      budget -= 1;
+    }
+  }
+
+  for (const exercise of toFetch) {
+    if (options.signal?.aborted) break;
+    let streams: ActivityStreams | null;
+    try {
+      streams = await activityStreams(accessToken, exercise, options);
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      if (
+        error instanceof FitbitHealthError &&
+        (error.kind === "unauthorized" ||
+          error.kind === "forbidden" ||
+          error.kind === "account_not_linked" ||
+          error.kind === "rate_limited" ||
+          error.kind === "api_disabled")
+      ) {
+        throw error;
+      }
+      // One broken stream must not hide the rest of the curve.
+      continue;
+    }
+    const points = streams
+      ? computePaceCurvePoints(
+          streams.time,
+          streams.distance,
+          streams.speed,
+          exercise.id,
+        )
+      : [];
+    if (userKey) {
+      curvePointsCache.set(
+        curvePointsKey(userKey, exercise),
+        points,
+        points.length > 0 ? CURVE_POINTS_TTL_MS : EMPTY_CACHE_TTL_MS,
+      );
+    }
+    if (points.length > 0) computed.set(exercise.id, points);
+  }
+
+  const curves: AthleteCurve[] = [];
+  for (const { window, candidates } of perWindow) {
+    const used = candidates.filter(
+      (exercise) => (computed.get(exercise.id)?.length ?? 0) > 0,
+    );
+    if (used.length === 0) continue;
+    const range = curveSpecRange(window.spec);
+    const dates = used
+      .map((exercise) => dateOf(exercise.startDateLocal))
+      .filter((date): date is DateKey => date !== null)
+      .sort();
+    let startDateLocal = range?.oldest ?? dates[0] ?? window.oldest;
+    let endDateLocal = range?.newest ?? dates[dates.length - 1] ?? window.newest;
+    let days: number | null = range?.days ?? FITBIT_ALL_CURVE_DAYS;
+    if (window.allTime && dates.length > 0) {
+      startDateLocal = dates[0]!;
+      endDateLocal = dates[dates.length - 1]!;
+      days = daysBetweenKeys(startDateLocal, endDateLocal) ?? days;
+    }
+    const curve = buildAthleteCurve(
+      window.spec,
+      "pace",
+      used.map((exercise) => ({
+        activityId: `fb${exercise.id}`,
+        points: computed.get(exercise.id)!,
+      })),
+      {
+        label: window.spec === "all" ? "All time" : curveLabel(window.spec),
+        startDateLocal,
+        endDateLocal,
+        days,
+        movingTimeSeconds: Math.round(
+          used.reduce(
+            (sum, exercise) => sum + (exercise.activeDurationSeconds ?? 0),
+            0,
+          ),
+        ),
+      },
+    );
+    if (curve) curves.push(curve);
+  }
+  return curves;
 }
 
 /**
@@ -810,8 +1136,11 @@ export async function buildFitbitProxyPayload(
       return { sportSettings };
     }
     case "athleteCurves": {
-      const curves: AthleteCurve[] = [];
-      return { curves };
+      const kind = target.curveKind;
+      const specs = (target.query?.curves ?? "").split(",").filter(Boolean);
+      // Google Health has no power stream, so only pace curves are built.
+      if (kind !== "pace" || specs.length === 0) return { curves: [] };
+      return { curves: await fitbitPaceCurves(accessToken, specs, options) };
     }
     case "activitiesAround": {
       const id = fitbitActivityId(target.query?.activity_id);

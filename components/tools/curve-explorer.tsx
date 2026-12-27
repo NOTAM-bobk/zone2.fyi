@@ -73,10 +73,17 @@ function BenchmarkValue({
   );
 }
 
-export function CurveExplorer({ filesOnly = false }: { filesOnly?: boolean }) {
+export function CurveExplorer({
+  filesOnly = false,
+  fitbitOnly = false,
+}: {
+  filesOnly?: boolean;
+  fitbitOnly?: boolean;
+}) {
   const today = useTodayKey();
   const unitSystem = useUnitSystem();
-  const [kind, setKind] = useState<CurveKind>("power");
+  // Fitbit has no power data, so its curve tab opens on pace.
+  const [kind, setKind] = useState<CurveKind>(fitbitOnly ? "pace" : "power");
   const [rangeId, setRangeId] = useState<CurveRangeId>("90d");
   const [compare, setCompare] = useState(true);
 
@@ -123,6 +130,15 @@ export function CurveExplorer({ filesOnly = false }: { filesOnly?: boolean }) {
   const primaryColor =
     kind === "power" ? "var(--chart-power)" : "var(--chart-pace)";
   const comparisonColor = "var(--chart-tsb)";
+  const periodHint = rangeId === "all" ? "" : "Pick a longer period. ";
+  const emptyBody =
+    kind === "power"
+      ? `${periodHint}Power curves need rides with power data. ${
+          fitbitOnly
+            ? "Fitbit does not send power data. Connect intervals.icu or Garmin, or upload activity files with power data."
+            : "Connect intervals.icu or Garmin, or upload activity files with power data."
+        }`
+      : `${periodHint}Pace curves need runs with distance data. Connect intervals.icu, Garmin, or Fitbit, or upload activity files with distance data.`;
 
   let content: React.ReactNode;
   if (!today || !primaryPeriod || query.isPending) {
@@ -142,11 +158,7 @@ export function CurveExplorer({ filesOnly = false }: { filesOnly?: boolean }) {
         pose="search"
         icon={LineChartIcon}
         title={`No ${kind === "power" ? "power" : "pace"} curve data in this period`}
-        body={
-          kind === "power"
-            ? `${rangeId === "all" ? "" : "Pick a longer period. "}Power curves need rides with power data. Connect intervals.icu or Garmin, or upload activity files with power data.`
-            : `${rangeId === "all" ? "" : "Pick a longer period. "}Pace curves need runs with distance data. Connect intervals.icu or Garmin, or upload activity files with distance data.`
-        }
+        body={emptyBody}
       >
         {filesOnly ? (
           <Link

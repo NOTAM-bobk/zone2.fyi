@@ -1459,4 +1459,182 @@ describe("Fitbit proxy payloads", () => {
       vi.unstubAllEnvs();
     }
   });
+
+  it("builds Fitbit pace curves from streams and reuses the cached streams for activity charts", async () => {
+    clearFitbitReadCaches();
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const start = Date.parse("2026-12-18T06:12:00Z");
+      const ridePoint = {
+        ...exercisePoint,
+        name: "users/me/dataTypes/exercise/dataPoints/7797423456789099",
+        exercise: {
+          ...exercisePoint.exercise,
+          exerciseType: "OUTDOOR_BIKE",
+          displayName: "Evening Ride",
+        },
+      };
+      const requests: URL[] = [];
+      const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input));
+        requests.push(url);
+        if (url.pathname.endsWith("/exercise/dataPoints:reconcile")) {
+          return json({ dataPoints: [exercisePoint, ridePoint] });
+        }
+        if (url.pathname.endsWith("/exercise/dataPoints/7797423456789012")) {
+          return json(exercisePoint);
+        }
+        if (url.pathname.endsWith("/heart-rate/dataPoints")) {
+          return json({
+            dataPoints: Array.from({ length: 31 }, (_, minute) => ({
+              heartRate: {
+                sampleTime: {
+                  physicalTime: new Date(start + minute * 60_000).toISOString(),
+                },
+                beatsPerMinute: String(120 + (minute % 10)),
+              },
+            })),
+          });
+        }
+        if (url.pathname.endsWith("/distance/dataPoints")) {
+          return json({
+            dataPoints: Array.from({ length: 31 }, (_, minute) => ({
+              distance: {
+                interval: {
+                  startTime: new Date(start + minute * 60_000).toISOString(),
+                },
+                millimeters: "100000",
+              },
+            })),
+          });
+        }
+        return json({ error: { code: 404, message: "Not found" } }, 404);
+      });
+      vi.stubGlobal("fetch", fetchImpl);
+
+      const context = { accessToken: ACCESS_TOKEN, accountName: "Sam Runner" };
+      const streamRequests = () =>
+        requests.filter(
+          (url) =>
+            url.pathname.endsWith("/heart-rate/dataPoints") ||
+            url.pathname.endsWith("/distance/dataPoints"),
+        );
+      const exerciseListCalls = () =>
+        requests.filter((url) =>
+          url.pathname.endsWith("/exercise/dataPoints:reconcile"),
+        );
+
+      // Fitness activity charts load the streams first.
+      const chart = await buildFitbitProxyPayload(
+        {
+          resource: "activityStreams",
+          upstreamPath: "/activity/fb7797423456789012/streams",
+        },
+        ["activity", "fb7797423456789012", "streams"],
+        context,
+      );
+      const chartStreams = chart?.streams as {
+        time: number[];
+        distance: (number | null)[];
+        heartrate: (number | null)[];
+      };
+      expect(chartStreams.time).toHaveLength(31);
+      expect(chartStreams.time[30]).toBe(1_800);
+      expect(chartStreams.distance[0]).toBe(100);
+      expect(chartStreams.distance[30]).toBe(3_100);
+      expect(chartStreams.heartrate[0]).toBe(120);
+      expect(streamRequests()).toHaveLength(2);
+
+      // Tools pace curves reuse that cached stream; only the workout list is read.
+      const curveTarget = {
+        resource: "athleteCurves" as const,
+        curveKind: "pace" as const,
+        upstreamPath: "/athlete/fitbit/pace-curves.json",
+        query: { type: "Run", curves: "r.2026-12-01.2026-12-20,all" },
+      };
+      const pace = await buildFitbitProxyPayload(
+        curveTarget,
+        ["athlete", "0", "curves", "pace"],
+        context,
+      );
+      const curves = pace?.curves as {
+        id: string;
+        label: string;
+        startDateLocal: string | null;
+        endDateLocal: string | null;
+        days: number | null;
+        movingTimeSeconds: number | null;
+        trainingLoad: number | null;
+        points: { x: number; y: number; activityId: string | null }[];
+      }[];
+      expect(curves.map((curve) => curve.id)).toEqual([
+        "r.2026-12-01.2026-12-20",
+        "all",
+      ]);
+      expect(curves[0]).toMatchObject({
+        label: "2026-12-01 to 2026-12-20",
+        startDateLocal: "2026-12-01",
+        endDateLocal: "2026-12-20",
+        days: 20,
+        movingTimeSeconds: 1_860,
+        trainingLoad: null,
+      });
+      expect(curves[0]?.points.find((point) => point.x === 400)).toEqual({
+        x: 400,
+        y: 240,
+        activityId: "fb7797423456789012",
+      });
+      expect(curves[0]?.points.find((point) => point.x === 1000)).toEqual({
+        x: 1000,
+        y: 600,
+        activityId: "fb7797423456789012",
+      });
+      expect(curves[1]).toMatchObject({
+        label: "All time",
+        startDateLocal: "2026-12-17",
+        endDateLocal: "2026-12-17",
+        days: 1,
+      });
+      // The ride is not a run, so its stream is never read.
+      expect(streamRequests()).toHaveLength(2);
+      expect(exerciseListCalls()).toHaveLength(1);
+
+      // A second curve request reads nothing more.
+      const countBefore = requests.length;
+      const again = await buildFitbitProxyPayload(
+        curveTarget,
+        ["athlete", "0", "curves", "pace"],
+        context,
+      );
+      expect(again).toEqual(pace);
+      expect(requests).toHaveLength(countBefore);
+    } finally {
+      clearFitbitReadCaches();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("returns no Fitbit power curve without reading Google Health", async () => {
+    clearFitbitReadCaches();
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const fetchImpl = vi.fn(async () => json({}, 404));
+      vi.stubGlobal("fetch", fetchImpl);
+      const power = await buildFitbitProxyPayload(
+        {
+          resource: "athleteCurves",
+          curveKind: "power",
+          upstreamPath: "/athlete/fitbit/power-curves.json",
+          query: { type: "Ride", curves: "r.2026-12-01.2026-12-20" },
+        },
+        ["athlete", "0", "curves", "power"],
+        { accessToken: ACCESS_TOKEN },
+      );
+      expect(power).toEqual({ curves: [] });
+      expect(fetchImpl).not.toHaveBeenCalled();
+    } finally {
+      clearFitbitReadCaches();
+      vi.unstubAllEnvs();
+    }
+  });
 });
