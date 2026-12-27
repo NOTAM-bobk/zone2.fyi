@@ -639,10 +639,10 @@ export function OnboardingFlow({
       : null;
 
   const headingClass =
-    "display-title text-[1.55rem] leading-tight text-on-surface focus:outline-none sm:text-[1.85rem]";
+    "display-title text-balance text-2xl leading-tight text-on-surface focus:outline-none sm:text-4xl";
   const introClass = "mt-2 max-w-xl text-sm leading-relaxed text-muted";
   const footerClass =
-    "mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5";
+    "mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-outline pt-6";
   const backIcon = (
     <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.9} />
   );
@@ -651,14 +651,14 @@ export function OnboardingFlow({
   );
 
   return (
-    <main className="stage-glow min-h-dvh px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6 sm:pb-10 sm:pt-4 md:px-8">
+    <main className="stage-glow min-h-dvh px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(1.5rem+env(safe-area-inset-top))] sm:px-6 sm:pb-8 sm:pt-8 md:px-8">
       <div className="mx-auto w-full max-w-2xl">
-        <header className="flex items-center justify-between gap-3 py-2">
+        <header className="flex items-center justify-between gap-4 py-2">
           <div className="flex items-center gap-2">
             <Mascot
               bare
               pose="run"
-              size={36}
+              size={40}
               className="-rotate-6 opacity-90"
             />
             <span className="wordmark text-[1.1rem] leading-none text-on-surface">
@@ -676,7 +676,7 @@ export function OnboardingFlow({
           aria-valuemin={1}
           aria-valuemax={steps.length}
           aria-valuenow={safeStepIndex + 1}
-          className="mt-3 flex gap-1.5"
+          className="mt-4 flex gap-1"
         >
           {steps.map((item, index) => (
             <span
@@ -690,7 +690,7 @@ export function OnboardingFlow({
           ))}
         </div>
 
-        <section className="mt-5 rounded-2xl surface-3d p-5 shadow-panel sm:p-7">
+        <section className="mt-6 rounded-2xl surface-3d p-6 shadow-panel sm:p-8">
           {currentStep.id === "profile" ? (
             <form onSubmit={handleProfileSubmit} noValidate>
               <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
@@ -702,7 +702,7 @@ export function OnboardingFlow({
               </p>
 
               <div className="mt-6 divide-y divide-outline rounded-xl border border-outline">
-                <div className="px-4 py-4 sm:px-5">
+                <div className="px-4 py-4 sm:px-6">
                   <label
                     htmlFor={nameId}
                     className="block text-sm font-medium text-on-surface"
@@ -726,20 +726,20 @@ export function OnboardingFlow({
                     disabled={savingProfile}
                     aria-invalid={nameError ? true : undefined}
                     aria-describedby={nameError ? nameErrorId : undefined}
-                    className={inputClassName(Boolean(nameError), "mt-1.5")}
+                    className={inputClassName(Boolean(nameError), "mt-2")}
                   />
                   {nameError ? (
                     <p
                       id={nameErrorId}
                       role="alert"
-                      className="mt-1.5 text-sm text-error"
+                      className="mt-2 text-sm text-error"
                     >
                       {nameError}
                     </p>
                   ) : null}
                 </div>
 
-                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
+                <div className="grid gap-4 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-6">
                   <div>
                     <p
                       id={publicLabelId}
@@ -806,7 +806,7 @@ export function OnboardingFlow({
               <div
                 role="radiogroup"
                 aria-label="Main sport"
-                className="mt-5 grid gap-3 sm:grid-cols-2"
+                className="mt-6 grid gap-2 sm:grid-cols-2"
               >
                 {SPORT_OPTIONS.map((option) => {
                   const Icon = option.icon;
@@ -815,7 +815,7 @@ export function OnboardingFlow({
                     <label
                       key={option.value}
                       className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                        "flex cursor-pointer items-start gap-4 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                         selected
                           ? "border-primary bg-primary-container/45"
                           : "border-outline bg-surface hover:bg-surface-muted/60",
@@ -832,13 +832,13 @@ export function OnboardingFlow({
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "grid size-9 shrink-0 place-items-center rounded-lg",
+                          "grid size-10 shrink-0 place-items-center rounded-lg",
                           selected
                             ? "bg-primary text-on-primary"
                             : "bg-surface-muted text-muted",
                         )}
                       >
-                        <Icon className="size-4" strokeWidth={1.85} />
+                        <Icon className="size-5" strokeWidth={1.85} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-2">
@@ -894,7 +894,7 @@ export function OnboardingFlow({
               <div
                 role="radiogroup"
                 aria-label="Training goal"
-                className="mt-5 grid gap-3 sm:grid-cols-2"
+                className="mt-6 grid gap-2 sm:grid-cols-2"
               >
                 {GOAL_OPTIONS.map((option) => {
                   const Icon = option.icon;
@@ -903,7 +903,7 @@ export function OnboardingFlow({
                     <label
                       key={option.value}
                       className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                        "flex cursor-pointer items-start gap-4 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                         selected
                           ? "border-primary bg-primary-container/45"
                           : "border-outline bg-surface hover:bg-surface-muted/60",
@@ -920,13 +920,13 @@ export function OnboardingFlow({
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "grid size-9 shrink-0 place-items-center rounded-lg",
+                          "grid size-10 shrink-0 place-items-center rounded-lg",
                           selected
                             ? "bg-primary text-on-primary"
                             : "bg-surface-muted text-muted",
                         )}
                       >
-                        <Icon className="size-4" strokeWidth={1.85} />
+                        <Icon className="size-5" strokeWidth={1.85} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-2">
@@ -944,15 +944,15 @@ export function OnboardingFlow({
                         <span className="mt-1 block text-xs leading-relaxed text-muted">
                           {option.summary}
                         </span>
-                        <span className="mt-2.5 flex flex-col gap-1.5">
+                        <span className="mt-2 flex flex-col gap-1">
                           {option.points.map((point) => (
                             <span
                               key={point}
-                              className="flex items-start gap-1.5 text-xs leading-relaxed text-muted"
+                              className="flex items-start gap-2 text-xs leading-relaxed text-muted"
                             >
                               <Check
                                 aria-hidden="true"
-                                className="mt-0.5 size-3 shrink-0 text-secondary"
+                                className="mt-0.5 size-4 shrink-0 text-secondary"
                                 strokeWidth={2.4}
                               />
                               {point}
@@ -1003,7 +1003,7 @@ export function OnboardingFlow({
                   : "Pick a distance and the race date."}{" "}
                 Your plan counts down to this day.
               </p>
-              <div className="mt-6 space-y-5">
+              <div className="mt-6 space-y-6">
                 <div>
                   <p
                     id="onboarding-race-distance-label"
@@ -1022,7 +1022,7 @@ export function OnboardingFlow({
                         <label
                           key={option.templateId}
                           className={cn(
-                            "cursor-pointer rounded-lg border px-3 py-2 text-sm font-medium transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                            "inline-flex h-10 cursor-pointer items-center rounded-lg border px-4 text-sm font-medium transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                             selected
                               ? "border-primary bg-primary-container/45 text-on-surface"
                               : "border-outline bg-surface text-muted hover:bg-surface-muted/60 hover:text-on-surface",
@@ -1068,10 +1068,10 @@ export function OnboardingFlow({
                     }}
                     className={inputClassName(
                       Boolean(stepError),
-                      "mt-1.5 max-w-xs tnum",
+                      "mt-2 max-w-xs tnum",
                     )}
                   />
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                  <p className="mt-2 text-xs leading-relaxed text-muted">
                     Your plan starts from your next training week and tapers
                     into this date.
                   </p>
@@ -1108,7 +1108,7 @@ export function OnboardingFlow({
                 Pick the way you plan your week, then the amount. Your plan
                 stays inside it.
               </p>
-              <div className="mt-6 space-y-5">
+              <div className="mt-6 space-y-6">
                 <div>
                   <span
                     id="onboarding-weekly-mode-label"
@@ -1156,7 +1156,7 @@ export function OnboardingFlow({
                         <label
                           key={value}
                           className={cn(
-                            "min-w-11 cursor-pointer rounded-lg border px-3 py-2 text-center text-sm font-medium tnum transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                            "inline-flex h-10 min-w-12 cursor-pointer items-center justify-center rounded-lg border px-4 text-center text-sm font-medium tnum transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                             selected
                               ? "border-primary bg-primary-container/45 text-on-surface"
                               : "border-outline bg-surface text-muted hover:bg-surface-muted/60 hover:text-on-surface",
@@ -1218,7 +1218,7 @@ export function OnboardingFlow({
               <div
                 role="radiogroup"
                 aria-label="Training experience"
-                className="mt-5 grid gap-3"
+                className="mt-6 grid gap-2"
               >
                 {EXPERIENCE_OPTIONS.map((option) => {
                   const selected = profile?.experience === option.value;
@@ -1226,7 +1226,7 @@ export function OnboardingFlow({
                     <label
                       key={option.value}
                       className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                        "flex cursor-pointer items-start gap-4 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                         selected
                           ? "border-primary bg-primary-container/45"
                           : "border-outline bg-surface hover:bg-surface-muted/60",
@@ -1300,7 +1300,7 @@ export function OnboardingFlow({
               <div
                 role="radiogroup"
                 aria-label="Effort tracking"
-                className="mt-5 grid gap-3 sm:grid-cols-2"
+                className="mt-6 grid gap-2 sm:grid-cols-2"
               >
                 {effortOptions.map((option) => {
                   const Icon = EFFORT_ICONS[option];
@@ -1309,7 +1309,7 @@ export function OnboardingFlow({
                     <label
                       key={option}
                       className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                        "flex cursor-pointer items-start gap-4 rounded-xl border p-4 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                         selected
                           ? "border-primary bg-primary-container/45"
                           : "border-outline bg-surface hover:bg-surface-muted/60",
@@ -1329,13 +1329,13 @@ export function OnboardingFlow({
                       <span
                         aria-hidden="true"
                         className={cn(
-                          "grid size-9 shrink-0 place-items-center rounded-lg",
+                          "grid size-10 shrink-0 place-items-center rounded-lg",
                           selected
                             ? "bg-primary text-on-primary"
                             : "bg-surface-muted text-muted",
                         )}
                       >
-                        <Icon className="size-4" strokeWidth={1.85} />
+                        <Icon className="size-5" strokeWidth={1.85} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-2">
@@ -1397,7 +1397,7 @@ export function OnboardingFlow({
               <div
                 role="radiogroup"
                 aria-label="Account mode"
-                className="mt-5 grid gap-3 sm:grid-cols-2"
+                className="mt-6 grid gap-2 sm:grid-cols-2"
               >
                 {ACCOUNT_MODE_OPTIONS.map((option) => {
                   const Icon = option.icon;
@@ -1426,13 +1426,13 @@ export function OnboardingFlow({
                         <span
                           aria-hidden="true"
                           className={cn(
-                            "grid size-9 place-items-center rounded-lg",
+                            "grid size-10 place-items-center rounded-lg",
                             selected
                               ? "bg-primary text-on-primary"
                               : "bg-surface-muted text-muted",
                           )}
                         >
-                          <Icon className="size-4" strokeWidth={1.85} />
+                          <Icon className="size-5" strokeWidth={1.85} />
                         </span>
                         {selected ? (
                           <CheckCircle2
@@ -1442,21 +1442,21 @@ export function OnboardingFlow({
                           />
                         ) : null}
                       </span>
-                      <span className="mt-3 block text-sm font-semibold text-on-surface">
+                      <span className="mt-4 block text-sm font-semibold text-on-surface">
                         {option.label}
                       </span>
                       <span className="mt-1 block text-xs leading-relaxed text-muted">
                         {option.summary}
                       </span>
-                      <span className="mt-3 block space-y-1">
+                      <span className="mt-4 block space-y-1">
                         {option.points.map((point) => (
                           <span
                             key={point}
-                            className="flex items-start gap-1.5 text-xs leading-relaxed text-muted"
+                            className="flex items-start gap-2 text-xs leading-relaxed text-muted"
                           >
                             <Check
                               aria-hidden="true"
-                              className="mt-0.5 size-3 shrink-0 text-secondary"
+                              className="mt-0.5 size-4 shrink-0 text-secondary"
                               strokeWidth={2.4}
                             />
                             {point}
@@ -1546,7 +1546,7 @@ export function OnboardingFlow({
               <div
                 role="radiogroup"
                 aria-label="Wearable connection"
-                className="mt-5 grid gap-3 sm:grid-cols-2"
+                className="mt-6 grid gap-2 sm:grid-cols-2"
               >
                 {WEARABLES.map((wearable) => {
                   const Icon = wearable.icon;
@@ -1574,30 +1574,30 @@ export function OnboardingFlow({
                         <span
                           aria-hidden="true"
                           className={cn(
-                            "grid size-9 place-items-center rounded-lg",
+                            "grid size-10 place-items-center rounded-lg",
                             selected
                               ? "bg-primary text-on-primary"
                               : "bg-surface-muted text-muted",
                           )}
                         >
-                          <Icon className="size-4" strokeWidth={1.85} />
+                          <Icon className="size-5" strokeWidth={1.85} />
                         </span>
                         {isConnected ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-secondary">
+                          <span className="inline-flex items-center gap-2 text-xs font-medium text-secondary">
                             <CheckCircle2
                               aria-hidden="true"
-                              className="size-3.5"
+                              className="size-4"
                               strokeWidth={2}
                             />
                             Connected
                           </span>
                         ) : wearable.id === "intervals" ? (
-                          <span className="rounded-full bg-surface-container px-2 py-0.5 text-[0.68rem] font-medium text-muted">
+                          <span className="rounded-full bg-surface-container px-2 py-0.5 text-xs font-medium text-muted">
                             Recommended
                           </span>
                         ) : null}
                       </span>
-                      <span className="mt-3 block text-sm font-semibold text-on-surface">
+                      <span className="mt-4 block text-sm font-semibold text-on-surface">
                         {wearable.name}
                       </span>
                       <span className="mt-1 block text-xs leading-relaxed text-muted">
@@ -1615,8 +1615,8 @@ export function OnboardingFlow({
                 className="mt-4"
               >
                 {connected[activeWearable] ? (
-                  <div className="rounded-xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-4 py-4 sm:px-5">
-                    <div className="flex items-start gap-3">
+                  <div className="rounded-xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft p-4">
+                    <div className="flex items-start gap-4">
                       <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary">
                         <Check
                           aria-hidden="true"
@@ -1637,7 +1637,7 @@ export function OnboardingFlow({
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-outline bg-surface-muted/30 px-4 pb-4 pt-1 sm:px-5">
+                  <div className="rounded-xl border border-outline bg-surface-muted/30 px-4 pb-4 pt-2 sm:px-6">
                     <AddConnectionForm
                       provider={activeWearable}
                       onConnected={handleConnected}
@@ -1664,7 +1664,7 @@ export function OnboardingFlow({
                   {nextIcon}
                 </Button>
               </div>
-              <p className="mt-3 text-right text-xs text-muted">
+              <p className="mt-4 text-right text-xs text-muted">
                 <button
                   type="button"
                   onClick={() => goToStep(safeStepIndex + 1)}
@@ -1812,7 +1812,7 @@ export function OnboardingFlow({
               </p>
 
               <div className="mt-6 divide-y divide-outline rounded-xl border border-outline">
-                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
+                <div className="grid gap-4 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-6">
                   <div>
                     <h2
                       id="onboarding-units-label"
@@ -1834,7 +1834,7 @@ export function OnboardingFlow({
                   />
                 </div>
 
-                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
+                <div className="grid gap-4 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-6">
                   <div>
                     <h2
                       id="onboarding-theme-label"
@@ -1857,7 +1857,7 @@ export function OnboardingFlow({
                   />
                 </div>
 
-                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
+                <div className="grid gap-4 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-6">
                   <div>
                     <h2
                       id="onboarding-accent-label"
@@ -1878,7 +1878,7 @@ export function OnboardingFlow({
                   />
                 </div>
 
-                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
+                <div className="grid gap-4 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-6">
                   <div>
                     <h2
                       id="onboarding-week-label"
@@ -1904,7 +1904,7 @@ export function OnboardingFlow({
                   />
                 </div>
 
-                <div className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-5">
+                <div className="grid gap-4 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-6">
                   <div>
                     <h2
                       id="onboarding-view-label"
@@ -1960,7 +1960,7 @@ export function OnboardingFlow({
               </p>
 
               <div className="mt-6 overflow-hidden rounded-xl border border-outline">
-                <div className="flex flex-col gap-3 bg-surface-muted/45 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-5">
+                <div className="flex flex-col gap-4 bg-surface-muted/45 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6">
                   <div>
                     <p className="text-sm font-medium text-on-surface">
                       Your public ID
@@ -1970,7 +1970,7 @@ export function OnboardingFlow({
                       changes.
                     </p>
                   </div>
-                  <div className="flex w-fit shrink-0 items-center gap-2 rounded-lg border border-outline bg-surface py-1.5 pl-3 pr-1.5">
+                  <div className="flex w-fit shrink-0 items-center gap-2 rounded-lg border border-outline bg-surface py-2 pl-4 pr-2">
                     <code className="font-mono text-sm font-semibold tracking-wide text-on-surface">
                       {account.publicId}
                     </code>
@@ -1982,7 +1982,7 @@ export function OnboardingFlow({
                 </div>
 
                 <dl className="divide-y divide-outline">
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                     <dt className="text-xs font-medium text-muted">Mode</dt>
                     <dd className="text-sm font-medium text-on-surface">
                       {modeLabel}
@@ -1997,7 +1997,7 @@ export function OnboardingFlow({
                     </button>
                   </div>
                   {isCoachMode ? (
-                    <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                    <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                       <dt className="text-xs font-medium text-muted">
                         First athlete
                       </dt>
@@ -2027,7 +2027,7 @@ export function OnboardingFlow({
                       </button>
                     </div>
                   ) : null}
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                     <dt className="text-xs font-medium text-muted">Main sport</dt>
                     <dd className="text-sm font-medium text-on-surface">
                       {profileSummary.sport ?? (
@@ -2043,7 +2043,7 @@ export function OnboardingFlow({
                       Change
                     </button>
                   </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                     <dt className="text-xs font-medium text-muted">Goal</dt>
                     <dd className="text-sm font-medium text-on-surface">
                       {profileSummary.goal ? (
@@ -2076,7 +2076,7 @@ export function OnboardingFlow({
                       Change
                     </button>
                   </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                     <dt className="text-xs font-medium text-muted">
                       Weekly training
                     </dt>
@@ -2094,7 +2094,7 @@ export function OnboardingFlow({
                       Change
                     </button>
                   </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                     <dt className="text-xs font-medium text-muted">
                       Experience
                     </dt>
@@ -2112,7 +2112,7 @@ export function OnboardingFlow({
                       Change
                     </button>
                   </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                     <dt className="text-xs font-medium text-muted">
                       Effort tracking
                     </dt>
@@ -2130,7 +2130,7 @@ export function OnboardingFlow({
                       Change
                     </button>
                   </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                     <dt className="text-xs font-medium text-muted">Wearable</dt>
                     <dd className="text-sm font-medium text-on-surface">
                       {wearableSummary}
@@ -2145,7 +2145,7 @@ export function OnboardingFlow({
                     </button>
                   </div>
                   {showGoogleStep ? (
-                    <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                    <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                       <dt className="text-xs font-medium text-muted">
                         Google apps
                       </dt>
@@ -2162,7 +2162,7 @@ export function OnboardingFlow({
                       </button>
                     </div>
                   ) : null}
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                     <dt className="text-xs font-medium text-muted">Units</dt>
                     <dd className="text-sm font-medium text-on-surface">
                       {unitLabel}
@@ -2176,7 +2176,7 @@ export function OnboardingFlow({
                       Change
                     </button>
                   </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                     <dt className="text-xs font-medium text-muted">
                       Appearance
                     </dt>
@@ -2192,7 +2192,7 @@ export function OnboardingFlow({
                       Change
                     </button>
                   </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                     <dt className="text-xs font-medium text-muted">Calendar</dt>
                     <dd className="text-sm font-medium text-on-surface">
                       {weekLabel} start, opens to {viewLabel.toLowerCase()}
@@ -2206,7 +2206,7 @@ export function OnboardingFlow({
                       Change
                     </button>
                   </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-6">
                     <dt className="text-xs font-medium text-muted">Name</dt>
                     <dd className="min-w-0 break-words text-sm font-medium text-on-surface">
                       {savedProfile.displayName}
@@ -2225,7 +2225,7 @@ export function OnboardingFlow({
                       Change
                     </button>
                   </div>
-                  <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:items-center sm:gap-4 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:items-center sm:gap-4 sm:px-6">
                     <dt className="text-xs font-medium text-muted">Account</dt>
                     <dd className="min-w-0 break-words text-sm font-medium text-on-surface">
                       {account.email}
@@ -2235,14 +2235,14 @@ export function OnboardingFlow({
               </div>
 
               {!hasWearable ? (
-                <p className="mt-4 rounded-xl bg-surface-muted/60 px-4 py-3 text-xs leading-relaxed text-muted">
+                <p className="mt-4 rounded-xl bg-surface-muted/60 p-4 text-xs leading-relaxed text-muted">
                   No wearable is connected yet. Open Settings to connect
                   intervals.icu or Garmin Connect when you are ready.
                 </p>
               ) : null}
 
-              <div className="mt-7 border-t border-outline pt-5">
-                <div className="flex flex-wrap items-center gap-3">
+              <div className="mt-8 border-t border-outline pt-6">
+                <div className="flex flex-wrap items-center gap-4">
                   <Link
                     href={`${homeHref}?tour=1`}
                     className={buttonClassName({ size: "lg" })}
@@ -2260,7 +2260,7 @@ export function OnboardingFlow({
                     Open Settings
                   </Link>
                 </div>
-                <p className="mt-3 text-xs leading-relaxed text-muted">
+                <p className="mt-4 text-xs leading-relaxed text-muted">
                   Opens {destinationLabel} and shows you around the app. You
                   can skip the tour at any time.
                 </p>
