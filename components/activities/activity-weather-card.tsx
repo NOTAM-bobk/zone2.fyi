@@ -61,11 +61,11 @@ export function ActivityWeatherCard({
   const result = query.data;
 
   const weatherSkeleton = (
-    <div aria-busy="true" aria-label="Loading weather" className="mt-3">
+    <div aria-busy="true" aria-label="Loading weather" className="mt-4">
       <span className="sr-only">Loading weather...</span>
-      <div aria-hidden="true" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div aria-hidden="true" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="h-16" rounded="2xl" />
+          <Skeleton key={index} className="h-16" rounded="xl" />
         ))}
       </div>
     </div>
@@ -75,12 +75,12 @@ export function ActivityWeatherCard({
       type="button"
       onClick={() => void userLocationQuery.refetch()}
       disabled={userLocationQuery.isFetching}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-outline-strong bg-surface px-3 py-1.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-60"
+      className="inline-flex items-center gap-2 rounded-lg border border-outline-strong bg-surface px-4 py-2 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-60"
     >
       {userLocationQuery.isFetching ? (
-        <RefreshCw aria-hidden="true" className="size-3.5 animate-spin" />
+        <RefreshCw aria-hidden="true" className="size-4 animate-spin" />
       ) : (
-        <LocateFixed aria-hidden="true" className="size-3.5" />
+        <LocateFixed aria-hidden="true" className="size-4" />
       )}
       Try again
     </button>
@@ -91,7 +91,7 @@ export function ActivityWeatherCard({
     content = weatherSkeleton;
   } else if (!location) {
     content = (
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-muted/60 px-3.5 py-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-surface-muted/60 p-4">
         <p className="text-sm text-muted">
           {userLocationMessage(userLocationQuery.data?.reason ?? "unavailable")}
         </p>
@@ -102,7 +102,7 @@ export function ActivityWeatherCard({
     content = weatherSkeleton;
   } else if (query.isError) {
     content = (
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-muted/60 px-3.5 py-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl bg-surface-muted/60 p-4">
         <p className="text-sm text-muted">
           Weather could not load right now.
         </p>
@@ -110,11 +110,11 @@ export function ActivityWeatherCard({
           type="button"
           onClick={() => void query.refetch()}
           disabled={query.isFetching}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-outline-strong bg-surface px-3 py-1.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-lg border border-outline-strong bg-surface px-4 py-2 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-60"
         >
           <RefreshCw
             aria-hidden="true"
-            className={query.isFetching ? "size-3.5 animate-spin" : "size-3.5"}
+            className={query.isFetching ? "size-4 animate-spin" : "size-4"}
           />
           Try again
         </button>
@@ -122,7 +122,7 @@ export function ActivityWeatherCard({
     );
   } else if (!result || !result.ok) {
     content = (
-      <p className="mt-3 rounded-2xl bg-surface-muted/60 px-3.5 py-3 text-sm leading-relaxed text-muted">
+      <p className="mt-4 rounded-xl bg-surface-muted/60 p-4 text-sm leading-relaxed text-muted">
         {result?.message ??
           "Weather is not available for this activity time."}
       </p>
@@ -196,13 +196,13 @@ export function ActivityWeatherCard({
 
     content = (
       <>
-        <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <p className="text-sm font-semibold text-on-surface">
             {weather.summary}
           </p>
         </div>
         {stats.length > 0 ? (
-          <dl className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+          <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {stats.map((stat) => {
               const Icon =
                 stat.label === "Wind"
@@ -215,17 +215,17 @@ export function ActivityWeatherCard({
               return (
                 <div
                   key={stat.label}
-                  className="min-w-0 rounded-2xl bg-surface-container/45 px-3.5 py-3"
+                  className="min-w-0 rounded-xl bg-surface-container/45 p-4"
                 >
-                  <dt className="flex items-center gap-1.5 truncate text-[0.62rem] font-semibold text-muted">
+                  <dt className="flex items-center gap-2 truncate text-xs font-medium text-muted">
                     <Icon
                       aria-hidden="true"
-                      className="size-3 shrink-0"
+                      className="size-4 shrink-0"
                       strokeWidth={1.9}
                     />
                     {stat.label}
                   </dt>
-                  <dd className="tnum mt-1 break-words text-[0.9rem] font-semibold leading-snug text-on-surface">
+                  <dd className="tnum mt-2 break-words text-sm font-semibold leading-snug text-on-surface">
                     {stat.value}
                   </dd>
                 </div>
@@ -234,15 +234,15 @@ export function ActivityWeatherCard({
           </dl>
         ) : null}
         {activityLocation === null ? (
-          <p className="mt-2.5 text-[0.68rem] leading-relaxed text-muted">
+          <p className="mt-2 text-xs leading-relaxed text-muted">
             No GPS track on this activity. Using your current location.
           </p>
         ) : null}
         <p
           className={
             activityLocation === null
-              ? "mt-1 text-[0.68rem] text-muted"
-              : "mt-2.5 text-[0.68rem] text-muted"
+              ? "mt-1 text-xs text-muted"
+              : "mt-2 text-xs text-muted"
           }
         >
           {sourceText} · Weather data by{" "}
@@ -262,7 +262,7 @@ export function ActivityWeatherCard({
   return (
     <section
       aria-labelledby="activity-weather-heading"
-      className="rounded-2xl surface-3d px-4 py-4 shadow-panel sm:px-5"
+      className="rounded-2xl surface-3d p-6 shadow-panel"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2
