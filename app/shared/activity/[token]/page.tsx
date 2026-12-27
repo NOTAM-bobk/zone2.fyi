@@ -148,7 +148,6 @@ export default async function SharedActivityPage({
   const dayKey = dateKeyFromDateTime(activity.startDateLocal);
   const dateLabel = dayKey ? formatDayLong(dayKey) : null;
   const { headline, details } = buildStats(activity);
-  const subtitle = [sportLabel, dateLabel].filter(Boolean).join(" · ");
   const hasStats = headline.length > 0 || details.length > 0;
 
   return (
@@ -179,61 +178,60 @@ export default async function SharedActivityPage({
         <article className="overflow-hidden rounded-3xl surface-3d shadow-panel">
           <div className="p-5 sm:p-8">
             <div className="flex items-start gap-4 sm:gap-5">
-              <SportTile group={group} size="lg" className="mt-0.5" />
-              <div className="min-w-0 flex-1">
-                <h1 className="display-title text-balance text-[1.65rem] leading-tight text-on-surface sm:text-[2.1rem]">
-                  {activity.name}
-                </h1>
-                {subtitle ? (
-                  <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-                    {[sportLabel, dateLabel]
-                      .filter((part): part is string => Boolean(part))
-                      .map((part, index) => (
-                        <span
-                          key={part}
-                          className="inline-flex items-center gap-2"
-                        >
-                          {index > 0 ? (
-                            <span
-                              aria-hidden="true"
-                              className="text-outline-strong"
-                            >
-                              ·
-                            </span>
-                          ) : null}
-                          <span className={index > 0 ? "tnum" : undefined}>
-                            {part}
-                          </span>
-                        </span>
-                      ))}
-                  </p>
-                ) : null}
-                <p className="mt-1.5 text-sm text-muted">
-                  Shared by{" "}
-                  <span className="font-medium text-on-surface">
-                    {activity.athleteName}
-                  </span>
-                </p>
-              </div>
+              <SportTile group={group} size="lg" className="mt-0.5 shrink-0" />
+              <h1 className="display-title min-w-0 flex-1 text-balance text-[1.65rem] leading-tight text-on-surface sm:text-[2.1rem]">
+                {activity.name}
+              </h1>
             </div>
+            {sportLabel || dateLabel ? (
+              <p className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-muted">
+                {sportLabel ? <span>{sportLabel}</span> : null}
+                {sportLabel && dateLabel ? (
+                  <span aria-hidden="true" className="text-outline-strong">
+                    ·
+                  </span>
+                ) : null}
+                {dateLabel ? <span className="tnum">{dateLabel}</span> : null}
+              </p>
+            ) : null}
+            <p className="mt-1.5 text-sm text-muted">
+              Shared by{" "}
+              <span className="font-medium text-on-surface">
+                {activity.athleteName}
+              </span>
+            </p>
 
             {hasStats ? (
               <>
                 {headline.length > 0 ? (
                   <dl className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {headline.map((stat) => (
-                      <div
-                        key={stat.label}
-                        className="min-w-0 rounded-2xl bg-surface-container/60 px-4 py-3.5"
-                      >
-                        <dt className="text-xs font-medium text-muted">
-                          {stat.label}
-                        </dt>
-                        <dd className="display-number mt-1.5 whitespace-nowrap text-[1.4rem] leading-none text-on-surface sm:text-[1.6rem]">
-                          {stat.value}
-                        </dd>
-                      </div>
-                    ))}
+                    {headline.map((stat, index) => {
+                      const wide =
+                        headline.length % 2 === 1 &&
+                        index === headline.length - 1;
+                      return (
+                        <div
+                          key={stat.label}
+                          className={cn(
+                            "min-w-0 rounded-2xl bg-surface-container/60 px-4 py-3.5",
+                            wide &&
+                              "col-span-2 flex items-center justify-between gap-3 sm:col-span-1 sm:block",
+                          )}
+                        >
+                          <dt className="text-xs font-medium text-muted">
+                            {stat.label}
+                          </dt>
+                          <dd
+                            className={cn(
+                              "display-number whitespace-nowrap text-[1.4rem] leading-none text-on-surface sm:text-[1.6rem]",
+                              wide ? "sm:mt-1.5" : "mt-1.5",
+                            )}
+                          >
+                            {stat.value}
+                          </dd>
+                        </div>
+                      );
+                    })}
                   </dl>
                 ) : null}
 
