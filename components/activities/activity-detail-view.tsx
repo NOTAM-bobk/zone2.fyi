@@ -1238,13 +1238,13 @@ export function ActivityDetailView({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link
             href="/activities"
-            className="-ml-2 inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+            className="-ml-2 inline-flex h-9 items-center gap-2 rounded-full px-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
             Activities
           </Link>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {!detail.limited ? (
               <ActivityVisibilityMenu
                 activityId={activityId}
@@ -1316,7 +1316,7 @@ export function ActivityDetailView({
             className="mt-1"
           />
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-start gap-1.5">
+            <div className="flex min-w-0 items-start gap-2">
               {drafts ? (
                 <input
                   ref={nameInputRef}
@@ -1675,7 +1675,7 @@ export function ActivityDetailView({
                         type="button"
                         onClick={handleUnlinkEvent}
                         aria-label={`Unlink this activity from ${plannedComparison.eventName}`}
-                        className="ml-auto inline-flex h-10 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
+                        className="ml-auto inline-flex h-10 items-center gap-2 rounded-lg border border-outline-strong bg-surface px-4 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
                       >
                         <Unlink aria-hidden="true" className="size-4" />
                         Unlink

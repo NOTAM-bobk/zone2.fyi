@@ -104,7 +104,7 @@ function ZoneSetCard({
       aria-label={speedRanges ? "Time in speed" : `${title} zones`}
       className="rounded-2xl border border-outline bg-surface-muted/50 p-4"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="text-sm font-semibold text-on-surface">{title}</h3>
         <p className="tnum text-xs text-muted">
           Total{" "}
@@ -116,10 +116,10 @@ function ZoneSetCard({
 
       <div
         aria-hidden="true"
-        className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-surface-container"
+        className="mt-4 h-2 w-full overflow-hidden rounded-full bg-surface-container"
       >
         <svg
-          viewBox="0 0 100 10"
+          viewBox="0 0 100 8"
           preserveAspectRatio="none"
           className="block h-full w-full"
         >
@@ -129,14 +129,14 @@ function ZoneSetCard({
               x={segment.offset}
               y="0"
               width={segment.percent}
-              height="10"
+              height="8"
               className={ZONE_FILL[zoneIndex(segment.zone)]}
             />
           ))}
         </svg>
       </div>
 
-      <ul className="mt-4 space-y-3">
+      <ul className="mt-4 space-y-4">
         {set.buckets.map((bucket) => {
           const index = zoneIndex(bucket.zone);
           const percent = total > 0 ? (bucket.seconds / total) * 100 : 0;
@@ -153,15 +153,15 @@ function ZoneSetCard({
             <li
               key={bucket.zone}
               className={cn(
-                "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3",
+                "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-4",
                 bucket.seconds === 0 && "opacity-55",
               )}
             >
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-2">
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "size-2.5 shrink-0 rounded-full",
+                    "size-2 shrink-0 rounded-full",
                     ZONE_BG[index],
                   )}
                 />
@@ -175,7 +175,7 @@ function ZoneSetCard({
                 </span>
                 <span
                   aria-hidden="true"
-                  className="mt-1.5 block h-2 w-full overflow-hidden rounded-full bg-surface-container"
+                  className="mt-2 block h-2 w-full overflow-hidden rounded-full bg-surface-container"
                 >
                   <svg
                     viewBox="0 0 100 8"
@@ -196,7 +196,7 @@ function ZoneSetCard({
                 <span className="tnum block text-xs font-semibold text-on-surface">
                   {formatDurationShort(bucket.seconds)}
                 </span>
-                <span className="tnum block text-[0.68rem] text-muted">
+                <span className="tnum block text-xs text-muted">
                   {Math.round(percent)}%
                 </span>
               </span>
@@ -315,11 +315,11 @@ export function ActivityZonesPace({
       {zoneCards.length > 0 ? (
         <section
           aria-labelledby="zones-heading"
-          className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
         >
           <h2
             id="zones-heading"
-            className="display-title mb-4 text-[1.35rem] text-on-surface"
+            className="display-title mb-4 text-2xl leading-tight text-on-surface"
           >
             Time in zones
           </h2>
@@ -341,11 +341,11 @@ export function ActivityZonesPace({
       {paceCards.length > 0 ? (
         <section
           aria-labelledby="pace-heading"
-          className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+          className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
         >
           <h2
             id="pace-heading"
-            className="display-title mb-4 text-[1.35rem] text-on-surface"
+            className="display-title mb-4 text-2xl leading-tight text-on-surface"
           >
             {paceHeading}
           </h2>

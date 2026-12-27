@@ -332,13 +332,13 @@ export function ActivityOverlayPanel({
   return (
     <section
       aria-labelledby="activity-overlay-heading"
-      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h2
             id="activity-overlay-heading"
-            className="display-title text-[1.35rem] text-on-surface"
+            className="display-title text-2xl leading-tight text-on-surface"
           >
             Compare
           </h2>
@@ -357,18 +357,18 @@ export function ActivityOverlayPanel({
       </div>
 
       {overviewQuery.isError ? (
-        <InlineAlert tone="error" className="mt-3">
+        <InlineAlert tone="error" className="mt-4">
           The activity file library could not load. You can still compare your
           activities on the chart.
         </InlineAlert>
       ) : overview?.available === false ? (
-        <InlineAlert tone="info" className="mt-3">
+        <InlineAlert tone="info" className="mt-4">
           {overview.message} Compare with your other activities, or upload
           files to the library to compare more.
         </InlineAlert>
       ) : null}
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <span
             id="activity-overlay-metric-label"
@@ -401,10 +401,10 @@ export function ActivityOverlayPanel({
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
         <div className="min-w-0">
           {fileStreams.isError || activityStreams.isError ? (
-            <InlineAlert tone="error" className="mb-3">
+            <InlineAlert tone="error" className="mb-4">
               One or more workout streams could not load. Try again or remove
               the workout.
             </InlineAlert>
@@ -414,7 +414,7 @@ export function ActivityOverlayPanel({
           selectedSources.length > 0 ? (
             <div
               role="status"
-              className="flex h-[280px] items-center justify-center gap-2 rounded-2xl border border-dashed border-outline text-sm text-muted sm:h-[320px]"
+              className="flex h-[280px] items-center justify-center gap-2 rounded-xl border border-dashed border-outline text-sm text-muted sm:h-[320px]"
             >
               <LoaderCircle
                 aria-hidden="true"
@@ -423,9 +423,9 @@ export function ActivityOverlayPanel({
               Loading workout streams...
             </div>
           ) : !chart.hasData || traces.length === 0 ? (
-            <div className="flex h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-outline px-5 text-center sm:h-[320px]">
+            <div className="flex h-[280px] flex-col items-center justify-center rounded-xl border border-dashed border-outline px-6 text-center sm:h-[320px]">
               <Layers aria-hidden="true" className="size-6 text-muted" />
-              <p className="mt-3 text-sm font-semibold text-on-surface">
+              <p className="mt-4 text-sm font-semibold text-on-surface">
                 No {metric === "speed" ? "pace or speed" : metric} data to
                 compare yet
               </p>
@@ -498,20 +498,20 @@ export function ActivityOverlayPanel({
               </div>
               <ul
                 aria-label="Workouts in this compare"
-                className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted"
+                className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted"
               >
                 {traces.map((trace, index) => (
                   <li key={trace.id} className="flex min-w-0 items-center gap-2">
                     <span
                       aria-hidden="true"
-                      className="size-2.5 shrink-0 rounded-full"
+                      className="size-2 shrink-0 rounded-full"
                       style={{ backgroundColor: overlayColorVar(index) }}
                     />
                     <span className="truncate text-on-surface">
                       {trace.label}
                     </span>
                     {trace.id === `current:${activity.id}` ? (
-                      <span className="rounded-md border border-outline bg-surface-muted px-1.5 py-0.5 text-[0.62rem] font-medium leading-none">
+                      <span className="rounded-md border border-outline bg-surface-muted px-2 py-0.5 text-xs font-medium leading-none">
                         This activity
                       </span>
                     ) : null}
@@ -523,22 +523,22 @@ export function ActivityOverlayPanel({
         </div>
 
         <div className="min-w-0">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-on-surface">
                 Add workouts
               </h3>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted">
+              <p className="mt-1 text-xs leading-relaxed text-muted">
                 Pick up to {maxOthers} more{" "}
                 {maxOthers === 1 ? "workout" : "workouts"} to compare.
               </p>
             </div>
-            <span className="tnum shrink-0 rounded-lg border border-outline bg-surface-muted px-2 py-1 text-[0.68rem] font-medium text-muted">
+            <span className="tnum shrink-0 rounded-lg border border-outline bg-surface-muted px-2 py-1 text-xs font-medium text-muted">
               {traces.length} / {OVERLAY_MAX_TRACES}
             </span>
           </div>
 
-          <div className="mt-3">
+          <div className="mt-4">
             <span id="activity-overlay-pick-label" className="sr-only">
               Workout source
             </span>
