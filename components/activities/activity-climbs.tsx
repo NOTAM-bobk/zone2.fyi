@@ -33,6 +33,25 @@ const CATEGORY_TONE: Record<string, string> = {
   "5": "bg-[var(--zone-2)]/18 text-[var(--zone-2)]",
 };
 
+function ClimbCategoryBadge({
+  category,
+}: {
+  category: ReturnType<typeof climbCategoryLabel>;
+}) {
+  if (!category) return null;
+  const categoryId = category === "HC" ? "HC" : category.replace("Cat ", "");
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-medium leading-none",
+        CATEGORY_TONE[categoryId] ?? "bg-surface-container text-muted",
+      )}
+    >
+      {category}
+    </span>
+  );
+}
+
 /**
  * Climb score card for the activity Analysis tab. Climbs are detected from
  * the elevation stream (RDP), scored with FIETS and the Runalyze climb score,
@@ -62,13 +81,14 @@ export function ActivityClimbs({
   const band = climbScoreBand(analysis.score);
   const hardestLabel = climbCategoryLabel(analysis.maxCategory);
   const hillyPercent = Math.min(100, Math.max(0, analysis.hillyPercent));
+  const showClear = selectedIndex !== null && Boolean(onClearHighlight);
 
   return (
     <section
       aria-labelledby="climbs-heading"
       className="scroll-mt-24 rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
     >
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <span
@@ -96,24 +116,12 @@ export function ActivityClimbs({
             index.
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          {selectedIndex !== null && onClearHighlight ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onClearHighlight}
-            >
-              Clear highlight
-            </Button>
-          ) : null}
-          <div className="text-right">
-            <p className="tnum display-number text-[2rem] leading-none text-on-surface">
-              {analysis.score.toFixed(1)}
-              <span className="ml-1 text-sm font-medium text-muted">/ 10</span>
-            </p>
-            <p className="mt-1 text-[0.68rem] font-medium text-muted">{band.label}</p>
-          </div>
+        <div className="shrink-0 text-right">
+          <p className="tnum display-number text-[2rem] leading-none text-on-surface">
+            {analysis.score.toFixed(1)}
+            <span className="ml-1 text-sm font-medium text-muted">/ 10</span>
+          </p>
+          <p className="mt-1 text-[0.68rem] font-medium text-muted">{band.label}</p>
         </div>
       </div>
 
@@ -169,122 +177,207 @@ export function ActivityClimbs({
           No climbs over 2% gradient and 100 m on this route.
         </p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded-2xl border border-outline">
-          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-            <caption className="sr-only">
-              Climbs. Select a row to highlight it on the charts and map.
-            </caption>
-            <thead>
-              <tr className="bg-surface-container/60 text-xs font-medium text-muted">
-                <th scope="col" className="w-12 px-4 py-3">
-                  #
-                </th>
-                <th scope="col" className="px-3 py-3">
-                  Climb
-                </th>
-                <th scope="col" className="px-3 py-3 text-right">
-                  Length
-                </th>
-                <th scope="col" className="px-3 py-3 text-right">
-                  Gain
-                </th>
-                <th scope="col" className="px-3 py-3 text-right">
-                  Avg grade
-                </th>
-                <th scope="col" className="px-3 py-3 text-right">
-                  Max grade
-                </th>
-                <th scope="col" className="px-3 py-3 text-right">
-                  FIETS
-                </th>
-                <th scope="col" className="px-3 py-3 pr-4 text-right">
-                  Time
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {climbs.map((climb, index) => {
-                const selected = selectedIndex === index;
-                const categoryId = climb.category;
-                const category = climbCategoryLabel(categoryId);
-                return (
-                  <tr
-                    key={`${climb.startIndex}-${climb.endIndex}-${index}`}
-                    onClick={() =>
-                      onSelectClimb({
-                        index,
-                        startIndex: climb.startIndex,
-                        endIndex: climb.endIndex,
-                      })
-                    }
-                    className={cn(
-                      "border-t border-outline transition-colors",
-                      selected
-                        ? "bg-primary-container/45"
-                        : "cursor-pointer hover:bg-surface-muted/45",
-                    )}
-                  >
-                    <td className="tnum px-4 py-3 align-middle text-muted">
-                      {index + 1}
-                    </td>
-                    <th scope="row" className="px-3 py-3 align-middle font-normal">
-                      <button
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onSelectClimb({
-                            index,
-                            startIndex: climb.startIndex,
-                            endIndex: climb.endIndex,
-                          });
-                        }}
-                        className="flex flex-wrap items-center gap-2 rounded-sm text-left font-medium text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      >
-                        <span>Climb {index + 1}</span>
-                        {category ? (
-                          <span
-                            className={cn(
-                              "inline-flex shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-medium leading-none",
-                              (categoryId ? CATEGORY_TONE[categoryId] : null) ??
-                                "bg-surface-container text-muted",
-                            )}
-                          >
-                            {category}
-                          </span>
-                        ) : null}
-                      </button>
-                      <span className="tnum mt-0.5 block text-xs text-muted">
-                        Starts at{" "}
-                        {formatDistanceShort(climb.startDistanceMeters, unitSystem)}
-                      </span>
-                    </th>
-                    <td className="tnum px-3 py-3 text-right align-middle text-on-surface">
-                      {formatDistanceShort(climb.distanceMeters, unitSystem)}
-                    </td>
-                    <td className="tnum px-3 py-3 text-right align-middle text-on-surface">
-                      {formatElevation(climb.elevationGainMeters, unitSystem)}
-                    </td>
-                    <td className="tnum px-3 py-3 text-right align-middle text-on-surface">
-                      {climb.averageGradientPercent.toFixed(1)}%
-                    </td>
-                    <td className="tnum px-3 py-3 text-right align-middle text-on-surface">
-                      {climb.maxGradientPercent.toFixed(1)}%
-                    </td>
-                    <td className="tnum px-3 py-3 text-right align-middle text-on-surface">
-                      {climb.fiets.toFixed(1)}
-                    </td>
-                    <td className="tnum px-3 py-3 pr-4 text-right align-middle text-on-surface">
-                      {climb.durationSeconds === null
-                        ? "—"
-                        : formatDuration(climb.durationSeconds)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted">
+              Select a climb to highlight it on the charts and map.
+            </p>
+            {showClear ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onClearHighlight}
+              >
+                Clear highlight
+              </Button>
+            ) : null}
+          </div>
+
+          <div className="mt-2 space-y-2 md:hidden">
+            {climbs.map((climb, index) => {
+              const selected = selectedIndex === index;
+              const category = climbCategoryLabel(climb.category);
+              const select = () =>
+                onSelectClimb({
+                  index,
+                  startIndex: climb.startIndex,
+                  endIndex: climb.endIndex,
+                });
+              return (
+                <button
+                  key={`${climb.startIndex}-${climb.endIndex}-${index}`}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={select}
+                  className={cn(
+                    "block w-full rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    selected
+                      ? "border-primary bg-primary-container"
+                      : "border-outline bg-surface hover:bg-surface-muted/45",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-on-surface">
+                      Climb {index + 1}
+                    </span>
+                    <ClimbCategoryBadge category={category} />
+                  </div>
+                  <p className="tnum mt-0.5 text-xs text-muted">
+                    Starts at{" "}
+                    {formatDistanceShort(climb.startDistanceMeters, unitSystem)}
+                  </p>
+                  <dl className="mt-2.5 grid grid-cols-3 gap-x-3 gap-y-2 border-t border-outline pt-2.5 text-xs">
+                    <div>
+                      <dt className="text-muted">Length</dt>
+                      <dd className="tnum mt-0.5 font-medium text-on-surface">
+                        {formatDistanceShort(climb.distanceMeters, unitSystem)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Gain</dt>
+                      <dd className="tnum mt-0.5 font-medium text-on-surface">
+                        {formatElevation(climb.elevationGainMeters, unitSystem)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">FIETS</dt>
+                      <dd className="tnum mt-0.5 font-medium text-on-surface">
+                        {climb.fiets.toFixed(1)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Avg grade</dt>
+                      <dd className="tnum mt-0.5 font-medium text-on-surface">
+                        {climb.averageGradientPercent.toFixed(1)}%
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Max grade</dt>
+                      <dd className="tnum mt-0.5 font-medium text-on-surface">
+                        {climb.maxGradientPercent.toFixed(1)}%
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">Time</dt>
+                      <dd className="tnum mt-0.5 font-medium text-on-surface">
+                        {climb.durationSeconds === null
+                          ? "—"
+                          : formatDuration(climb.durationSeconds)}
+                      </dd>
+                    </div>
+                  </dl>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-2 hidden overflow-x-auto rounded-2xl border border-outline md:block">
+            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+              <caption className="sr-only">
+                Climbs. Select a row to highlight it on the charts and map.
+              </caption>
+              <thead>
+                <tr className="bg-surface-container/60 text-xs font-medium text-muted">
+                  <th scope="col" className="w-12 px-4 py-3">
+                    #
+                  </th>
+                  <th scope="col" className="px-3 py-3">
+                    Climb
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-right">
+                    Length
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-right">
+                    Gain
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-right">
+                    Avg grade
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-right">
+                    Max grade
+                  </th>
+                  <th scope="col" className="px-3 py-3 text-right">
+                    FIETS
+                  </th>
+                  <th scope="col" className="px-3 py-3 pr-4 text-right">
+                    Time
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {climbs.map((climb, index) => {
+                  const selected = selectedIndex === index;
+                  const category = climbCategoryLabel(climb.category);
+                  return (
+                    <tr
+                      key={`${climb.startIndex}-${climb.endIndex}-${index}`}
+                      onClick={() =>
+                        onSelectClimb({
+                          index,
+                          startIndex: climb.startIndex,
+                          endIndex: climb.endIndex,
+                        })
+                      }
+                      className={cn(
+                        "border-t border-outline transition-colors",
+                        selected
+                          ? "bg-primary-container [&>td:first-child]:shadow-[inset_3px_0_0_0_var(--primary)]"
+                          : "cursor-pointer hover:bg-surface-muted/45",
+                      )}
+                    >
+                      <td className="tnum px-4 py-3 align-middle text-muted">
+                        {index + 1}
+                      </td>
+                      <th scope="row" className="px-3 py-3 align-middle font-normal">
+                        <button
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onSelectClimb({
+                              index,
+                              startIndex: climb.startIndex,
+                              endIndex: climb.endIndex,
+                            });
+                          }}
+                          className="flex flex-wrap items-center gap-2 rounded-sm text-left font-medium text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          <span>Climb {index + 1}</span>
+                          <ClimbCategoryBadge category={category} />
+                        </button>
+                        <span className="tnum mt-0.5 block text-xs text-muted">
+                          Starts at{" "}
+                          {formatDistanceShort(climb.startDistanceMeters, unitSystem)}
+                        </span>
+                      </th>
+                      <td className="tnum px-3 py-3 text-right align-middle text-on-surface">
+                        {formatDistanceShort(climb.distanceMeters, unitSystem)}
+                      </td>
+                      <td className="tnum px-3 py-3 text-right align-middle text-on-surface">
+                        {formatElevation(climb.elevationGainMeters, unitSystem)}
+                      </td>
+                      <td className="tnum px-3 py-3 text-right align-middle text-on-surface">
+                        {climb.averageGradientPercent.toFixed(1)}%
+                      </td>
+                      <td className="tnum px-3 py-3 text-right align-middle text-on-surface">
+                        {climb.maxGradientPercent.toFixed(1)}%
+                      </td>
+                      <td className="tnum px-3 py-3 text-right align-middle text-on-surface">
+                        {climb.fiets.toFixed(1)}
+                      </td>
+                      <td className="tnum px-3 py-3 pr-4 text-right align-middle text-on-surface">
+                        {climb.durationSeconds === null
+                          ? "—"
+                          : formatDuration(climb.durationSeconds)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );

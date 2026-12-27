@@ -87,10 +87,20 @@ export function WorkloadRatioChart({
   for (const point of points) {
     if (point.ratio !== null && point.ratio > maxRatio) maxRatio = point.ratio;
   }
-  const yMax = Math.max(
-    1.6,
-    Math.ceil(maxRatio * 1.15 * 2) / 2,
-  );
+  const roughMax = Math.max(1.6, maxRatio * 1.15);
+  const tickStep =
+    roughMax <= 2
+      ? 0.5
+      : roughMax <= 5
+        ? 1
+        : roughMax <= 10
+          ? 2
+          : Math.ceil(roughMax / 5);
+  const yMax = Math.ceil(roughMax / tickStep) * tickStep;
+  const yTicks: number[] = [];
+  for (let value = 0; value <= yMax + 1e-9; value += tickStep) {
+    yTicks.push(Number(value.toFixed(2)));
+  }
 
   return (
     <div className="summary-chart h-[260px] w-full sm:h-[280px]">
@@ -126,6 +136,7 @@ export function WorkloadRatioChart({
               `${value.toFixed(value % 1 === 0 ? 0 : 1)}×`
             }
             domain={[0, yMax]}
+            ticks={yTicks}
             allowDecimals
           />
           <ReferenceArea

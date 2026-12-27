@@ -35,11 +35,13 @@ export function ActivityMap({
   streams,
   cursorIndex,
   highlightRange,
+  highlightLabel = null,
   unitSystem,
 }: {
   streams: ActivityStreams;
   cursorIndex: number | null;
   highlightRange: [number, number] | null;
+  highlightLabel?: string | null;
   unitSystem: UnitSystem;
 }) {
   const route = useMemo(() => getRoutePoints(streams), [streams]);
@@ -83,6 +85,9 @@ export function ActivityMap({
   const highlightFrom = highlightRange ? highlightRange[0] : null;
   const highlightTo = highlightRange ? highlightRange[1] : null;
   const hasHighlight = highlightFrom !== null && highlightTo !== null;
+  const highlightText = highlightLabel
+    ? `${highlightLabel.charAt(0).toUpperCase()}${highlightLabel.slice(1)}`
+    : "Highlighted segment";
 
   useEffect(() => {
     if (!hasRoute) return;
@@ -379,9 +384,9 @@ export function ActivityMap({
       />
       {status === "ready" ? (
         <>
-          <div className="pointer-events-none absolute left-3 top-3 z-[500]">
+          <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex flex-wrap items-start justify-between gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface ${OVERLAY_SURFACE}`}
+              className={`pointer-events-none inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface ${OVERLAY_SURFACE}`}
             >
               <Route
                 aria-hidden="true"
@@ -390,7 +395,7 @@ export function ActivityMap({
               />
               <span
                 aria-hidden="true"
-                className="h-1 w-3.5 rounded-full"
+                className="h-1 w-3.5 shrink-0 rounded-full"
                 style={{
                   background: hasHighlight
                     ? "var(--chart-route-highlight)"
@@ -399,16 +404,16 @@ export function ActivityMap({
                       : "var(--chart-route)",
                 }}
               />
-              {hasHighlight
-                ? "Highlighted segment"
-                : colored
-                  ? `Colored by ${routeColorModeLabel(colored.mode).toLowerCase()}`
-                  : "Route"}
+              <span className="truncate">
+                {hasHighlight
+                  ? highlightText
+                  : colored
+                    ? `Colored by ${routeColorModeLabel(colored.mode).toLowerCase()}`
+                    : "Route"}
+              </span>
             </span>
-          </div>
-          <div className="absolute right-3 top-3 z-[500] flex max-w-[calc(100%-1.5rem)] flex-col items-end gap-2">
             <label
-              className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface ${OVERLAY_SURFACE}`}
+              className={`pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface ${OVERLAY_SURFACE}`}
             >
               <Palette
                 aria-hidden="true"
@@ -423,7 +428,7 @@ export function ActivityMap({
                     setColorMode(event.target.value as RouteColorMode)
                   }
                   aria-label="Color route by"
-                  className="cursor-pointer appearance-none rounded-sm bg-transparent pr-4 text-[0.7rem] font-medium text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="cursor-pointer appearance-none rounded-sm bg-transparent pr-4 text-[0.75rem] font-medium text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-[0.7rem]"
                 >
                   {colorOptions.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -437,39 +442,39 @@ export function ActivityMap({
                 />
               </span>
             </label>
-            {colored ? (
-              <div
-                className={`pointer-events-none rounded-xl border border-outline p-2.5 ${OVERLAY_SURFACE}`}
-              >
-                <p className="text-[0.65rem] font-semibold text-muted">
-                  {routeColorModeLabel(colored.mode)}
-                </p>
-                <ul className="mt-1.5 space-y-1">
-                  {colored.buckets.map((bucket) => (
-                    <li
-                      key={bucket.bucket}
-                      className="flex items-center gap-2 text-[0.68rem] leading-none text-on-surface"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="h-1.5 w-4 shrink-0 rounded-full"
-                        style={{
-                          background: `var(--zone-${bucket.bucket + 1})`,
-                        }}
-                      />
-                      <span className="tnum">
-                        {formatColoredRouteBucket(
-                          colored.mode,
-                          bucket,
-                          unitSystem,
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
           </div>
+          {colored ? (
+            <div
+              className={`pointer-events-none border-t border-outline p-3 sm:absolute sm:right-3 sm:top-14 sm:z-[500] sm:max-w-[220px] sm:rounded-xl sm:border sm:p-2.5 ${OVERLAY_SURFACE}`}
+            >
+              <p className="text-[0.65rem] font-semibold text-muted">
+                {routeColorModeLabel(colored.mode)}
+              </p>
+              <ul className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1.5 sm:block sm:space-y-1">
+                {colored.buckets.map((bucket) => (
+                  <li
+                    key={bucket.bucket}
+                    className="flex items-center gap-2 text-[0.68rem] leading-none text-on-surface"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-4 shrink-0 rounded-full"
+                      style={{
+                        background: `var(--zone-${bucket.bucket + 1})`,
+                      }}
+                    />
+                    <span className="tnum">
+                      {formatColoredRouteBucket(
+                        colored.mode,
+                        bucket,
+                        unitSystem,
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </>
       ) : null}
       {status === "loading" ? (
