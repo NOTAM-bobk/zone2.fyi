@@ -1,13 +1,31 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { readJsonBody } from "@/lib/account/route-helpers";
 import { jsonError } from "@/lib/http";
 import { isValidDateKey } from "@/lib/date-keys";
-import { proxyRateLimiter } from "@/lib/security/rate-limit";
+import {
+  proxyRateLimiter,
+  todoistWriteRateLimiter,
+} from "@/lib/security/rate-limit";
+import { isSameOriginRequest } from "@/lib/security/same-origin";
 import { readSessionFromCookies } from "@/lib/session-server";
-import { fetchTodoistTasks } from "@/lib/todoist/server";
+import { createTodoistTask, fetchTodoistTasks } from "@/lib/todoist/server";
 import { todoistProxyFailure } from "@/lib/todoist/errors";
-import { isTaskInRange } from "@/lib/todoist/tasks";
+import {
+  isTaskInRange,
+  todoistTaskCreateSchema,
+} from "@/lib/todoist/tasks";
 
 export const dynamic = "force-dynamic";
+
+function failureResponse(error: unknown): NextResponse {
+  const failure = todoistProxyFailure(error);
+  return jsonError(failure.status, failure.code, failure.message, {
+    headers:
+      failure.retryAfterSeconds !== undefined
+        ? { "Retry-After": String(failure.retryAfterSeconds) }
+        : undefined,
+  });
+}
 
 /** Tasks with a due date in the requested range, for the signed-in session. */
 export async function GET(request: NextRequest) {
@@ -48,12 +66,66 @@ export async function GET(request: NextRequest) {
     response.headers.set("Cache-Control", "no-store");
     return response;
   } catch (error) {
-    const failure = todoistProxyFailure(error);
-    return jsonError(failure.status, failure.code, failure.message, {
-      headers:
-        failure.retryAfterSeconds !== undefined
-          ? { "Retry-After": String(failure.retryAfterSeconds) }
-          : undefined,
+    return failureResponse(error);
+  }
+}
+
+/** Add one task to the athlete's Todoist Inbox. */
+export async function POST(request: NextRequest) {
+  if (!isSameOriginRequest(request)) {
+    return jsonError(403, "forbidden", "This request came from another site.");
+  }
+  const parsedBody = await readJsonBody(request, 8_192);
+  if (!parsedBody.ok) return parsedBody.response;
+  const parsed = todoistTaskCreateSchema.safeParse(parsedBody.body);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const field = typeof issue?.path[0] === "string" ? issue.path[0] : undefined;
+    return jsonError(
+      400,
+      "validation_error",
+      issue?.message ?? "Check the task details and try again.",
+      field ? { field } : undefined,
+    );
+  }
+
+  const session = await readSessionFromCookies();
+  if (!session) {
+    return jsonError(401, "unauthorized", "Sign in to add a Todoist task.");
+  }
+  if (session.demo) {
+    return jsonError(
+      403,
+      "demo_read_only",
+      "Demo mode is read-only. Connect your account to add Todoist tasks.",
+    );
+  }
+  if (!session.todoistApiKey) {
+    return jsonError(
+      401,
+      "reauth_required",
+      "Connect Todoist in Settings to add tasks.",
+    );
+  }
+
+  const limit = todoistWriteRateLimiter.check(`todoist:${session.sid}`);
+  if (!limit.allowed) {
+    return jsonError(
+      429,
+      "rate_limited",
+      "Too many task changes. Wait a minute, then try again.",
+      { headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+    );
+  }
+
+  try {
+    const task = await createTodoistTask(session.todoistApiKey, parsed.data, {
+      signal: request.signal,
     });
+    const response = NextResponse.json({ task });
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  } catch (error) {
+    return failureResponse(error);
   }
 }

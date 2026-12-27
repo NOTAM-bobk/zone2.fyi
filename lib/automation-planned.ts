@@ -76,6 +76,47 @@ export function buildPlannedEvent(
   return { ok: true, input: parsed.data };
 }
 
+export type PlannedTaskDetails = {
+  title: string;
+  notes: string;
+  dueDate: DateKey;
+};
+
+/**
+ * Task title and notes for connected task apps (Google Tasks, Todoist) when
+ * a planned automation adds a workout. Returns null for an invalid plan.
+ */
+export function plannedTaskDetails(
+  rule: PlannedRule,
+  day: DateKey,
+): PlannedTaskDetails | null {
+  const built = buildPlannedEvent(rule, day);
+  if (!built.ok) return null;
+  const input = built.input;
+  const lines: string[] = [];
+  const description = input.description?.trim();
+  if (description) lines.push(description);
+  const meta: string[] = [];
+  if (input.type) meta.push(`Sport: ${activityTypeLabel(input.type)}`);
+  if (input.plannedTimeSeconds && input.plannedTimeSeconds > 0) {
+    meta.push(`Duration: ${Math.round(input.plannedTimeSeconds / 60)} min`);
+  }
+  if (input.plannedDistanceMeters && input.plannedDistanceMeters > 0) {
+    const km = input.plannedDistanceMeters / 1_000;
+    meta.push(`Distance: ${km >= 10 ? km.toFixed(0) : km.toFixed(1)} km`);
+  }
+  if (input.plannedLoad && input.plannedLoad > 0) {
+    meta.push(`Planned load: ${Math.round(input.plannedLoad)}`);
+  }
+  if (meta.length > 0) lines.push(meta.join(" · "));
+  lines.push("Planned with zone2.fyi");
+  return {
+    title: input.name.trim().slice(0, 160),
+    notes: lines.join("\n").slice(0, 1_000),
+    dueDate: day,
+  };
+}
+
 /** True when a calendar event on the target day already matches the plan. */
 export function isMatchingPlannedEvent(
   event: CalendarEventSummary,

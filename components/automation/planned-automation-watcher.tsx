@@ -20,8 +20,12 @@ const VISIBLE_RECHECK_MS = 5 * 60_000;
  */
 export function PlannedAutomationWatcher({
   intervalsConnected,
+  googleTasksConnected = false,
+  todoistConnected = false,
 }: {
   intervalsConnected: boolean;
+  googleTasksConnected?: boolean;
+  todoistConnected?: boolean;
 }) {
   const { rules } = useAutomationRules();
   const queryClient = useQueryClient();
@@ -38,7 +42,10 @@ export function PlannedAutomationWatcher({
     if (!intervalsConnected || plannedRuleKey.length === 0) return;
     ensurePlannedBaselines(plannedRuleKey.split(","));
     const run = () => {
-      void runBrowserPlannedAutomations({ rules }).then((outcome) => {
+      void runBrowserPlannedAutomations({
+        rules,
+        taskOutputs: { googleTasks: googleTasksConnected, todoist: todoistConnected },
+      }).then((outcome) => {
         if (outcome.created.length > 0) {
           void queryClient.invalidateQueries({ queryKey: ["calendar"] });
         }
@@ -59,7 +66,14 @@ export function PlannedAutomationWatcher({
       window.removeEventListener("online", run);
       window.clearInterval(timer);
     };
-  }, [intervalsConnected, plannedRuleKey, rules, queryClient]);
+  }, [
+    intervalsConnected,
+    plannedRuleKey,
+    rules,
+    queryClient,
+    googleTasksConnected,
+    todoistConnected,
+  ]);
 
   return null;
 }

@@ -8,6 +8,8 @@ import {
   Check,
   CircleSlash,
   Footprints,
+  ListChecks,
+  ListTodo,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -67,6 +69,8 @@ const OUTPUT_ICONS: Record<AutomationOutputId, LucideIcon> = {
   zone2: CalendarDays,
   strava: Footprints,
   googleCalendar: CalendarCheck,
+  googleTasks: ListChecks,
+  todoist: ListTodo,
   intervals: Activity,
 };
 
@@ -1147,7 +1151,10 @@ export function RuleEditor({
                 Connect{" "}
                 {missingOutputs
                   .map((id) => automationOutputOption(id).label)
-                  .join(" and ")}{" "}
+                  .reduce((text, label, index, list) => {
+                    if (index === 0) return label;
+                    return `${text}${index === list.length - 1 ? " and " : ", "}${label}`;
+                  }, "")}{" "}
                 in Settings to send results there. The rule stays saved.
               </span>
             </p>

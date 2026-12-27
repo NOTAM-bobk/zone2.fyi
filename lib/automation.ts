@@ -226,6 +226,8 @@ export const automationRuleSchema = z
         zone2: z.boolean().optional(),
         strava: z.boolean().optional(),
         googleCalendar: z.boolean().optional(),
+        googleTasks: z.boolean().optional(),
+        todoist: z.boolean().optional(),
         intervals: z.boolean().optional(),
       })
       .strict()
@@ -843,6 +845,8 @@ export const AUTOMATION_OUTPUT_IDS = [
   "zone2",
   "strava",
   "googleCalendar",
+  "googleTasks",
+  "todoist",
   "intervals",
 ] as const;
 
@@ -867,6 +871,16 @@ export const AUTOMATION_OUTPUT_OPTIONS: readonly {
     id: "googleCalendar",
     label: "Google Calendar",
     description: "Copies of planned workouts and races.",
+  },
+  {
+    id: "googleTasks",
+    label: "Google Tasks",
+    description: "Planned sessions added as tasks due on their day.",
+  },
+  {
+    id: "todoist",
+    label: "Todoist",
+    description: "Planned sessions added as Todoist tasks due on their day.",
   },
   {
     id: "intervals",
@@ -913,6 +927,9 @@ export function ruleOutputIds(rule: {
   }
   if (repeat && a.addPlanned && enabled("googleCalendar"))
     ids.push("googleCalendar");
+  if (repeat && a.addPlanned && enabled("googleTasks"))
+    ids.push("googleTasks");
+  if (repeat && a.addPlanned && enabled("todoist")) ids.push("todoist");
   if (
     ((activity &&
       (hasAiActions(a) || a.markCommute || a.markTrainer || a.changeType)) ||

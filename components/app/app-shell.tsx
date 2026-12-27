@@ -401,7 +401,11 @@ export function AppShell({
         enabled={providers.intervals || providers.garmin}
       />
       {providers.intervals && !demo ? (
-        <PlannedAutomationWatcher intervalsConnected />
+        <PlannedAutomationWatcher
+          intervalsConnected
+          googleTasksConnected={providers.googleTasks}
+          todoistConnected={providers.todoist}
+        />
       ) : null}
       {providers.strava && stravaSession ? (
         <StravaAutomationWatcher

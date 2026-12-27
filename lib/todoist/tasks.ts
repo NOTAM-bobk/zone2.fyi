@@ -32,6 +32,41 @@ const todoistTaskSchema = z.object({
   due: todoistDueSchema.optional().nullable(),
 });
 
+/** Validate one created or returned Todoist task. */
+export function parseTodoistTask(raw: unknown): TodoistTask | null {
+  const parsed = todoistTaskSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  const { dueDate, dueTime } = parseDue(parsed.data.due);
+  return {
+    id: String(parsed.data.id),
+    content: parsed.data.content.trim(),
+    description: parsed.data.description?.trim() || null,
+    dueDate,
+    dueTime,
+  };
+}
+
+export const todoistTaskCreateSchema = z
+  .object({
+    content: z
+      .string()
+      .trim()
+      .min(1, "Add a title for the task.")
+      .max(200, "Keep the title to 200 characters or fewer."),
+    dueDate: z
+      .string()
+      .trim()
+      .refine((value) => isValidDateKey(value), "Choose a valid date."),
+    description: z
+      .string()
+      .trim()
+      .max(1_000, "Keep the notes to 1,000 characters or fewer.")
+      .optional(),
+  })
+  .strict();
+
+export type TodoistTaskCreateInput = z.infer<typeof todoistTaskCreateSchema>;
+
 const todoistPageSchema = z.object({
   results: z.array(z.unknown()),
   next_cursor: z.string().nullable().optional(),

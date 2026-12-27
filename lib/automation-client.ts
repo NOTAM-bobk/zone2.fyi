@@ -8,6 +8,7 @@ import {
   isMatchingPlannedEvent,
   isPlannedRule,
   plannedActivityDay,
+  plannedTaskDetails,
   type PlannedActivityRecord,
   type PlannedRule,
 } from "@/lib/automation-planned";
@@ -191,11 +192,72 @@ export type PlannedRunOutcome = {
 
 let inFlightRun: Promise<PlannedRunOutcome> | null = null;
 
+export type PlannedTaskOutputs = {
+  googleTasks: boolean;
+  todoist: boolean;
+};
+
 export type RunPlannedAutomationsInput = {
   rules: readonly AutomationRule[];
   /** Manual runs skip the automatic throttle. */
   manual?: boolean;
+  /** Connected task apps that a planned rule can send the workout to. */
+  taskOutputs?: PlannedTaskOutputs;
 };
+
+/** Add the planned session to connected task apps when the rule allows it. */
+async function deliverPlannedTasks(
+  rule: PlannedRule,
+  day: string,
+  taskOutputs: PlannedTaskOutputs | undefined,
+): Promise<string[]> {
+  if (!taskOutputs) return [];
+  const details = plannedTaskDetails(rule, day);
+  if (!details) return [];
+  const outputs = rule.outputs ?? {};
+  const errors: string[] = [];
+  if (outputs.googleTasks !== false && taskOutputs.googleTasks) {
+    try {
+      await apiJson("/api/google/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          title: details.title,
+          dueDate: details.dueDate,
+          notes: details.notes,
+        }),
+      });
+    } catch (error) {
+      errors.push(
+        `${rule.name}: ${
+          error instanceof ApiClientError
+            ? error.message
+            : "Could not add the Google Task."
+        }`,
+      );
+    }
+  }
+  if (outputs.todoist !== false && taskOutputs.todoist) {
+    try {
+      await apiJson("/api/todoist/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          content: details.title,
+          dueDate: details.dueDate,
+          description: details.notes,
+        }),
+      });
+    } catch (error) {
+      errors.push(
+        `${rule.name}: ${
+          error instanceof ApiClientError
+            ? error.message
+            : "Could not add the Todoist task."
+        }`,
+      );
+    }
+  }
+  return errors;
+}
 
 /** Add planned workouts for due repeat rules. Safe to call often. */
 export function runBrowserPlannedAutomations(
@@ -300,6 +362,8 @@ async function executePlannedRun(
           body: JSON.stringify(built.input),
         },
       );
+
+      errors.push(...(await deliverPlannedTasks(rule, day, input.taskOutputs)));
 
       const record: PlannedActivityRecord = {
         id: `${rule.id}-${dueAt}`,

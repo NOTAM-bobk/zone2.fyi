@@ -503,13 +503,24 @@ describe("automation outputs and if/then summary", () => {
     expect(ruleOutputIds(ruleFrom("plan-tempo-run"))).toEqual([
       "zone2",
       "googleCalendar",
+      "googleTasks",
+      "todoist",
       "intervals",
     ]);
     expect(formatRuleOutputs(ruleFrom("plan-tempo-run"))).toEqual([
       "Zone2 calendar",
       "Google Calendar",
+      "Google Tasks",
+      "Todoist",
       "intervals.icu",
     ]);
+    // A saved output toggle removes the destination from the rule.
+    expect(
+      ruleOutputIds({
+        ...ruleFrom("plan-tempo-run"),
+        outputs: { googleTasks: false, todoist: false },
+      }),
+    ).toEqual(["zone2", "googleCalendar", "intervals"]);
   });
 
   it("covers switch-type rules on Strava and intervals.icu", () => {

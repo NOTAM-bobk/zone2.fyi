@@ -1,4 +1,9 @@
-import { parseTodoistTasks, type TodoistTask } from "./tasks";
+import {
+  parseTodoistTask,
+  parseTodoistTasks,
+  type TodoistTask,
+  type TodoistTaskCreateInput,
+} from "./tasks";
 
 export const DEFAULT_TODOIST_API_BASE = "https://api.todoist.com";
 const TODOIST_API_VERSION = "/api/v1";
@@ -50,22 +55,28 @@ function parseRetryAfterMs(value: string | null): number | null {
   return null;
 }
 
-async function todoistGet(
+async function todoistRequest(
   path: string,
   token: string,
-  options: RequestOptions = {},
+  options: RequestOptions & {
+    method?: "GET" | "POST";
+    body?: unknown;
+  } = {},
 ): Promise<unknown> {
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const signal = options.signal ?? AbortSignal.timeout(timeoutMs);
+  const { method = "GET", body, ...requestOptions } = options;
+  const fetchImpl = requestOptions.fetchImpl ?? fetch;
+  const timeoutMs = requestOptions.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const signal = requestOptions.signal ?? AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await fetchImpl(`${apiBase()}${TODOIST_API_VERSION}${path}`, {
-      method: "GET",
+      method,
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
+        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
       signal,
     });
@@ -107,7 +118,7 @@ export async function validateTodoistConnection(
   token: string,
   options: RequestOptions = {},
 ): Promise<void> {
-  await todoistGet("/tasks?limit=1", token, options);
+  await todoistRequest("/tasks?limit=1", token, options);
 }
 
 /** Active tasks with a due date, newest first page by page. */
@@ -123,7 +134,7 @@ export async function fetchTodoistTasks(
     const query = cursor
       ? `?limit=200&cursor=${encodeURIComponent(cursor)}`
       : "?limit=200";
-    const payload = await todoistGet(`/tasks${query}`, token, options);
+    const payload = await todoistRequest(`/tasks${query}`, token, options);
     const parsed = parseTodoistTasks(payload);
     tasks.push(...parsed.tasks);
     cursor = parsed.nextCursor;
@@ -131,4 +142,26 @@ export async function fetchTodoistTasks(
   }
 
   return tasks;
+}
+
+/** Add a task with a due date to the athlete's Todoist Inbox. */
+export async function createTodoistTask(
+  token: string,
+  input: TodoistTaskCreateInput,
+  options: RequestOptions = {},
+): Promise<TodoistTask> {
+  const description = input.description?.trim();
+  const body: Record<string, unknown> = {
+    content: input.content,
+    due_date: input.dueDate,
+  };
+  if (description) body.description = description;
+  const payload = await todoistRequest("/tasks", token, {
+    ...options,
+    method: "POST",
+    body,
+  });
+  const task = parseTodoistTask(payload);
+  if (!task) throw new TodoistRequestError("invalid_response", 200);
+  return task;
 }

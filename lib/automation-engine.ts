@@ -13,6 +13,7 @@ import {
   isMatchingPlannedEvent,
   isPlannedRule,
   plannedActivityDay,
+  plannedTaskDetails,
   type PlannedActivityRecord,
   type PlannedRule,
 } from "@/lib/automation-planned";
@@ -21,11 +22,20 @@ import {
   dateKeyFromDateTime,
   type DateKey,
 } from "@/lib/date-keys";
+import { googleProxyFailure } from "@/lib/google/errors";
+import { createGoogleTask } from "@/lib/google/server";
+import {
+  ensureGoogleAccessToken,
+  getGoogleConnection,
+  getGoogleTaskListId,
+} from "@/lib/google/session";
 import {
   IntervalsRequestError,
   intervalsGet,
   intervalsWrite,
 } from "@/lib/intervals/server";
+import { todoistProxyFailure } from "@/lib/todoist/errors";
+import { createTodoistTask } from "@/lib/todoist/server";
 import { toPublicEvent, toPublicEvents } from "@/lib/intervals/sanitize";
 import type { SessionPayload } from "@/lib/session";
 import { toUpstreamEventPayload } from "@/lib/planning";
@@ -1094,6 +1104,73 @@ function plannedFailureMessage(error: unknown): string {
 }
 
 /**
+ * Send a new planned session to connected task apps (Google Tasks and
+ * Todoist) when the rule allows it. Failures are collected, not thrown, so
+ * the planned workout still lands on the calendar.
+ */
+async function deliverPlannedTaskOutputs(input: {
+  session: SessionPayload;
+  rule: PlannedRule;
+  day: DateKey;
+  signal?: AbortSignal;
+}): Promise<{ session: SessionPayload; errors: string[] }> {
+  const details = plannedTaskDetails(input.rule, input.day);
+  if (!details) return { session: input.session, errors: [] };
+  const outputs = input.rule.outputs ?? {};
+  const errors: string[] = [];
+  let session = input.session;
+
+  if (outputs.googleTasks !== false && getGoogleConnection(session, "tasks")) {
+    try {
+      const { accessToken, refreshed } = await ensureGoogleAccessToken(
+        session,
+        "tasks",
+      );
+      if (refreshed) {
+        session = {
+          ...session,
+          googleTasksAccessToken: refreshed.accessToken,
+          googleTasksRefreshToken: refreshed.refreshToken,
+          googleTasksExpiresAt: refreshed.expiresAt,
+        };
+      }
+      await createGoogleTask(
+        accessToken,
+        {
+          title: details.title,
+          dueDate: details.dueDate,
+          notes: details.notes,
+        },
+        {
+          taskListId: getGoogleTaskListId(session) ?? undefined,
+          signal: input.signal,
+        },
+      );
+    } catch (error) {
+      errors.push(`${input.rule.name}: ${googleProxyFailure(error).message}`);
+    }
+  }
+
+  if (outputs.todoist !== false && session.todoistApiKey && !session.demo) {
+    try {
+      await createTodoistTask(
+        session.todoistApiKey,
+        {
+          content: details.title,
+          dueDate: details.dueDate,
+          description: details.notes,
+        },
+        { signal: input.signal },
+      );
+    } catch (error) {
+      errors.push(`${input.rule.name}: ${todoistProxyFailure(error).message}`);
+    }
+  }
+
+  return { session, errors };
+}
+
+/**
  * Add planned workouts for repeat rules whose weekly or monthly slot passed
  * since the last run. Existing events with the same name on the target day
  * are left alone, so the browser runner and the server never duplicate a
@@ -1107,6 +1184,7 @@ export async function runDuePlannedActivities(input: {
   signal?: AbortSignal;
 }): Promise<{
   state: AutomationServerState;
+  session: SessionPayload;
   created: PlannedActivityRecord[];
   errors: string[];
   /** True when intervals.icu rejected the stored key. */
@@ -1119,18 +1197,20 @@ export async function runDuePlannedActivities(input: {
   if (plannedRules.length === 0 || !hasIntervalsAccount(input.session)) {
     return {
       state: input.state,
+      session: input.session,
       created: [],
       errors: [],
       providerRejected: false,
     };
   }
 
-  const session = input.session;
+  const connectedSession = input.session;
+  let session: SessionPayload = connectedSession;
   let state = input.state;
   const created: PlannedActivityRecord[] = [];
   const errors: string[] = [];
   const baselines: Record<string, number> = { ...state.plannedBaselines };
-  const athleteBase = `/athlete/${encodeURIComponent(session.athleteId)}/events`;
+  const athleteBase = `/athlete/${encodeURIComponent(connectedSession.athleteId)}/events`;
   let providerRejected = false;
 
   for (const rule of plannedRules) {
@@ -1156,7 +1236,7 @@ export async function runDuePlannedActivities(input: {
     }
 
     try {
-      const rawEvents = await intervalsGet(athleteBase, session.apiKey, {
+      const rawEvents = await intervalsGet(athleteBase, connectedSession.apiKey, {
         query: { oldest: day, newest: day },
         signal: input.signal,
       });
@@ -1170,7 +1250,7 @@ export async function runDuePlannedActivities(input: {
       const rawCreated = await intervalsWrite(
         "POST",
         athleteBase,
-        session.apiKey,
+        connectedSession.apiKey,
         {
           query: { upsertOnUid: "false" },
           body: toUpstreamEventPayload(built.input, "create"),
@@ -1206,6 +1286,15 @@ export async function runDuePlannedActivities(input: {
         lastRunAt: record.createdAt,
       };
       baselines[rule.id] = nowMs;
+
+      const delivery = await deliverPlannedTaskOutputs({
+        session,
+        rule,
+        day,
+        signal: input.signal,
+      });
+      session = delivery.session;
+      errors.push(...delivery.errors);
     } catch (error) {
       if (
         error instanceof IntervalsRequestError &&
@@ -1219,7 +1308,7 @@ export async function runDuePlannedActivities(input: {
   }
 
   state = { ...state, plannedBaselines: baselines };
-  return { state, created, errors, providerRejected };
+  return { state, session, created, errors, providerRejected };
 }
 
 /**
@@ -1322,6 +1411,7 @@ export async function runScheduledAutomations(input: {
         signal: input.signal,
       });
       state = planned.state;
+      session = planned.session;
       createdPlanned = planned.created;
       errors.push(...planned.errors);
       if (planned.providerRejected) dropProviders.push("intervals");
