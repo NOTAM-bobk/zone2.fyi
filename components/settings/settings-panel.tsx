@@ -22,6 +22,7 @@ import {
   ExternalLink,
   Footprints,
   HeartPulse,
+  KeyRound,
   Link2,
   ListChecks,
   ListTodo,
@@ -41,6 +42,7 @@ import {
   ACTIVITY_VISIBILITY_OPTIONS,
   type ActivityVisibility,
 } from "@/lib/activity-visibility";
+import { ApiSettings } from "@/components/settings/api-settings";
 import { AppSupportSettings } from "@/components/settings/app-support-settings";
 import { BillingSettings } from "@/components/settings/billing-settings";
 import { ConnectionKeySettings } from "@/components/settings/connection-key-settings";
@@ -209,6 +211,7 @@ type SectionId =
   | "account"
   | "billing"
   | "connections"
+  | "api"
   | "notifications"
   | "appearance"
   | "calendar"
@@ -243,6 +246,13 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         icon: Link2,
         keywords:
           "intervals.icu garmin connect strava mcp todoist google tasks calendar ai coach key token upload add activity sources wearable",
+      },
+      {
+        id: "api",
+        label: "API & developers",
+        icon: KeyRound,
+        keywords:
+          "api key keys token oauth developer developers apps third-party public api access integrations",
       },
       {
         id: "notifications",
@@ -1215,6 +1225,9 @@ export function SettingsPanel({
             </SettingsGroup>
           </>
         );
+
+      case "api":
+        return <ApiSettings account={account} readOnly={readOnly} />;
 
       case "notifications":
         return <NotificationSettings />;

@@ -90,6 +90,24 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // OAuth discovery metadata lives in route handlers under /api/oauth/metadata
+  // and is served from the standard well-known paths.
+  async rewrites() {
+    return [
+      {
+        source: "/.well-known/oauth-authorization-server",
+        destination: "/api/oauth/metadata/authorization-server",
+      },
+      {
+        source: "/.well-known/oauth-protected-resource",
+        destination: "/api/oauth/metadata/protected-resource",
+      },
+      {
+        source: "/.well-known/oauth-protected-resource/api/v1",
+        destination: "/api/oauth/metadata/protected-resource",
+      },
+    ];
+  },
   async headers() {
     return [
       {

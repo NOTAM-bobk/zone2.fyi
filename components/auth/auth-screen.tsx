@@ -145,14 +145,20 @@ export function AuthScreen({
   googleEnabled,
   accountsReady,
   initialError,
+  nextPath = null,
 }: {
   mode: AuthMode;
   googleEnabled: boolean;
   accountsReady: boolean;
   initialError?: string | null;
+  /** Same-site path to open after sign-in, such as an OAuth consent page. */
+  nextPath?: string | null;
 }) {
   const isSignup = mode === "signup";
-  const otherHref = isSignup ? "/login" : "/signup";
+  const otherBase = isSignup ? "/login" : "/signup";
+  const otherHref = nextPath
+    ? `${otherBase}?next=${encodeURIComponent(nextPath)}`
+    : otherBase;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -164,7 +170,7 @@ export function AuthScreen({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const busy = pending !== null;
 
-  const homeAfterAuth = isSignup ? "/onboarding" : "/settings";
+  const homeAfterAuth = nextPath ?? (isSignup ? "/onboarding" : "/settings");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -240,7 +246,7 @@ export function AuthScreen({
         callbackURL: homeAfterAuth,
         // New Google accounts start with the short onboarding flow, and
         // cancelled or failed Google sign-ins return to this page with a note.
-        newUserCallbackURL: "/onboarding",
+        newUserCallbackURL: nextPath ?? "/onboarding",
         errorCallbackURL: isSignup ? "/signup" : "/login",
       });
       if (result?.error) {
