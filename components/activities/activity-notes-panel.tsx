@@ -104,17 +104,17 @@ export function ActivityNotesPanel({
   return (
     <section
       aria-labelledby="activity-notes-heading"
-      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5"
+      className="rounded-2xl surface-3d p-6 shadow-panel"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h2
             id="activity-notes-heading"
-            className="display-title text-[1.35rem] text-on-surface"
+            className="display-title text-2xl leading-tight text-on-surface"
           >
             Notes
           </h2>
-          <p className="mt-0.5 text-xs leading-relaxed text-muted">
+          <p className="mt-1 text-xs leading-relaxed text-muted">
             How did this session feel? Add a note for yourself or your coach.
           </p>
         </div>
@@ -132,13 +132,13 @@ export function ActivityNotesPanel({
         <div
           aria-busy="true"
           aria-label="Loading note"
-          className="mt-4 space-y-3"
+          className="mt-6 space-y-2"
         >
           <span className="skeleton block h-28 w-full rounded-xl" />
           <span className="skeleton block h-9 w-44 rounded-full" />
         </div>
       ) : noteQuery.isError ? (
-        <div className="mt-4 space-y-3">
+        <div className="mt-6 space-y-2">
           <InlineAlert tone="error">
             {noteQuery.error.message}
           </InlineAlert>
@@ -152,7 +152,7 @@ export function ActivityNotesPanel({
           </Button>
         </div>
       ) : (
-        <div className="mt-4 space-y-4">
+        <div className="mt-6 space-y-4">
           {disabled ? (
             <InlineAlert tone="info">
               {readOnly
@@ -162,36 +162,36 @@ export function ActivityNotesPanel({
           ) : null}
 
           {coachNotes.length > 0 ? (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <h3 className="text-xs font-medium text-on-surface">
                 From your coach
               </h3>
               {coachNotes.map((coachNote, index) => (
                 <article
                   key={`${coachNote.coachName}-${coachNote.updatedAt}-${index}`}
-                  className="rounded-xl border border-[color-mix(in_oklab,var(--primary)_28%,transparent)] bg-primary-container/25 px-3.5 py-3"
+                  className="rounded-xl border border-[color-mix(in_oklab,var(--primary)_28%,transparent)] bg-primary-container/25 p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-on-surface">
+                    <p className="inline-flex items-center gap-2 text-xs font-semibold text-on-surface">
                       <MessageSquare
                         aria-hidden="true"
-                        className="size-3.5 shrink-0 text-primary"
+                        className="size-4 shrink-0 text-primary"
                         strokeWidth={1.9}
                       />
                       {coachNote.coachName}
                       {coachNote.readAt ? null : (
-                        <span className="rounded-full bg-primary px-1.5 py-0.5 text-[0.62rem] font-medium leading-none text-on-primary">
+                        <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium leading-none text-on-primary">
                           New
                         </span>
                       )}
                     </p>
                     {coachNote.updatedAt ? (
-                      <span className="tnum text-[0.68rem] text-muted">
+                      <span className="tnum text-xs text-muted">
                         {coachNote.updatedAt.slice(0, 10)}
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-1.5 whitespace-pre-line break-words text-sm leading-relaxed text-on-surface">
+                  <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-on-surface">
                     {coachNote.note}
                   </p>
                 </article>
@@ -217,9 +217,9 @@ export function ActivityNotesPanel({
               rows={8}
               disabled={disabled}
               placeholder="Legs felt strong. Kept the pace easy and steady."
-              className={inputClassName(false, "mt-1.5 min-h-32 w-full py-2 text-sm")}
+              className={inputClassName(false, "mt-2 h-auto min-h-32 w-full py-2 text-sm")}
             />
-            <p className="tnum mt-1 text-right text-[0.68rem] text-muted">
+            <p className="tnum mt-1 text-right text-xs text-muted">
               {note.length.toLocaleString("en-US")} /{" "}
               {ACTIVITY_NOTE_MAX_LENGTH.toLocaleString("en-US")}
             </p>
@@ -242,9 +242,9 @@ export function ActivityNotesPanel({
               }}
               labelledBy="activity-note-visibility-label"
               disabled={disabled}
-              className="mt-1.5"
+              className="mt-2"
             />
-            <p className="mt-1.5 text-xs leading-relaxed text-muted">
+            <p className="mt-2 text-xs leading-relaxed text-muted">
               {visibility === "coach"
                 ? "Your coach can read this note on your athlete page. Other people never see it."
                 : "Only you can see this note."}
@@ -255,11 +255,11 @@ export function ActivityNotesPanel({
           {savedMessage ? (
             <p
               role="status"
-              className="flex items-start gap-1.5 text-xs font-medium text-secondary"
+              className="flex items-start gap-2 text-xs font-medium text-secondary"
             >
               <Check
                 aria-hidden="true"
-                className="mt-0.5 size-3.5 shrink-0"
+                className="mt-0.5 size-4 shrink-0"
                 strokeWidth={2.2}
               />
               <span className="min-w-0 break-words">{savedMessage}</span>
@@ -276,10 +276,10 @@ export function ActivityNotesPanel({
               {saveNote.isPending ? (
                 <LoaderCircle
                   aria-hidden="true"
-                  className="size-3.5 animate-spin motion-reduce:animate-none"
+                  className="size-4 animate-spin motion-reduce:animate-none"
                 />
               ) : (
-                <Save aria-hidden="true" className="size-3.5" strokeWidth={1.9} />
+                <Save aria-hidden="true" className="size-4" strokeWidth={1.9} />
               )}
               {saveNote.isPending ? "Saving..." : "Save note"}
             </Button>

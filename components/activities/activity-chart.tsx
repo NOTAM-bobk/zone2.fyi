@@ -942,7 +942,7 @@ export function ActivityChart({
 
   if (!hasEnoughData) {
     return (
-      <div className="rounded-2xl border border-dashed border-outline px-4 py-6 text-sm text-muted">
+      <div className="rounded-2xl border border-dashed border-outline p-6 text-sm text-muted">
         Not enough stream data to draw charts for this activity.
       </div>
     );
@@ -950,7 +950,7 @@ export function ActivityChart({
 
   if (panels.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-outline px-4 py-6 text-sm text-muted">
+      <div className="rounded-2xl border border-dashed border-outline p-6 text-sm text-muted">
         No chartable stream metrics were recorded for this activity.
       </div>
     );
@@ -963,8 +963,8 @@ export function ActivityChart({
 
   return (
     <div ref={containerRef} className="activity-chart">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           {xDistance ? (
             <div className="flex items-center gap-2">
               <span
@@ -983,7 +983,7 @@ export function ActivityChart({
             </div>
           ) : null}
           {highlightLabel && onClearHighlight ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-container py-1 pl-3 pr-1.5 text-xs font-semibold text-on-primary-container">
+            <span className="inline-flex items-center gap-2 rounded-full bg-primary-container py-1 pl-4 pr-2 text-xs font-semibold text-on-primary-container">
               Highlighting {highlightLabel}
               <button
                 type="button"
@@ -991,7 +991,7 @@ export function ActivityChart({
                 aria-label="Clear highlight"
                 className="relative grid size-6 place-items-center rounded-full transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-primary/15"
               >
-                <X aria-hidden="true" className="size-3.5" />
+                <X aria-hidden="true" className="size-4" />
               </button>
             </span>
           ) : null}
@@ -1000,9 +1000,9 @@ export function ActivityChart({
           type="button"
           onClick={() => applyZoom(null)}
           disabled={!zoom}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-45"
+          className="inline-flex h-9 items-center gap-2 rounded-xl border border-outline-strong bg-surface px-4 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-45"
         >
-          <RotateCcw aria-hidden="true" className="size-3.5" />
+          <RotateCcw aria-hidden="true" className="size-4" />
           Reset zoom
         </button>
       </div>
@@ -1016,11 +1016,11 @@ export function ActivityChart({
         role="status"
         aria-live="polite"
         aria-label="Values at cursor"
-        className="sticky top-4 z-20 mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-outline/70 bg-surface/95 px-4 py-3 shadow-sm backdrop-blur-md"
+        className="sticky top-4 z-20 mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-outline/70 bg-surface/95 px-4 py-2 shadow-sm backdrop-blur-md"
       >
         {activeIndex !== null ? (
           <>
-            <span className="inline-flex items-baseline gap-1.5">
+            <span className="inline-flex items-baseline gap-2">
               <span className="text-xs font-medium text-muted">
                 Time
               </span>
@@ -1029,7 +1029,7 @@ export function ActivityChart({
               </span>
             </span>
             {readoutDistance ? (
-              <span className="inline-flex items-baseline gap-1.5">
+              <span className="inline-flex items-baseline gap-2">
                 <span className="text-xs font-medium text-muted">
                   Distance
                 </span>
@@ -1041,7 +1041,7 @@ export function ActivityChart({
             {panels.map((panel) => (
               <span
                 key={panel.id}
-                className="inline-flex items-baseline gap-1.5"
+                className="inline-flex items-baseline gap-2"
               >
                 <span
                   aria-hidden="true"

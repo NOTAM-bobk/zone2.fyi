@@ -19,6 +19,8 @@ export const TOOL_IDS = [
   "band",
   "calories",
   "patterns",
+  "file-convert",
+  "activity-file",
 ] as const;
 
 export type ToolId = (typeof TOOL_IDS)[number];

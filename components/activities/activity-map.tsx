@@ -362,9 +362,9 @@ export function ActivityMap({
 
   if (!hasRoute) {
     return (
-      <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-outline bg-surface-muted/60 px-5 py-8 text-center">
+      <div className="flex min-h-56 flex-col items-center justify-center rounded-2xl border border-dashed border-outline bg-surface-muted/60 px-6 py-8 text-center">
         <MapPin aria-hidden="true" className="size-6 text-muted" />
-        <p className="mt-3 text-sm font-semibold text-on-surface">
+        <p className="mt-4 text-sm font-semibold text-on-surface">
           No GPS route recorded
         </p>
         <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted">
@@ -380,22 +380,22 @@ export function ActivityMap({
         ref={containerRef}
         role="region"
         aria-label="Route map"
-        className="h-[320px] w-full sm:h-[380px]"
+        className="h-80 w-full sm:h-96"
       />
       {status === "ready" ? (
         <>
-          <div className="pointer-events-none absolute inset-x-3 top-3 z-[500] flex flex-wrap items-start justify-between gap-2">
+          <div className="pointer-events-none absolute inset-x-4 top-4 z-[500] flex flex-wrap items-start justify-between gap-2">
             <span
-              className={`pointer-events-none inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface ${OVERLAY_SURFACE}`}
+              className={`pointer-events-none inline-flex min-w-0 max-w-full items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-on-surface ${OVERLAY_SURFACE}`}
             >
               <Route
                 aria-hidden="true"
-                className="size-3.5 shrink-0 text-muted"
+                className="size-4 shrink-0 text-muted"
                 strokeWidth={1.8}
               />
               <span
                 aria-hidden="true"
-                className="h-1 w-3.5 shrink-0 rounded-full"
+                className="h-1 w-4 shrink-0 rounded-full"
                 style={{
                   background: hasHighlight
                     ? "var(--chart-route-highlight)"
@@ -413,11 +413,11 @@ export function ActivityMap({
               </span>
             </span>
             <label
-              className={`pointer-events-auto inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface ${OVERLAY_SURFACE}`}
+              className={`pointer-events-auto inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-on-surface ${OVERLAY_SURFACE}`}
             >
               <Palette
                 aria-hidden="true"
-                className="size-3.5 shrink-0 text-muted"
+                className="size-4 shrink-0 text-muted"
                 strokeWidth={1.8}
               />
               <span className="sr-only">Color route by</span>
@@ -428,7 +428,7 @@ export function ActivityMap({
                     setColorMode(event.target.value as RouteColorMode)
                   }
                   aria-label="Color route by"
-                  className="cursor-pointer appearance-none rounded-sm bg-transparent pr-4 text-[0.75rem] font-medium text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-[0.7rem]"
+                  className="cursor-pointer appearance-none rounded-sm bg-transparent pr-4 text-xs font-medium text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {colorOptions.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -438,27 +438,27 @@ export function ActivityMap({
                 </select>
                 <ChevronDown
                   aria-hidden="true"
-                  className="pointer-events-none absolute right-0 size-3 text-muted"
+                  className="pointer-events-none absolute right-0 size-4 text-muted"
                 />
               </span>
             </label>
           </div>
           {colored ? (
             <div
-              className={`pointer-events-none border-t border-outline p-3 sm:absolute sm:right-3 sm:top-14 sm:z-[500] sm:max-w-[220px] sm:rounded-xl sm:border sm:p-2.5 ${OVERLAY_SURFACE}`}
+              className={`pointer-events-none border-t border-outline p-4 sm:absolute sm:right-4 sm:top-14 sm:z-[400] sm:max-w-[220px] sm:rounded-xl sm:border sm:p-4 ${OVERLAY_SURFACE}`}
             >
-              <p className="text-[0.65rem] font-semibold text-muted">
+              <p className="text-xs font-medium text-muted">
                 {routeColorModeLabel(colored.mode)}
               </p>
-              <ul className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1.5 sm:block sm:space-y-1">
+              <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:block sm:space-y-1">
                 {colored.buckets.map((bucket) => (
                   <li
                     key={bucket.bucket}
-                    className="flex items-center gap-2 text-[0.68rem] leading-none text-on-surface"
+                    className="flex items-center gap-2 text-xs leading-none text-on-surface"
                   >
                     <span
                       aria-hidden="true"
-                      className="h-1.5 w-4 shrink-0 rounded-full"
+                      className="h-2 w-4 shrink-0 rounded-full"
                       style={{
                         background: `var(--zone-${bucket.bucket + 1})`,
                       }}
@@ -490,7 +490,7 @@ export function ActivityMap({
         </div>
       ) : null}
       {status === "error" ? (
-        <div className="absolute inset-0 z-[900] grid place-items-center bg-surface-container/90 px-5 text-center">
+        <div className="absolute inset-0 z-[900] grid place-items-center bg-surface-container/90 px-6 text-center">
           <div>
             <p className="text-sm font-semibold text-on-surface">
               The map could not load.
@@ -504,9 +504,9 @@ export function ActivityMap({
                 setStatus("loading");
                 setRetryKey((value) => value + 1);
               }}
-              className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
+              className="mt-4 inline-flex h-9 items-center gap-2 rounded-xl border border-outline-strong bg-surface px-4 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted"
             >
-              <RefreshCw aria-hidden="true" className="size-3.5" />
+              <RefreshCw aria-hidden="true" className="size-4" />
               Try again
             </button>
           </div>

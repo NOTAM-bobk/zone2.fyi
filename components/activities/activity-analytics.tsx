@@ -38,20 +38,20 @@ export function ActivityAnalytics({
   return (
     <section
       aria-labelledby="activity-analytics-heading"
-      className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
+      className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
     >
-      <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-container text-muted">
-          <Gauge aria-hidden="true" className="size-4" />
+      <div className="flex items-start gap-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-container text-muted">
+          <Gauge aria-hidden="true" className="size-5" />
         </span>
         <div className="min-w-0">
           <h2
             id="activity-analytics-heading"
-            className="display-title text-[1.35rem] text-on-surface"
+            className="display-title text-2xl leading-tight text-on-surface"
           >
             Analytics
           </h2>
-          <p className="mt-0.5 text-xs text-muted">
+          <p className="mt-1 text-xs text-muted">
             Derived from this activity summary and streams, adapted to the
             sport.
           </p>
@@ -59,19 +59,19 @@ export function ActivityAnalytics({
       </div>
 
       {highlights.length > 0 ? (
-        <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-4">
+        <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4">
           {highlights.map((item) => (
             <div
               key={item.id}
-              className="min-w-0 border-t border-outline pt-3"
+              className="min-w-0 border-t border-outline pt-4"
             >
-              <dt className="truncate text-[0.68rem] font-semibold text-muted">
+              <dt className="truncate text-xs font-medium text-muted">
                 {item.label}
               </dt>
-              <dd className="tnum mt-1 break-words text-[1.05rem] font-semibold leading-tight text-on-surface">
+              <dd className="display-number mt-2 break-words text-2xl leading-none text-on-surface sm:text-3xl">
                 {item.value}
               </dd>
-              <dd className="mt-0.5 truncate text-[0.68rem] text-muted">
+              <dd className="mt-1 truncate text-xs text-muted">
                 {item.hint}
               </dd>
             </div>
@@ -80,12 +80,12 @@ export function ActivityAnalytics({
       ) : null}
 
       {showEfforts ? (
-        <div className="mt-5 border-t border-outline pt-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="mt-6 border-t border-outline pt-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h3 className="text-sm font-semibold text-on-surface">
               Best efforts
             </h3>
-            <p className="text-[0.68rem] text-muted">
+            <p className="text-xs text-muted">
               From the recorded stream
             </p>
           </div>
@@ -93,7 +93,7 @@ export function ActivityAnalytics({
             <div
               aria-busy="true"
               aria-label="Loading best efforts"
-              className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+              className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4"
             >
               <span className="sr-only">Loading best efforts...</span>
               {Array.from({ length: 4 }, (_, index) => (
@@ -101,19 +101,19 @@ export function ActivityAnalytics({
               ))}
             </div>
           ) : (
-            <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
+            <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
               {efforts.map((effort) => (
                 <div
                   key={effort.id}
-                  className="min-w-0 border-t border-outline pt-3"
+                  className="min-w-0 border-t border-outline pt-4"
                 >
-                  <dt className="truncate text-[0.68rem] font-semibold text-muted">
+                  <dt className="truncate text-xs font-medium text-muted">
                     {effort.label}
                   </dt>
-                  <dd className="tnum mt-1 text-[1.05rem] font-semibold leading-tight text-on-surface">
+                  <dd className="display-number mt-2 text-2xl leading-none text-on-surface sm:text-3xl">
                     {effort.value}
                   </dd>
-                  <dd className="tnum mt-0.5 truncate text-[0.68rem] text-muted">
+                  <dd className="tnum mt-1 truncate text-xs text-muted">
                     {effort.hint}
                   </dd>
                 </div>

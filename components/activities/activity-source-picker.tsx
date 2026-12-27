@@ -12,9 +12,9 @@ import {
 import { cn } from "@/lib/utils";
 
 const NOTE_CLASS =
-  "rounded-2xl border border-dashed border-outline px-4 py-4 text-xs leading-relaxed text-muted";
+  "rounded-xl border border-dashed border-outline p-4 text-xs leading-relaxed text-muted";
 
-const LIST_CLASS = "max-h-[19rem] space-y-1.5 overflow-y-auto pr-1";
+const LIST_CLASS = "max-h-[19rem] space-y-2 overflow-y-auto pr-1";
 
 function OptionList({
   options,
@@ -44,7 +44,7 @@ function OptionList({
               aria-pressed={selected}
               disabled={disabled || (!selected && atLimit)}
               className={cn(
-                "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
+                "flex w-full items-center gap-4 rounded-xl border px-4 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",
                 selected
                   ? "border-primary/40 bg-surface-muted"
                   : "border-outline bg-surface hover:bg-surface-muted/60",
@@ -53,14 +53,14 @@ function OptionList({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "grid size-5 shrink-0 place-items-center rounded-md border",
+                  "grid size-6 shrink-0 place-items-center rounded-md border",
                   selected
                     ? "border-primary bg-primary text-on-primary"
                     : "border-outline-strong",
                 )}
               >
                 {selected ? (
-                  <Check className="size-3.5" strokeWidth={2.5} />
+                  <Check className="size-4" strokeWidth={2.5} />
                 ) : null}
               </span>
               <span className="min-w-0 flex-1">
@@ -68,7 +68,7 @@ function OptionList({
                   {option.title}
                 </span>
                 {option.meta ? (
-                  <span className="mt-0.5 block truncate text-xs text-muted">
+                  <span className="mt-1 block truncate text-xs text-muted">
                     {option.meta}
                   </span>
                 ) : null}
@@ -76,7 +76,7 @@ function OptionList({
               {color ? (
                 <span
                   aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-full"
+                  className="size-2 shrink-0 rounded-full"
                   style={{ backgroundColor: color }}
                 />
               ) : null}
@@ -196,14 +196,14 @@ export function ActivitySourcePicker({
         id={panelId}
         role="tabpanel"
         aria-labelledby={`${idPrefix}-${tab}-tab`}
-        className="mt-2.5"
+        className="mt-2"
       >
         {tab === "activities" ? (
           activitiesPending ? (
             <p role="status" className={cn(NOTE_CLASS, "flex items-center gap-2")}>
               <LoaderCircle
                 aria-hidden="true"
-                className="size-3.5 animate-spin"
+                className="size-4 animate-spin"
               />
               Loading activities...
             </p>
@@ -258,7 +258,7 @@ export function ActivitySourcePicker({
           </p>
         ) : filesPending ? (
           <p role="status" className={cn(NOTE_CLASS, "flex items-center gap-2")}>
-            <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+            <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
             Loading files...
           </p>
         ) : files.length === 0 ? (
@@ -272,7 +272,7 @@ export function ActivitySourcePicker({
               className={buttonClassName({
                 variant: "outline",
                 size: "sm",
-                className: "mt-3",
+                className: "mt-4",
               })}
             >
               <FileUp aria-hidden="true" className="size-4" />

@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import Link from "next/link";
+import { DemoButton } from "./demo-button";
 import { LandingEffects } from "./landing-effects";
+import { RotatingBrand } from "./rotating-brand";
 import "./landing-zone2.css";
 
 const NAV_LINKS = [
@@ -106,7 +108,7 @@ const COMPARE_ROWS = [
   },
   {
     label: "Price",
-    zone2: "Free to use; every feature included",
+    zone2: "Free forever; every feature included",
     other: "Free; optional Supporter plan about $4/mo",
   },
   {
@@ -140,7 +142,7 @@ const FAQS = [
   },
   {
     q: "Is zone2.fyi free?",
-    a: "Yes. zone2.fyi has no subscription fee today, and every feature is included. AI features use a key you provide or a shared server key when one is configured. Coach mode is included; a Clubs add-on for coaches is planned at $4 a month.",
+    a: "Yes, free forever, with every feature included. No subscription and no card. AI features use a key you provide or a shared server key when one is configured. Coach mode is included; a Clubs add-on for coaches is planned at $4 a month.",
   },
   {
     q: "Can coaches use zone2.fyi?",
@@ -342,7 +344,12 @@ export function LandingPage() {
         <section className="hero" aria-labelledby="hero-title">
           <div className="wrap">
             <h1 id="hero-title" className="hero-title rise">
-              <span className="lead">Replace intervals.icu.</span>{" "}
+              <span className="lead">
+                Replace{" "}
+                <span className="brand-slot">
+                  <RotatingBrand />.
+                </span>
+              </span>{" "}
               <span className="tail">Keep every metric. Lose the clutter.</span>
             </h1>
 
@@ -358,13 +365,14 @@ export function LandingPage() {
                 <span>Sign up</span>
                 <BetaTag />
               </Link>
+              <DemoButton />
               <a className="btn btn-secondary btn-lg" href="#compare">
                 See why it&rsquo;s better
               </a>
             </div>
 
             <ul className="hero-meta rise" style={{ animationDelay: "0.3s" }}>
-              <li>Free in Beta</li>
+              <li>Free forever</li>
               <li>No credit card</li>
               <li>Garmin Connect by default</li>
             </ul>
@@ -637,15 +645,18 @@ export function LandingPage() {
             />
 
             <h2 id="cta-title" className="statement cta-statement" data-reveal>
-              <span className="lead">Free while we&rsquo;re in Beta.</span>{" "}
+              <span className="lead">Free forever.</span>{" "}
               <span className="tail">No card. No lock-in. Your data stays yours.</span>
             </h2>
 
             <div className="cta-actions" data-reveal>
-              <Link className="btn btn-primary btn-lg" href="/signup">
-                <span>Sign up</span>
-                <BetaTag />
-              </Link>
+              <div className="cta-buttons">
+                <Link className="btn btn-primary btn-lg" href="/signup">
+                  <span>Sign up</span>
+                  <BetaTag />
+                </Link>
+                <DemoButton />
+              </div>
               <p className="cta-small">
                 Gmail, or email and password. Setup starts with Garmin Connect, in about 3
                 minutes.{" "}
@@ -766,7 +777,7 @@ export function LandingPage() {
             <p>&copy; 2026 zone2.fyi · train@zone2.fyi</p>
             <p>
               Independent app. Not affiliated with intervals.icu, TrainingPeaks, Strava, Garmin,
-              or Final Surge.
+              COROS, Fitbit, Google, Polar, Suunto, WHOOP or Final Surge.
             </p>
           </div>
         </div>

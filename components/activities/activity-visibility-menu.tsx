@@ -135,7 +135,7 @@ export function ActivityVisibilityMenu({
     );
     setError(null);
     setCopied(false);
-    setPosition({ top: rect.bottom + 6, left });
+    setPosition({ top: rect.bottom + 8, left });
     setOpen(true);
   }, []);
 
@@ -281,7 +281,7 @@ export function ActivityVisibilityMenu({
         <ChevronDown
           aria-hidden="true"
           className={cn(
-            "size-3.5 text-muted transition-transform duration-150",
+            "size-4 text-muted transition-transform duration-150",
             open && "rotate-180",
           )}
         />
@@ -303,17 +303,17 @@ export function ActivityVisibilityMenu({
           aria-label="Who can see this activity"
           onKeyDown={handleMenuKeyDown}
           style={{ top: position.top, left: position.left, width: MENU_WIDTH }}
-          className="fixed z-50 max-w-[calc(100vw-1rem)] rounded-2xl border border-outline bg-surface p-1.5 shadow-lift"
+          className="fixed z-50 max-w-[calc(100vw-1rem)] rounded-2xl border border-outline bg-surface p-2 shadow-lift"
         >
           {available ? (
             <>
-              <p className="px-2.5 pb-1.5 pt-1 text-xs text-muted">
+              <p className="px-2 pb-2 pt-1 text-xs text-muted">
                 {saved === null
                   ? `Using your Settings default (${activityVisibilityLabel(defaultVisibility)})`
                   : "Who can see this activity"}
               </p>
               {readOnly ? (
-                <p className="mx-1.5 mb-1.5 rounded-xl bg-surface-container px-2.5 py-2 text-xs leading-relaxed text-muted">
+                <p className="mb-2 rounded-xl bg-surface-container p-4 text-xs leading-relaxed text-muted">
                   Demo mode is read-only. Change visibility on your own
                   activities.
                 </p>
@@ -329,7 +329,7 @@ export function ActivityVisibilityMenu({
                     disabled={busy || readOnly}
                     onClick={() => void handleSelect(option.value)}
                     className={cn(
-                      "flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left outline-none transition-colors hover:bg-surface-container focus-visible:bg-surface-container focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60",
+                      "flex w-full items-start gap-2 rounded-xl px-2 py-2 text-left outline-none transition-colors hover:bg-surface-container focus-visible:bg-surface-container focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60",
                       checked && "bg-surface-container",
                     )}
                   >
@@ -341,7 +341,7 @@ export function ActivityVisibilityMenu({
                       <span className="block text-sm font-medium text-on-surface">
                         {option.label}
                       </span>
-                      <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                      <span className="mt-1 block text-xs leading-relaxed text-muted">
                         {option.description}
                       </span>
                     </span>
@@ -356,12 +356,12 @@ export function ActivityVisibilityMenu({
               })}
 
               {sharePath ? (
-                <div className="mt-1.5 border-t border-outline pt-1.5">
+                <div className="mt-2 border-t border-outline pt-2">
                   <button
                     type="button"
                     role="menuitem"
                     onClick={() => void handleCopyShareLink()}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-medium text-on-surface outline-none transition-colors hover:bg-surface-container focus-visible:bg-surface-container focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm font-medium text-on-surface outline-none transition-colors hover:bg-surface-container focus-visible:bg-surface-container focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   >
                     {copied ? (
                       <Check aria-hidden="true" className="size-4 text-primary" />
@@ -372,7 +372,7 @@ export function ActivityVisibilityMenu({
                       {copied ? "Link copied" : "Copy link"}
                     </span>
                   </button>
-                  <p className="px-2.5 pb-1.5 text-xs leading-relaxed text-muted">
+                  <p className="px-2 pb-2 text-xs leading-relaxed text-muted">
                     Anyone with this link can see the activity summary.
                   </p>
                 </div>
@@ -381,14 +381,14 @@ export function ActivityVisibilityMenu({
               {error ? (
                 <p
                   role="alert"
-                  className="mx-1 mt-1.5 rounded-xl bg-error/10 px-2.5 py-2 text-xs leading-relaxed text-error"
+                  className="mx-1 mt-2 rounded-xl bg-error/10 px-4 py-2 text-xs leading-relaxed text-error"
                 >
                   {error}
                 </p>
               ) : null}
             </>
           ) : (
-            <div className="px-2.5 py-2">
+            <div className="px-2 py-2">
               <p className="text-sm font-medium text-on-surface">
                 Visibility is not available
               </p>

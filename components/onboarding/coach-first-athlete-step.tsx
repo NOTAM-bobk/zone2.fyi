@@ -3,13 +3,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Check, LoaderCircle, Search, UserPlus } from "lucide-react";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
-import { Button } from "@/components/ui/button";
+import { buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
-import { MascotBadge } from "@/components/ui/mascot";
-import { inputClassName } from "@/components/ui/secret-input";
 import { useCoachRequestAthlete } from "@/hooks/use-coach";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import type { CoachAthleteStatus } from "@/lib/coach/types";
+import { cn } from "@/lib/utils";
 
 export type FirstAthleteRequest = {
   publicId: string;
@@ -72,9 +71,7 @@ export function CoachFirstAthleteStep({
           if (!active) return;
           setResults([]);
           setSearching(false);
-          setSearchError(
-            "Search is unavailable right now. Enter an exact public ID and send the request instead.",
-          );
+          setSearchError("Search is unavailable. Enter the exact public ID instead.");
         });
     }, 280);
     return () => {
@@ -142,27 +139,30 @@ export function CoachFirstAthleteStep({
     return (
       <div
         role="status"
-        className="mt-6 rounded-xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft p-4"
+        className="mx-auto mt-6 w-full max-w-md rounded-2xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft p-4"
       >
         <div className="flex items-start gap-4">
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary">
             <Check aria-hidden="true" className="size-4" strokeWidth={2.4} />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-on-surface">
+            <p className="text-base font-semibold text-on-surface">
               {requested.status === "accepted"
-                ? `${requested.name} is already in your athletes.`
-                : `Coach request sent to ${requested.name}.`}
+                ? `${requested.name} is in your athletes.`
+                : `Request sent to ${requested.name}.`}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
               {requested.status === "accepted"
                 ? "You can plan activities for them from Athletes."
-                : "They show up in Athletes as soon as they accept. You can add more athletes any time."}
+                : "They show up in Athletes when they accept."}
             </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-4"
+            <button
+              type="button"
+              className={buttonClassName({
+                variant: "outline",
+                size: "sm",
+                className: "mt-4",
+              })}
               onClick={() => {
                 onRequested(null);
                 setQuery("");
@@ -175,7 +175,7 @@ export function CoachFirstAthleteStep({
               }}
             >
               Add another athlete
-            </Button>
+            </button>
           </div>
         </div>
       </div>
@@ -183,66 +183,47 @@ export function CoachFirstAthleteStep({
   }
 
   return (
-    <div className="mt-6">
+    <div className="mx-auto mt-6 w-full max-w-md">
       <form onSubmit={handleSubmit} noValidate>
-        <label
-          htmlFor={inputId}
-          className="block text-sm font-medium text-on-surface"
-        >
+        <label htmlFor={inputId} className="sr-only">
           Athlete name or public ID
         </label>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-          <div className="relative min-w-0 flex-1">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted"
-              strokeWidth={1.75}
-            />
-            <input
-              ref={inputRef}
-              id={inputId}
-              name="athleteSearch"
-              type="search"
-              value={query}
-              onChange={(event) => {
-                const next = event.target.value;
-                setQuery(next);
-                setResults([]);
-                setSearching(next.trim().length >= 2);
-                setSearchError(null);
-                setFieldError(null);
-                setFormError(null);
-              }}
-              maxLength={80}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="e.g. Alex Morgan or Z2-ABCD2345"
-              disabled={busy}
-              aria-invalid={fieldError ? true : undefined}
-              aria-describedby={fieldError ? inputErrorId : undefined}
-              className={inputClassName(Boolean(fieldError), "pl-10")}
-            />
-          </div>
-          <Button
-            type="submit"
-            className="h-11 w-full sm:w-auto"
+        <div className="relative">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted"
+            strokeWidth={1.75}
+          />
+          <input
+            ref={inputRef}
+            id={inputId}
+            name="athleteSearch"
+            type="search"
+            value={query}
+            onChange={(event) => {
+              const next = event.target.value;
+              setQuery(next);
+              setResults([]);
+              setSearching(next.trim().length >= 2);
+              setSearchError(null);
+              setFieldError(null);
+              setFormError(null);
+            }}
+            maxLength={80}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="Search name or public ID"
             disabled={busy}
-          >
-            {pendingSubmit ? (
-              <LoaderCircle
-                aria-hidden="true"
-                className="size-4 animate-spin motion-reduce:animate-none"
-              />
-            ) : (
-              <UserPlus
-                aria-hidden="true"
-                className="size-4"
-                strokeWidth={1.8}
-              />
+            aria-invalid={fieldError ? true : undefined}
+            aria-describedby={fieldError ? inputErrorId : undefined}
+            className={cn(
+              "h-14 w-full rounded-2xl border bg-surface pl-12 pr-4 text-base text-on-surface placeholder:text-faint transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2 disabled:opacity-60",
+              fieldError
+                ? "border-error focus:border-error focus:ring-error/20"
+                : "border-outline-strong focus:border-ring focus:ring-ring/50",
             )}
-            {pendingSubmit ? "Sending..." : "Send request"}
-          </Button>
+          />
         </div>
         {fieldError ? (
           <p
@@ -252,12 +233,26 @@ export function CoachFirstAthleteStep({
           >
             {fieldError}
           </p>
-        ) : (
-          <p className="mt-2 text-xs leading-relaxed text-muted">
-            Matches show as you type. Pressing Enter or Send request uses the
-            exact text you typed.
-          </p>
-        )}
+        ) : null}
+        <button
+          type="submit"
+          disabled={busy}
+          className={buttonClassName({
+            variant: "outline",
+            size: "lg",
+            className: "mt-2 h-12 w-full text-sm",
+          })}
+        >
+          {pendingSubmit ? (
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-4 animate-spin motion-reduce:animate-none"
+            />
+          ) : (
+            <UserPlus aria-hidden="true" className="size-4" strokeWidth={1.8} />
+          )}
+          {pendingSubmit ? "Sending..." : "Send request"}
+        </button>
       </form>
 
       {formError ? (
@@ -267,18 +262,7 @@ export function CoachFirstAthleteStep({
       ) : null}
 
       <div className="mt-4" aria-live="polite">
-        {trimmed.length < 2 ? (
-          <div className="rounded-xl border border-dashed border-outline bg-surface-muted/40 px-4 py-6 text-center">
-            <MascotBadge pose="search" size={48} className="mx-auto" />
-            <p className="mt-2 text-sm font-medium text-on-surface">
-              Search for an athlete
-            </p>
-            <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted">
-              Type at least two letters of their public name or their full
-              public ID. No public name? Ask for their Zone2 public ID.
-            </p>
-          </div>
-        ) : searching && results.length === 0 ? (
+        {trimmed.length < 2 ? null : searching && results.length === 0 ? (
           <div
             aria-busy="true"
             aria-label="Searching athletes"
@@ -287,7 +271,7 @@ export function CoachFirstAthleteStep({
             {[0, 1].map((item) => (
               <span
                 key={item}
-                className="skeleton block h-14 w-full rounded-xl"
+                className="skeleton block h-16 w-full rounded-2xl"
               />
             ))}
           </div>
@@ -301,14 +285,18 @@ export function CoachFirstAthleteStep({
                     type="button"
                     onClick={() => void handleAddPerson(person)}
                     disabled={busy}
-                    className="flex w-full items-center gap-4 rounded-xl border border-outline bg-surface px-4 py-2 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                    className="flex w-full items-center gap-4 rounded-2xl border border-outline bg-surface px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
                   >
-                    <AthleteAvatar name={person.name} seed={person.id} size="sm" />
+                    <AthleteAvatar
+                      name={person.name}
+                      seed={person.id}
+                      size="sm"
+                    />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-on-surface">
+                      <span className="block truncate text-base font-semibold text-on-surface">
                         {person.name}
                       </span>
-                      <code className="mt-1 block truncate font-mono text-xs tracking-wide text-muted">
+                      <code className="mt-0.5 block truncate font-mono text-xs tracking-wide text-muted">
                         {person.id}
                       </code>
                     </span>
@@ -333,13 +321,13 @@ export function CoachFirstAthleteStep({
             })}
           </ul>
         ) : searchError ? (
-          <p className="rounded-xl border border-outline bg-surface-muted/40 px-4 py-4 text-xs leading-relaxed text-muted">
+          <p className="rounded-2xl border border-outline bg-surface-muted/40 px-4 py-3 text-center text-xs leading-relaxed text-muted">
             {searchError}
           </p>
         ) : (
-          <p className="rounded-xl border border-dashed border-outline bg-surface-muted/40 px-4 py-4 text-center text-xs leading-relaxed text-muted">
-            No public account matches &ldquo;{trimmed}&rdquo;. Check the
-            spelling, or send a request with their exact public ID.
+          <p className="px-2 text-center text-xs leading-relaxed text-muted">
+            No match for &ldquo;{trimmed}&rdquo;. Check the spelling or use the
+            public ID.
           </p>
         )}
       </div>

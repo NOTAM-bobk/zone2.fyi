@@ -50,22 +50,22 @@ export function ActivitySplits({
         </caption>
         <thead className="sticky top-0 z-10 bg-surface-container">
           <tr className="text-xs font-medium text-muted">
-            <th scope="col" className="w-14 px-4 py-3">
+            <th scope="col" className="w-14 px-4 py-2">
               #
             </th>
-            <th scope="col" className="px-3 py-3">
+            <th scope="col" className="px-4 py-2">
               Split
             </th>
-            <th scope="col" className="px-3 py-3 text-right">
+            <th scope="col" className="px-4 py-2 text-right">
               Pace
             </th>
             {hasHeartRate ? (
-              <th scope="col" className="px-3 py-3 text-right">
+              <th scope="col" className="px-4 py-2 text-right">
                 Avg HR
               </th>
             ) : null}
             {hasElevation ? (
-              <th scope="col" className="px-3 py-3 pr-4 text-right">
+              <th scope="col" className="px-4 py-2 text-right">
                 Elevation
               </th>
             ) : null}
@@ -85,10 +85,10 @@ export function ActivitySplits({
                     "bg-[color-mix(in_oklab,var(--tertiary)_14%,transparent)]",
                 )}
               >
-                <td className="px-4 py-3 align-middle">
+                <td className="px-4 py-2 align-middle">
                   <span
                     className={cn(
-                      "tnum grid size-7 place-items-center rounded-full border text-xs font-semibold",
+                      "tnum grid size-8 place-items-center rounded-full border text-xs font-semibold",
                       split.isFastest
                         ? "border-transparent bg-tertiary-container text-on-tertiary-container"
                         : "border-outline text-muted",
@@ -97,36 +97,36 @@ export function ActivitySplits({
                     {split.number}
                   </span>
                 </td>
-                <td className="px-3 py-3 align-middle">
+                <td className="px-4 py-2 align-middle">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="tnum font-semibold text-on-surface">
                       {label}
                     </span>
                     {split.isFastest ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-tertiary-container px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-on-tertiary-container">
-                        <Zap aria-hidden="true" className="size-2.5" />
+                      <span className="inline-flex items-center gap-1 rounded-md bg-tertiary-container px-2 py-0.5 text-xs font-medium leading-none text-on-tertiary-container">
+                        <Zap aria-hidden="true" className="size-3" />
                         Fastest
                       </span>
                     ) : null}
                     {split.isPartial ? (
-                      <span className="rounded-md border border-outline bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-muted">
+                      <span className="rounded-md border border-outline bg-surface-muted px-2 py-0.5 text-xs font-medium leading-none text-muted">
                         Partial
                       </span>
                     ) : null}
                   </span>
                 </td>
-                <td className="tnum px-3 py-3 text-right align-middle font-semibold text-on-surface">
+                <td className="tnum px-4 py-2 text-right align-middle font-semibold text-on-surface">
                   {formatPace(split.paceSecondsPerKm, unitSystem)}
                 </td>
                 {hasHeartRate ? (
-                  <td className="tnum px-3 py-3 text-right align-middle font-medium text-on-surface">
+                  <td className="tnum px-4 py-2 text-right align-middle font-medium text-on-surface">
                     {split.averageHeartRate !== null
                       ? `${split.averageHeartRate} bpm`
                       : "—"}
                   </td>
                 ) : null}
                 {hasElevation ? (
-                  <td className="tnum px-3 py-3 pr-4 text-right align-middle font-medium text-on-surface">
+                  <td className="tnum px-4 py-2 text-right align-middle font-medium text-on-surface">
                     {formatElevationDelta(
                       split.elevationDeltaMeters,
                       unitSystem,
