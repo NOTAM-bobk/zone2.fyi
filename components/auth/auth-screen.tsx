@@ -22,9 +22,9 @@ export type AuthMode = "login" | "signup";
 
 type FieldErrors = { email?: string; password?: string };
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function GoogleIcon({ className }: { className: string }) {
+export function GoogleIcon({ className }: { className: string }) {
   return (
     <svg
       aria-hidden="true"
@@ -52,7 +52,7 @@ function GoogleIcon({ className }: { className: string }) {
   );
 }
 
-function mapOAuthError(code: string | null | undefined): string | null {
+export function mapOAuthError(code: string | null | undefined): string | null {
   if (!code) return null;
   switch (code.toLowerCase()) {
     case "access_denied":
@@ -76,7 +76,7 @@ function mapOAuthError(code: string | null | undefined): string | null {
   }
 }
 
-function mapEmailError(
+export function mapEmailError(
   code: string | undefined,
   status: number | undefined,
   mode: AuthMode,
@@ -119,7 +119,7 @@ function mapEmailError(
   }
 }
 
-function mapGoogleError(code: string | undefined, status: number | undefined) {
+export function mapGoogleError(code: string | undefined, status: number | undefined) {
   if (status === 404) {
     return "Gmail sign-in is not set up on this server yet.";
   }
