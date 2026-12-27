@@ -65,7 +65,6 @@ import {
   collectSportGroups,
   filterActivitiesBySports,
   filterEventsBySports,
-  getActivityDateKey,
   getEventStartKey,
   getViewWindow,
   groupActivitiesByDate,
@@ -668,25 +667,6 @@ export function CalendarView({
     () => filterEventsBySports(displayEvents, selectedSports),
     [displayEvents, selectedSports],
   );
-  // The future-day forecast uses the newest GPS track as its place. Calendar
-  // activities include the current week's buffer, so days near today see a
-  // recent activity.
-  const forecastActivityIds = useMemo(() => {
-    if (!intervalsConnected || !todayKey) return [];
-    return activities
-      .filter((activity) => {
-        if (activity.limited) return false;
-        const activityDay = getActivityDateKey(activity);
-        return activityDay !== null && activityDay <= todayKey;
-      })
-      .sort((a, b) =>
-        (b.startDateLocal ?? b.startDate ?? "").localeCompare(
-          a.startDateLocal ?? a.startDate ?? "",
-        ),
-      )
-      .slice(0, 3)
-      .map((activity) => activity.id);
-  }, [activities, intervalsConnected, todayKey]);
   const displayMetricsByDate = useMemo(
     () =>
       showMetrics
@@ -1289,9 +1269,6 @@ export function CalendarView({
               manualLinkByEvent={manualLinkByEvent}
               linkableActivities={activities}
               onSetEventActivityLink={handleSetEventActivityLink}
-              forecastActivityIds={
-                intervalsConnected ? forecastActivityIds : undefined
-              }
               onClose={() => setSelectedDay(null)}
               onEditEvent={intervalsConnected ? openEditEditor : undefined}
               onAddEvent={

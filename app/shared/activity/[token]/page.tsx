@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Lock } from "lucide-react";
 import { Mascot } from "@/components/ui/mascot";
 import { SportTile } from "@/components/ui/sport-mark";
 import {
@@ -22,6 +23,7 @@ import {
   formatPace,
   formatSpeed,
 } from "@/lib/units";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -31,21 +33,68 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-function Stat({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-2xl bg-surface-container px-4 py-3.5">
-      <dt className="text-xs font-medium text-muted">{label}</dt>
-      <dd className="mt-1 text-xl font-semibold tnum text-on-surface">
-        {value}
-      </dd>
-    </div>
-  );
+type SharedStat = { label: string; value: string };
+
+function buildStats(activity: PublicSharedActivity): {
+  headline: SharedStat[];
+  details: SharedStat[];
+} {
+  const headline: SharedStat[] = [];
+  const details: SharedStat[] = [];
+  const group = getSportGroup(activity.type);
+  const distance = activity.distanceMeters;
+  const time = activity.movingTimeSeconds;
+  const units = activity.units;
+
+  if (time !== null && time > 0) {
+    headline.push({ label: "Moving time", value: formatDurationShort(time) });
+  }
+  if (distance !== null && distance > 0) {
+    headline.push({
+      label: "Distance",
+      value: formatDistanceShort(distance, units),
+    });
+  }
+  if (time !== null && time > 0 && distance !== null && distance > 0) {
+    if (group === "run" || group === "walk") {
+      headline.push({
+        label: "Pace",
+        value: formatPace(time / (distance / 1_000), units),
+      });
+    } else if (group === "ride") {
+      headline.push({
+        label: "Average speed",
+        value: formatSpeed(distance / time, units),
+      });
+    }
+  }
+
+  if (activity.averageHeartRate !== null && activity.averageHeartRate > 0) {
+    details.push({
+      label: "Average heart rate",
+      value: `${Math.round(activity.averageHeartRate)} bpm`,
+    });
+  }
+  if (activity.averageWatts !== null && activity.averageWatts > 0) {
+    details.push({
+      label: "Average power",
+      value: `${Math.round(activity.averageWatts)} W`,
+    });
+  }
+  if (activity.trainingLoad !== null && activity.trainingLoad > 0) {
+    details.push({
+      label: "Training load",
+      value: String(Math.round(activity.trainingLoad)),
+    });
+  }
+  if (activity.elevationGainMeters !== null && activity.elevationGainMeters > 0) {
+    details.push({
+      label: "Elevation gain",
+      value: formatElevation(activity.elevationGainMeters, units),
+    });
+  }
+
+  return { headline, details };
 }
 
 function SharedActivityUnavailable() {
@@ -68,56 +117,6 @@ function SharedActivityUnavailable() {
       </section>
     </main>
   );
-}
-
-function buildStats(activity: PublicSharedActivity) {
-  const stats: { label: string; value: string }[] = [];
-  const group = getSportGroup(activity.type);
-  const distance = activity.distanceMeters;
-  const time = activity.movingTimeSeconds;
-  const units = activity.units;
-
-  if (time !== null && time > 0) {
-    stats.push({ label: "Moving time", value: formatDurationShort(time) });
-  }
-  if (distance !== null && distance > 0) {
-    stats.push({ label: "Distance", value: formatDistanceShort(distance, units) });
-  }
-  if (time !== null && time > 0 && distance !== null && distance > 0) {
-    if (group === "run" || group === "walk") {
-      stats.push({
-        label: "Pace",
-        value: formatPace(time / (distance / 1_000), units),
-      });
-    } else if (group === "ride") {
-      stats.push({ label: "Average speed", value: formatSpeed(distance / time, units) });
-    }
-  }
-  if (activity.averageHeartRate !== null && activity.averageHeartRate > 0) {
-    stats.push({
-      label: "Average heart rate",
-      value: `${Math.round(activity.averageHeartRate)} bpm`,
-    });
-  }
-  if (activity.averageWatts !== null && activity.averageWatts > 0) {
-    stats.push({
-      label: "Average power",
-      value: `${Math.round(activity.averageWatts)} W`,
-    });
-  }
-  if (activity.trainingLoad !== null && activity.trainingLoad > 0) {
-    stats.push({
-      label: "Training load",
-      value: String(Math.round(activity.trainingLoad)),
-    });
-  }
-  if (activity.elevationGainMeters !== null && activity.elevationGainMeters > 0) {
-    stats.push({
-      label: "Elevation gain",
-      value: formatElevation(activity.elevationGainMeters, units),
-    });
-  }
-  return stats;
 }
 
 export default async function SharedActivityPage({
@@ -148,57 +147,149 @@ export default async function SharedActivityPage({
   const sportLabel = activity.type ? getSportLabel(activity.type) : null;
   const dayKey = dateKeyFromDateTime(activity.startDateLocal);
   const dateLabel = dayKey ? formatDayLong(dayKey) : null;
-  const stats = buildStats(activity);
+  const { headline, details } = buildStats(activity);
   const subtitle = [sportLabel, dateLabel].filter(Boolean).join(" · ");
+  const hasStats = headline.length > 0 || details.length > 0;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center px-4 py-10 sm:px-6">
-      <div className="mb-4 flex items-center justify-between px-1">
+    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 py-4 sm:px-6 sm:py-7">
+      <header className="flex items-center justify-between gap-3 px-1">
         <Link
           href="/"
-          className="text-sm font-semibold text-on-surface transition-colors hover:text-primary"
+          aria-label="zone2.fyi home"
+          className="inline-flex items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          zone2.fyi
+          <Mascot
+            bare
+            pose="run"
+            size={36}
+            className="pointer-events-none -rotate-6 opacity-90"
+          />
+          <span className="wordmark text-[1.1rem] leading-none text-on-surface">
+            zone2.fyi
+          </span>
         </Link>
-        <span className="text-xs font-medium text-muted">Shared activity</span>
-      </div>
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+          <Lock aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
+          Shared activity
+        </span>
+      </header>
 
-      <article className="rounded-3xl surface-3d p-6 shadow-panel sm:p-8">
-        <div className="flex items-start gap-4 sm:gap-5">
-          <SportTile group={group} size="lg" className="mt-1" />
-          <div className="min-w-0 flex-1">
-            <h1 className="display-title text-balance text-2xl text-on-surface sm:text-3xl">
-              {activity.name}
-            </h1>
-            {subtitle ? (
-              <p className="mt-1.5 text-sm text-muted">{subtitle}</p>
-            ) : null}
-            <p className="mt-1 text-sm text-muted">
-              Shared by{" "}
-              <span className="font-medium text-on-surface">
-                {activity.athleteName}
-              </span>
+      <div className="flex flex-1 flex-col justify-center py-6 sm:py-10">
+        <article className="overflow-hidden rounded-3xl surface-3d shadow-panel">
+          <div className="p-5 sm:p-8">
+            <div className="flex items-start gap-4 sm:gap-5">
+              <SportTile group={group} size="lg" className="mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <h1 className="display-title text-balance text-[1.65rem] leading-tight text-on-surface sm:text-[2.1rem]">
+                  {activity.name}
+                </h1>
+                {subtitle ? (
+                  <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+                    {[sportLabel, dateLabel]
+                      .filter((part): part is string => Boolean(part))
+                      .map((part, index) => (
+                        <span
+                          key={part}
+                          className="inline-flex items-center gap-2"
+                        >
+                          {index > 0 ? (
+                            <span
+                              aria-hidden="true"
+                              className="text-outline-strong"
+                            >
+                              ·
+                            </span>
+                          ) : null}
+                          <span className={index > 0 ? "tnum" : undefined}>
+                            {part}
+                          </span>
+                        </span>
+                      ))}
+                  </p>
+                ) : null}
+                <p className="mt-1.5 text-sm text-muted">
+                  Shared by{" "}
+                  <span className="font-medium text-on-surface">
+                    {activity.athleteName}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            {hasStats ? (
+              <>
+                {headline.length > 0 ? (
+                  <dl className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    {headline.map((stat) => (
+                      <div
+                        key={stat.label}
+                        className="min-w-0 rounded-2xl bg-surface-container/60 px-4 py-3.5"
+                      >
+                        <dt className="text-xs font-medium text-muted">
+                          {stat.label}
+                        </dt>
+                        <dd className="display-number mt-1.5 whitespace-nowrap text-[1.4rem] leading-none text-on-surface sm:text-[1.6rem]">
+                          {stat.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : null}
+
+                {details.length > 0 ? (
+                  <dl
+                    className={cn(
+                      "overflow-hidden rounded-2xl border border-outline",
+                      headline.length > 0 && "mt-3",
+                    )}
+                  >
+                    {details.map((stat, index) => (
+                      <div
+                        key={stat.label}
+                        className={cn(
+                          "flex items-baseline justify-between gap-4 px-4 py-3",
+                          index > 0 && "border-t border-outline",
+                        )}
+                      >
+                        <dt className="text-sm text-muted">{stat.label}</dt>
+                        <dd className="tnum shrink-0 text-sm font-semibold text-on-surface">
+                          {stat.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : null}
+              </>
+            ) : (
+              <p className="mt-6 rounded-2xl border border-dashed border-outline px-4 py-4 text-sm text-muted">
+                This activity has no summary numbers to show.
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-start gap-2 border-t border-outline bg-surface-muted/40 px-5 py-4 text-xs leading-relaxed text-muted sm:px-8">
+            <Lock
+              aria-hidden="true"
+              className="mt-0.5 size-3.5 shrink-0"
+              strokeWidth={1.8}
+            />
+            <p>
+              Only this summary is shown on the link. Streams, notes, and
+              account details stay private.
             </p>
           </div>
-        </div>
+        </article>
+      </div>
 
-        {stats.length > 0 ? (
-          <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {stats.map((stat) => (
-              <Stat key={stat.label} label={stat.label} value={stat.value} />
-            ))}
-          </dl>
-        ) : (
-          <p className="mt-6 text-sm text-muted">
-            This activity has no summary numbers to show.
-          </p>
-        )}
-
-        <p className="mt-6 border-t border-outline pt-4 text-xs leading-relaxed text-muted">
-          Only this summary is shown on the link. Streams, notes, and account
-          details stay private.
-        </p>
-      </article>
+      <footer className="px-1 text-center text-xs text-muted">
+        <Link
+          href="/"
+          className="underline decoration-outline-strong underline-offset-4 transition-colors hover:text-on-surface"
+        >
+          Training dashboard on zone2.fyi
+        </Link>
+      </footer>
     </main>
   );
 }

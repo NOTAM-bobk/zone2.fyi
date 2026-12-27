@@ -4,15 +4,17 @@ import type { ReactNode } from "react";
 import {
   CloudSun,
   Droplets,
+  LocateFixed,
   RefreshCw,
   Thermometer,
   Wind,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDayForecast } from "@/hooks/use-day-forecast";
 import {
-  useDayForecast,
-  useForecastLocation,
-} from "@/hooks/use-day-forecast";
+  useUserLocation,
+  userLocationMessage,
+} from "@/hooks/use-user-location";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { formatSpeed, formatTemperature, type UnitSystem } from "@/lib/units";
 import { windDirectionLabel, type DayWeatherForecast } from "@/lib/weather";
@@ -149,26 +151,20 @@ function ForecastCard({
 }
 
 /**
- * Weather for a future day in the day popup. The place comes from the first
- * GPS point of the newest activities, the same place used for activity
- * weather. The server looks up the NWS forecast with an Open-Meteo fallback.
+ * Weather for a future day in the day popup. The place comes from the
+ * browser's location, so no activity with GPS is needed. The server looks up
+ * the NWS forecast with an Open-Meteo fallback.
  */
 export function DayForecast({
   dateKey,
-  activityIds,
   enabled,
 }: {
   dateKey: string;
-  activityIds: readonly string[];
   enabled: boolean;
 }) {
   const unitSystem = useUnitSystem();
-  const hasActivities = activityIds.length > 0;
-  const locationQuery = useForecastLocation(
-    activityIds,
-    enabled && hasActivities,
-  );
-  const location = locationQuery.data ?? null;
+  const locationQuery = useUserLocation(enabled);
+  const location = locationQuery.data?.point ?? null;
   const forecastQuery = useDayForecast(
     location,
     dateKey,
@@ -178,12 +174,29 @@ export function DayForecast({
   const forecast = result?.ok ? result.forecast : null;
 
   let body: ReactNode;
-  if (!hasActivities) {
-    body = <ForecastNote>Forecast needs a recent activity with GPS.</ForecastNote>;
-  } else if (locationQuery.isPending) {
+  if (locationQuery.isPending) {
     body = <ForecastSkeleton />;
   } else if (!location) {
-    body = <ForecastNote>Forecast needs a recent activity with GPS.</ForecastNote>;
+    body = (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-outline bg-surface-muted/60 px-4 py-3 text-sm text-muted">
+        <span>
+          {userLocationMessage(locationQuery.data?.reason ?? "unavailable")}
+        </span>
+        <button
+          type="button"
+          onClick={() => void locationQuery.refetch()}
+          disabled={locationQuery.isFetching}
+          className="inline-flex items-center gap-1.5 rounded-full border border-outline px-3 py-1.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-60"
+        >
+          {locationQuery.isFetching ? (
+            <RefreshCw aria-hidden="true" className="size-3.5 animate-spin" />
+          ) : (
+            <LocateFixed aria-hidden="true" className="size-3.5" />
+          )}
+          Try again
+        </button>
+      </div>
+    );
   } else if (forecastQuery.isPending) {
     body = <ForecastSkeleton />;
   } else if (forecastQuery.isError) {

@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ApiClientError, apiJson } from "@/lib/api-client";
+import type { RoutePoint } from "@/lib/activity-route";
 import type {
   ActivityDetail,
   ActivityInterval,
@@ -138,13 +139,16 @@ export async function fetchActivityWeather(
 /** Weather at the activity start from NWS, with an Open-Meteo fallback. */
 export function useActivityWeather(
   id: string,
-  latitude: number,
-  longitude: number,
+  location: RoutePoint | null,
   at: string,
 ) {
   return useQuery<WeatherLookupResult, Error>({
     queryKey: activityWeatherQueryKey(id),
-    queryFn: () => fetchActivityWeather(latitude, longitude, at),
+    queryFn: () => {
+      if (!location) throw new Error("No weather location.");
+      return fetchActivityWeather(location.latitude, location.longitude, at);
+    },
+    enabled: location !== null,
     staleTime: DETAIL_STALE_MS,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,

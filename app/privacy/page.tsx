@@ -379,11 +379,14 @@ export default function PrivacyPage() {
           sees your IP address and the map area, but no key or account data.
           When you open an activity, its start coordinates and start time are
           sent to the National Weather Service (api.weather.gov) to load the
-          weather at that time. When you open a future day in the calendar, the
-          start coordinates of your newest activity with GPS and the selected
-          day are sent to the National Weather Service for the forecast. When
-          NWS does not cover the place or time, or is unavailable, those
-          requests go to Open-Meteo (open-meteo.com) instead.
+          weather at that time. If the activity has no GPS track, your
+          browser&apos;s location is used instead. When you open a future day
+          in the calendar, your browser&apos;s location and the selected day
+          are sent to the National Weather Service for the forecast. Your
+          browser asks for location access the first time, and zone2.fyi does
+          not store your location. When NWS does not cover the place or time,
+          or is unavailable, those requests go to Open-Meteo
+          (open-meteo.com) instead.
           Default avatars load through a same-origin zone2.fyi proxy. Our
           server asks the DiceBear API for the image with a hashed seed, never
           your name or email, so DiceBear does not receive your browser&apos;s

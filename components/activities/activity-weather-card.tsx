@@ -1,8 +1,19 @@
 "use client";
 
-import { CloudSun, Droplets, RefreshCw, Thermometer, Wind } from "lucide-react";
+import {
+  CloudSun,
+  Droplets,
+  LocateFixed,
+  RefreshCw,
+  Thermometer,
+  Wind,
+} from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActivityWeather } from "@/hooks/use-activity-detail";
+import {
+  useUserLocation,
+  userLocationMessage,
+} from "@/hooks/use-user-location";
 import { formatSpeed, formatTemperature, type UnitSystem } from "@/lib/units";
 import { windDirectionLabel } from "@/lib/weather";
 
@@ -24,7 +35,11 @@ type WeatherStat = {
   value: string;
 };
 
-/** Weather at the activity start, from NWS with an Open-Meteo fallback. */
+/**
+ * Weather at the activity start, from NWS with an Open-Meteo fallback. The
+ * place is the activity's GPS start point; when the activity has no GPS
+ * track, the browser's current location is used instead.
+ */
 export function ActivityWeatherCard({
   activityId,
   latitude,
@@ -33,26 +48,58 @@ export function ActivityWeatherCard({
   unitSystem,
 }: {
   activityId: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   at: string;
   unitSystem: UnitSystem;
 }) {
-  const query = useActivityWeather(activityId, latitude, longitude, at);
+  const activityLocation =
+    latitude !== null && longitude !== null ? { latitude, longitude } : null;
+  const userLocationQuery = useUserLocation(activityLocation === null);
+  const location = activityLocation ?? userLocationQuery.data?.point ?? null;
+  const query = useActivityWeather(activityId, location, at);
   const result = query.data;
 
+  const weatherSkeleton = (
+    <div aria-busy="true" aria-label="Loading weather" className="mt-3">
+      <span className="sr-only">Loading weather...</span>
+      <div aria-hidden="true" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-16" rounded="2xl" />
+        ))}
+      </div>
+    </div>
+  );
+  const locationRetry = (
+    <button
+      type="button"
+      onClick={() => void userLocationQuery.refetch()}
+      disabled={userLocationQuery.isFetching}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-outline-strong bg-surface px-3 py-1.5 text-xs font-semibold text-on-surface transition-colors hover:bg-surface-muted disabled:opacity-60"
+    >
+      {userLocationQuery.isFetching ? (
+        <RefreshCw aria-hidden="true" className="size-3.5 animate-spin" />
+      ) : (
+        <LocateFixed aria-hidden="true" className="size-3.5" />
+      )}
+      Try again
+    </button>
+  );
+
   let content: React.ReactNode;
-  if (query.isPending) {
+  if (activityLocation === null && !location && userLocationQuery.isPending) {
+    content = weatherSkeleton;
+  } else if (!location) {
     content = (
-      <div aria-busy="true" aria-label="Loading weather" className="mt-3">
-        <span className="sr-only">Loading weather...</span>
-        <div aria-hidden="true" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {Array.from({ length: 4 }, (_, index) => (
-            <Skeleton key={index} className="h-16" rounded="2xl" />
-          ))}
-        </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-muted/60 px-3.5 py-3">
+        <p className="text-sm text-muted">
+          {userLocationMessage(userLocationQuery.data?.reason ?? "unavailable")}
+        </p>
+        {locationRetry}
       </div>
     );
+  } else if (query.isPending) {
+    content = weatherSkeleton;
   } else if (query.isError) {
     content = (
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-muted/60 px-3.5 py-3">
@@ -160,7 +207,9 @@ export function ActivityWeatherCard({
               const Icon =
                 stat.label === "Wind"
                   ? Wind
-                  : stat.label === "Humidity" || stat.label === "Rain chance" || stat.label === "Rain"
+                  : stat.label === "Humidity" ||
+                      stat.label === "Rain chance" ||
+                      stat.label === "Rain"
                     ? Droplets
                     : Thermometer;
               return (
@@ -176,7 +225,7 @@ export function ActivityWeatherCard({
                     />
                     {stat.label}
                   </dt>
-                  <dd className="tnum mt-1 truncate text-[0.9rem] font-semibold text-on-surface">
+                  <dd className="tnum mt-1 break-words text-[0.9rem] font-semibold leading-snug text-on-surface">
                     {stat.value}
                   </dd>
                 </div>
@@ -184,7 +233,18 @@ export function ActivityWeatherCard({
             })}
           </dl>
         ) : null}
-        <p className="mt-2.5 text-[0.68rem] text-muted">
+        {activityLocation === null ? (
+          <p className="mt-2.5 text-[0.68rem] leading-relaxed text-muted">
+            No GPS track on this activity. Using your current location.
+          </p>
+        ) : null}
+        <p
+          className={
+            activityLocation === null
+              ? "mt-1 text-[0.68rem] text-muted"
+              : "mt-2.5 text-[0.68rem] text-muted"
+          }
+        >
           {sourceText} · Weather data by{" "}
           <a
             href={provider.href}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
@@ -38,7 +38,6 @@ import { DataError } from "@/components/app/data-error";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { LimitedBadge } from "@/components/ui/limited-badge";
-import { inputClassName } from "@/components/ui/secret-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SportTile } from "@/components/ui/sport-mark";
@@ -107,6 +106,7 @@ import {
   ACTIVITY_EFFORT_MAX_GRAMS,
   ACTIVITY_NAME_MAX_LENGTH,
 } from "@/lib/activity-notes";
+import type { ActivityDetail } from "@/lib/intervals/types";
 import { toSavedActivityDraftFromDetail } from "@/lib/saved-activities";
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import { cn } from "@/lib/utils";
@@ -215,6 +215,88 @@ function parseEffortInteger(
     };
   }
   return { ok: true, value: parsed };
+}
+
+type ActivityEditDrafts = {
+  name: string;
+  description: string;
+  rpe: string;
+  feel: string;
+  carbsUsed: string;
+  carbsIngested: string;
+};
+
+type ActivityEditPayload = {
+  name: string;
+  description: string;
+  rpe: number | null;
+  feel: number | null;
+  carbsUsedGrams: number | null;
+  carbsIngestedGrams: number | null;
+};
+
+type EditSaveState = "idle" | "saving" | "saved" | "error";
+
+const ACTIVITY_AUTOSAVE_DELAY_MS = 600;
+
+/** Effort values edited inline; fitness, fatigue and form stay read-only. */
+const EDITABLE_EFFORT_LABELS = new Set(["RPE", "Feel", "CHO", "CHO in"]);
+
+/** Text-like input that keeps the page look and adds one line underneath. */
+const INLINE_EDIT_CONTROL_CLASS =
+  "rounded-none border-0 border-b border-outline-strong bg-transparent px-0 pb-0.5 text-sm font-semibold text-on-surface outline-none transition-colors duration-150 focus:border-primary";
+
+function draftsFromDetail(detail: ActivityDetail): ActivityEditDrafts {
+  return {
+    name: detail.name,
+    description: detail.description ?? "",
+    rpe: detail.rpe !== null ? String(Math.round(detail.rpe)) : "",
+    feel: detail.feel !== null ? String(Math.round(detail.feel)) : "",
+    carbsUsed:
+      detail.carbsUsedGrams !== null
+        ? String(Math.round(detail.carbsUsedGrams))
+        : "",
+    carbsIngested:
+      detail.carbsIngestedGrams !== null
+        ? String(Math.round(detail.carbsIngestedGrams))
+        : "",
+  };
+}
+
+function buildEditPayload(
+  drafts: ActivityEditDrafts,
+): { ok: true; payload: ActivityEditPayload } | { ok: false; error: string } {
+  const name = drafts.name.trim();
+  if (!name) return { ok: false, error: "Add a name for this activity." };
+  const rpe = parseEffortInteger(drafts.rpe, "RPE", 1, 10);
+  if (!rpe.ok) return rpe;
+  const feel = parseEffortInteger(drafts.feel, "Feel", 1, 5);
+  if (!feel.ok) return feel;
+  const carbsUsed = parseEffortInteger(
+    drafts.carbsUsed,
+    "CHO used",
+    0,
+    ACTIVITY_EFFORT_MAX_GRAMS,
+  );
+  if (!carbsUsed.ok) return carbsUsed;
+  const carbsIngested = parseEffortInteger(
+    drafts.carbsIngested,
+    "CHO in",
+    0,
+    ACTIVITY_EFFORT_MAX_GRAMS,
+  );
+  if (!carbsIngested.ok) return carbsIngested;
+  return {
+    ok: true,
+    payload: {
+      name,
+      description: drafts.description.trim(),
+      rpe: rpe.value,
+      feel: feel.value,
+      carbsUsedGrams: carbsUsed.value,
+      carbsIngestedGrams: carbsIngested.value,
+    },
+  };
 }
 
 const INTERVAL_SOURCE_OPTIONS: readonly {
@@ -401,14 +483,20 @@ export function ActivityDetailView({
   // null = not toggled yet: All fields start open from the md breakpoint
   // (CSS decides, so server and client render the same markup).
   const [fieldsOpen, setFieldsOpen] = useState<boolean | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [nameDraft, setNameDraft] = useState("");
-  const [descriptionDraft, setDescriptionDraft] = useState("");
-  const [rpeDraft, setRpeDraft] = useState("");
-  const [feelDraft, setFeelDraft] = useState("");
-  const [carbsUsedDraft, setCarbsUsedDraft] = useState("");
-  const [carbsIngestedDraft, setCarbsIngestedDraft] = useState("");
+  const [drafts, setDrafts] = useState<ActivityEditDrafts | null>(null);
+  const [saveState, setSaveState] = useState<EditSaveState>("idle");
   const [editError, setEditError] = useState<string | null>(null);
+  const draftsRef = useRef<ActivityEditDrafts | null>(null);
+  const lastSavedRef = useRef("");
+  const saveTimerRef = useRef<number | null>(null);
+  const inFlightSaveRef = useRef<Promise<boolean> | null>(null);
+  const queuedSaveRef = useRef<{
+    payload: ActivityEditPayload;
+    serialized: string;
+  } | null>(null);
+  const editFocusRef = useRef<"name" | "description">("name");
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const descriptionInputRef = useRef<HTMLTextAreaElement>(null);
   const [chartFocus, setChartFocus] =
     useState<ActivityChartFocusRequest | null>(null);
   const focusIdRef = useRef(0);
@@ -476,9 +564,24 @@ export function ActivityDetailView({
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
     },
     [],
   );
+
+  const editing = drafts !== null;
+
+  // Put the cursor on the field that opened editing.
+  useEffect(() => {
+    if (!editing) return;
+    const target =
+      editFocusRef.current === "description"
+        ? descriptionInputRef.current
+        : nameInputRef.current;
+    target?.focus({ preventScroll: true });
+  }, [editing]);
 
   const streams = streamsQuery.data ?? null;
   const weatherPoint = firstRoutePoint(streams);
@@ -711,82 +814,197 @@ export function ActivityDetailView({
     setSelectedIntervalIndex(null);
   }
 
-  function openEdit() {
-    if (!detail) return;
-    setNameDraft(detail.name);
-    setDescriptionDraft(detail.description ?? "");
-    setRpeDraft(detail.rpe !== null ? String(detail.rpe) : "");
-    setFeelDraft(detail.feel !== null ? String(detail.feel) : "");
-    setCarbsUsedDraft(
-      detail.carbsUsedGrams !== null
-        ? String(Math.round(detail.carbsUsedGrams))
-        : "",
-    );
-    setCarbsIngestedDraft(
-      detail.carbsIngestedGrams !== null
-        ? String(Math.round(detail.carbsIngestedGrams))
-        : "",
-    );
-    setEditError(null);
-    setEditing(true);
+  function cancelScheduledEditSave() {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
   }
 
-  function cancelEdit() {
-    setEditing(false);
-    setEditError(null);
-  }
-
-  async function handleSaveEdit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (updateActivity.isPending) return;
-    setEditError(null);
-    const rpe = parseEffortInteger(rpeDraft, "RPE", 1, 10);
-    if (!rpe.ok) {
-      setEditError(rpe.error);
-      return;
-    }
-    const feel = parseEffortInteger(feelDraft, "Feel", 1, 5);
-    if (!feel.ok) {
-      setEditError(feel.error);
-      return;
-    }
-    const carbsUsed = parseEffortInteger(
-      carbsUsedDraft,
-      "CHO used",
-      0,
-      ACTIVITY_EFFORT_MAX_GRAMS,
-    );
-    if (!carbsUsed.ok) {
-      setEditError(carbsUsed.error);
-      return;
-    }
-    const carbsIngested = parseEffortInteger(
-      carbsIngestedDraft,
-      "CHO in",
-      0,
-      ACTIVITY_EFFORT_MAX_GRAMS,
-    );
-    if (!carbsIngested.ok) {
-      setEditError(carbsIngested.error);
-      return;
-    }
+  async function performEditSave(
+    payload: ActivityEditPayload,
+    serialized: string,
+  ): Promise<boolean> {
+    setSaveState("saving");
     try {
-      await updateActivity.mutateAsync({
-        name: nameDraft,
-        description: descriptionDraft,
-        rpe: rpe.value,
-        feel: feel.value,
-        carbsUsedGrams: carbsUsed.value,
-        carbsIngestedGrams: carbsIngested.value,
-      });
-      setEditing(false);
+      await updateActivity.mutateAsync(payload);
+      lastSavedRef.current = serialized;
+      setEditError(null);
+      setSaveState("saved");
+      return true;
     } catch (caught) {
+      setSaveState("error");
       setEditError(
         caught instanceof Error
           ? caught.message
           : "Could not save changes. Try again.",
       );
+      return false;
     }
+  }
+
+  /** Save one payload now. A save that arrives during another is sent next. */
+  function flushActivityEdit(
+    payload: ActivityEditPayload,
+    serialized: string,
+  ): Promise<boolean> {
+    if (serialized === lastSavedRef.current) return Promise.resolve(true);
+    const active = inFlightSaveRef.current;
+    if (active) {
+      queuedSaveRef.current = { payload, serialized };
+      return active.then(() => lastSavedRef.current === serialized);
+    }
+    const run = (async () => {
+      let pending: { payload: ActivityEditPayload; serialized: string } | null =
+        { payload, serialized };
+      while (pending) {
+        const ok = await performEditSave(pending.payload, pending.serialized);
+        if (!ok) {
+          queuedSaveRef.current = null;
+          return false;
+        }
+        const queued = queuedSaveRef.current;
+        queuedSaveRef.current = null;
+        pending =
+          queued && queued.serialized !== lastSavedRef.current ? queued : null;
+      }
+      return true;
+    })();
+    inFlightSaveRef.current = run;
+    return run.finally(() => {
+      if (inFlightSaveRef.current === run) inFlightSaveRef.current = null;
+    });
+  }
+
+  function scheduleEditSave(next: ActivityEditDrafts, immediate = false) {
+    cancelScheduledEditSave();
+    const built = buildEditPayload(next);
+    if (!built.ok) {
+      setEditError(built.error);
+      setSaveState("idle");
+      return;
+    }
+    const serialized = JSON.stringify(built.payload);
+    setEditError(null);
+    if (serialized === lastSavedRef.current) {
+      setSaveState("idle");
+      return;
+    }
+    setSaveState("idle");
+    saveTimerRef.current = window.setTimeout(
+      () => {
+        saveTimerRef.current = null;
+        void flushActivityEdit(built.payload, serialized);
+      },
+      immediate ? 0 : ACTIVITY_AUTOSAVE_DELAY_MS,
+    );
+  }
+
+  function updateEditDrafts(
+    patch: Partial<ActivityEditDrafts>,
+    immediate = false,
+  ) {
+    const current = draftsRef.current;
+    if (!current) return;
+    const next = { ...current, ...patch };
+    draftsRef.current = next;
+    setDrafts(next);
+    scheduleEditSave(next, immediate);
+  }
+
+  function flushPendingEdit(): Promise<boolean> {
+    cancelScheduledEditSave();
+    const current = draftsRef.current;
+    if (!current) return Promise.resolve(true);
+    const built = buildEditPayload(current);
+    if (!built.ok) {
+      setEditError(built.error);
+      return Promise.resolve(false);
+    }
+    return flushActivityEdit(built.payload, JSON.stringify(built.payload));
+  }
+
+  function startEdit(target: "name" | "description" = "name") {
+    if (!detail) return;
+    editFocusRef.current = target;
+    const next = draftsFromDetail(detail);
+    const baseline = buildEditPayload(next);
+    draftsRef.current = next;
+    lastSavedRef.current = baseline.ok ? JSON.stringify(baseline.payload) : "";
+    queuedSaveRef.current = null;
+    cancelScheduledEditSave();
+    setDrafts(next);
+    setEditError(null);
+    setSaveState("idle");
+  }
+
+  async function finishEdit() {
+    cancelScheduledEditSave();
+    for (;;) {
+      const current = draftsRef.current;
+      if (!current) return;
+      const built = buildEditPayload(current);
+      if (!built.ok) {
+        setEditError(built.error);
+        return;
+      }
+      const serialized = JSON.stringify(built.payload);
+      if (serialized !== lastSavedRef.current) {
+        const ok = await flushActivityEdit(built.payload, serialized);
+        if (!ok) return;
+        // Save anything typed while the request was in flight.
+        const latest = draftsRef.current;
+        if (!latest) return;
+        const latestBuilt = buildEditPayload(latest);
+        if (!latestBuilt.ok) {
+          setEditError(latestBuilt.error);
+          return;
+        }
+        if (JSON.stringify(latestBuilt.payload) !== lastSavedRef.current) {
+          continue;
+        }
+      }
+      break;
+    }
+    draftsRef.current = null;
+    setDrafts(null);
+    setEditError(null);
+    setSaveState("idle");
+  }
+
+  function renderEffortStat(stat: DetailStat) {
+    const graphable = resolveStatGraph(stat) !== null;
+    const content = (
+      <>
+        <span className="text-xs font-medium text-muted">{stat.label}</span>
+        <span className="inline-flex items-baseline gap-1">
+          <span className="tnum text-sm font-semibold text-on-surface">
+            {stat.value}
+          </span>
+          {stat.hint ? (
+            <span className="hidden text-[0.68rem] text-muted sm:inline">
+              {stat.hint}
+            </span>
+          ) : null}
+        </span>
+      </>
+    );
+    return graphable ? (
+      <button
+        key={stat.label}
+        type="button"
+        onClick={(event) => handleStatGraph(stat, event.currentTarget)}
+        title={`Open ${stat.label} graph`}
+        className="group inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 py-1 transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0"
+      >
+        {content}
+        <span className="sr-only">Open {stat.label} graph</span>
+      </button>
+    ) : (
+      <div className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1">
+        {content}
+      </div>
+    );
   }
 
   if (detailQuery.isPending) {
@@ -933,7 +1151,7 @@ export function ActivityDetailView({
     { id: "analysis", label: "Analysis" },
   ];
   if (splits.length > 0) tabs.push({ id: "splits", label: "Splits" });
-  if (hasRoute || (weatherPoint && detail.startDate)) {
+  if (!detail.limited && detail.startDate) {
     tabs.push({ id: "route", label: hasRoute ? "Route" : "Weather" });
   }
   tabs.push({ id: "data", label: "Data" });
@@ -1064,240 +1282,148 @@ export function ActivityDetailView({
             className="mt-1"
           />
           <div className="min-w-0 flex-1">
-            {editing ? (
-              <form
-                onSubmit={(event) => void handleSaveEdit(event)}
-                noValidate
-                aria-label="Edit activity details"
-                className="space-y-3"
-              >
-                <div>
-                  <label
-                    htmlFor="activity-edit-name"
-                    className="block text-xs font-medium text-on-surface"
-                  >
-                    Activity name
-                  </label>
-                  <input
-                    id="activity-edit-name"
-                    type="text"
-                    value={nameDraft}
-                    onChange={(event) => setNameDraft(event.target.value)}
-                    maxLength={ACTIVITY_NAME_MAX_LENGTH}
-                    autoComplete="off"
-                    className={inputClassName(false, "mt-1.5 h-10 w-full text-sm")}
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="activity-edit-description"
-                    className="block text-xs font-medium text-on-surface"
-                  >
-                    Description
-                  </label>
-                  <textarea
-                    id="activity-edit-description"
-                    value={descriptionDraft}
-                    onChange={(event) => setDescriptionDraft(event.target.value)}
-                    maxLength={ACTIVITY_DESCRIPTION_MAX_LENGTH}
-                    rows={4}
-                    placeholder="Add a short description for this activity."
-                    className={inputClassName(
-                      false,
-                      "mt-1.5 min-h-24 w-full py-2 text-sm",
-                    )}
-                  />
-                </div>
-                <fieldset className="space-y-3 rounded-xl border border-outline bg-surface-muted/35 p-3.5">
-                  <legend className="px-1 text-xs font-semibold text-on-surface">
-                    Effort &amp; fuel
-                  </legend>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="activity-edit-rpe"
-                        className="block text-xs font-medium text-on-surface"
-                      >
-                        RPE{" "}
-                        <span className="font-normal text-muted">(1–10)</span>
-                      </label>
-                      <select
-                        id="activity-edit-rpe"
-                        value={rpeDraft}
-                        onChange={(event) => setRpeDraft(event.target.value)}
-                        className={inputClassName(
-                          false,
-                          "mt-1.5 h-10 w-full text-sm",
-                        )}
-                      >
-                        <option value="">Not set</option>
-                        {RPE_OPTIONS.map((value) => (
-                          <option key={value} value={value}>
-                            {value}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="activity-edit-feel"
-                        className="block text-xs font-medium text-on-surface"
-                      >
-                        Feel
-                      </label>
-                      <select
-                        id="activity-edit-feel"
-                        value={feelDraft}
-                        onChange={(event) => setFeelDraft(event.target.value)}
-                        className={inputClassName(
-                          false,
-                          "mt-1.5 h-10 w-full text-sm",
-                        )}
-                      >
-                        <option value="">Not set</option>
-                        {FEEL_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.value} · {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="activity-edit-carbs-used"
-                        className="block text-xs font-medium text-on-surface"
-                      >
-                        CHO used (g)
-                      </label>
-                      <input
-                        id="activity-edit-carbs-used"
-                        type="number"
-                        inputMode="numeric"
-                        min="0"
-                        max={ACTIVITY_EFFORT_MAX_GRAMS}
-                        step="1"
-                        value={carbsUsedDraft}
-                        onChange={(event) =>
-                          setCarbsUsedDraft(event.target.value)
-                        }
-                        placeholder="Grams"
-                        className={inputClassName(
-                          false,
-                          "tnum mt-1.5 h-10 w-full text-sm",
-                        )}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="activity-edit-carbs-ingested"
-                        className="block text-xs font-medium text-on-surface"
-                      >
-                        CHO in (g)
-                      </label>
-                      <input
-                        id="activity-edit-carbs-ingested"
-                        type="number"
-                        inputMode="numeric"
-                        min="0"
-                        max={ACTIVITY_EFFORT_MAX_GRAMS}
-                        step="1"
-                        value={carbsIngestedDraft}
-                        onChange={(event) =>
-                          setCarbsIngestedDraft(event.target.value)
-                        }
-                        placeholder="Grams eaten"
-                        className={inputClassName(
-                          false,
-                          "tnum mt-1.5 h-10 w-full text-sm",
-                        )}
-                      />
-                    </div>
-                  </div>
-                  <p className="text-[0.68rem] leading-relaxed text-muted">
-                    Leave a field blank to hide it. Fitness, fatigue, and form
-                    come from your training load on the activity day.
-                  </p>
-                </fieldset>
-                {editError ? (
-                  <InlineAlert tone="error">{editError}</InlineAlert>
-                ) : null}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button type="submit" size="sm" disabled={updateActivity.isPending}>
-                    {updateActivity.isPending ? "Saving..." : "Save changes"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={cancelEdit}
-                    disabled={updateActivity.isPending}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <>
-                <div className="flex min-w-0 items-start gap-1.5">
-                  <h1 className="display-title min-w-0 break-words text-[1.6rem] leading-tight text-on-surface sm:text-[2rem]">
-                    {detail.name}
-                  </h1>
-                  {!detail.limited && !readOnly ? (
-                    <button
-                      type="button"
-                      onClick={openEdit}
-                      aria-label="Edit activity details"
-                      title="Edit activity details"
-                      className={buttonClassName({
-                        variant: "ghost",
-                        size: "icon",
-                        className:
-                          "mt-0.5 size-9 shrink-0 text-muted hover:text-on-surface sm:mt-1 sm:size-8",
-                      })}
-                    >
-                      <Pencil aria-hidden="true" className="size-3.5" />
-                    </button>
-                  ) : null}
-                </div>
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-                  {[dateLabel, timeLabel, sportLabel]
-                    .filter((part): part is string => Boolean(part))
-                    .map((part, index) => (
-                      <span key={part} className="inline-flex items-center gap-2">
-                        {index > 0 ? (
-                          <span aria-hidden="true" className="text-outline-strong">
-                            ·
-                          </span>
-                        ) : null}
-                        <span className="tnum">{part}</span>
+            <div className="flex min-w-0 items-start gap-1.5">
+              {drafts ? (
+                <input
+                  ref={nameInputRef}
+                  type="text"
+                  aria-label="Activity name"
+                  value={drafts.name}
+                  onChange={(event) =>
+                    updateEditDrafts({ name: event.target.value })
+                  }
+                  onBlur={() => void flushPendingEdit()}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      event.currentTarget.blur();
+                    }
+                  }}
+                  maxLength={ACTIVITY_NAME_MAX_LENGTH}
+                  autoComplete="off"
+                  placeholder="Activity name"
+                  className="display-title min-w-0 flex-1 rounded-none border-0 border-b border-outline-strong bg-transparent px-0 pb-1 text-[1.6rem] leading-tight text-on-surface outline-none transition-colors duration-150 placeholder:text-faint focus:border-primary sm:text-[2rem]"
+                />
+              ) : (
+                <h1 className="display-title min-w-0 break-words text-[1.6rem] leading-tight text-on-surface sm:text-[2rem]">
+                  {detail.name}
+                </h1>
+              )}
+              {!detail.limited && !readOnly ? (
+                <button
+                  type="button"
+                  onClick={
+                    drafts
+                      ? () => void finishEdit()
+                      : () => startEdit("name")
+                  }
+                  aria-label={
+                    drafts ? "Finish editing" : "Edit activity details"
+                  }
+                  aria-pressed={drafts !== null}
+                  title={drafts ? "Done" : "Edit activity details"}
+                  className={buttonClassName({
+                    variant: drafts ? "tonal" : "ghost",
+                    size: "icon",
+                    className: drafts
+                      ? "mt-0.5 size-9 shrink-0 sm:mt-1 sm:size-8"
+                      : "mt-0.5 size-9 shrink-0 text-muted hover:text-on-surface sm:mt-1 sm:size-8",
+                  })}
+                >
+                  {drafts ? (
+                    <Check aria-hidden="true" className="size-4" />
+                  ) : (
+                    <Pencil aria-hidden="true" className="size-3.5" />
+                  )}
+                </button>
+              ) : null}
+            </div>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+              {[dateLabel, timeLabel, sportLabel]
+                .filter((part): part is string => Boolean(part))
+                .map((part, index) => (
+                  <span key={part} className="inline-flex items-center gap-2">
+                    {index > 0 ? (
+                      <span aria-hidden="true" className="text-outline-strong">
+                        ·
                       </span>
-                    ))}
-                  {detail.limited ? <LimitedBadge /> : null}
-                  {badges.map((badge) => (
-                    <span
-                      key={badge}
-                      className="rounded-md border border-outline bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-muted"
-                    >
-                      {badge}
-                    </span>
-                  ))}
+                    ) : null}
+                    <span className="tnum">{part}</span>
+                  </span>
+                ))}
+              {detail.limited ? <LimitedBadge /> : null}
+              {badges.map((badge) => (
+                <span
+                  key={badge}
+                  className="rounded-md border border-outline bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-medium leading-none text-muted"
+                >
+                  {badge}
+                </span>
+              ))}
+            </p>
+            {drafts ? (
+              <>
+                <textarea
+                  ref={descriptionInputRef}
+                  aria-label="Activity description"
+                  value={drafts.description}
+                  onChange={(event) =>
+                    updateEditDrafts({ description: event.target.value })
+                  }
+                  onBlur={() => void flushPendingEdit()}
+                  maxLength={ACTIVITY_DESCRIPTION_MAX_LENGTH}
+                  rows={2}
+                  placeholder="Add a short description for this activity."
+                  className="mt-3 min-h-14 w-full resize-y rounded-none border-0 border-b border-outline-strong bg-transparent px-0 pb-2 text-sm leading-relaxed text-on-surface outline-none transition-colors duration-150 placeholder:text-faint focus:border-primary"
+                />
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="mt-1.5 flex items-center gap-1.5 text-[0.68rem] text-muted"
+                >
+                  {saveState === "saving" ? (
+                    <>
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-3 animate-spin motion-reduce:animate-none"
+                      />
+                      Saving...
+                    </>
+                  ) : saveState === "saved" ? (
+                    <>
+                      <Check
+                        aria-hidden="true"
+                        className="size-3 text-secondary"
+                        strokeWidth={2}
+                      />
+                      Saved
+                    </>
+                  ) : saveState === "error" ? (
+                    "Not saved."
+                  ) : (
+                    "Changes save automatically."
+                  )}
                 </p>
-                {detail.description ? (
-                  <p className="mt-3 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-on-surface">
-                    {detail.description}
-                  </p>
-                ) : !detail.limited && !readOnly ? (
-                  <button
-                    type="button"
-                    onClick={openEdit}
-                    className="-ml-2 mt-1.5 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
-                  >
-                    <Plus aria-hidden="true" className="size-3.5" />
-                    Add description
-                  </button>
+                {editError ? (
+                  <div className="mt-2">
+                    <InlineAlert tone="error">{editError}</InlineAlert>
+                  </div>
                 ) : null}
               </>
-            )}
+            ) : detail.description ? (
+              <p className="mt-3 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-on-surface">
+                {detail.description}
+              </p>
+            ) : !detail.limited && !readOnly ? (
+              <button
+                type="button"
+                onClick={() => startEdit("description")}
+                className="-ml-2 mt-1.5 inline-flex h-8 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-muted transition-colors hover:bg-surface-muted hover:text-on-surface"
+              >
+                <Plus aria-hidden="true" className="size-3.5" />
+                Add description
+              </button>
+            ) : null}
           </div>
         </div>
 
@@ -1381,56 +1507,109 @@ export function ActivityDetailView({
               })}
             </div>
 
-            {effortStats.length > 0 ? (
+            {drafts || effortStats.length > 0 ? (
               <div className="mt-5 border-t border-outline/70 pt-3.5">
-                <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+                <div
+                  className={cn(
+                    "flex flex-wrap gap-x-5",
+                    drafts ? "items-end gap-y-3" : "items-baseline gap-y-2",
+                  )}
+                >
+                  <span className="inline-flex items-center gap-1.5 self-center text-xs font-medium text-muted">
                     <Flame aria-hidden="true" className="size-3.5 shrink-0" />
                     Effort &amp; fuel
                   </span>
-                  {effortStats.map((stat) => {
-                    const graphable = resolveStatGraph(stat) !== null;
-                    const content = (
-                      <>
-                        <span className="text-xs font-medium text-muted">
-                          {stat.label}
+                  {drafts ? (
+                    <>
+                      <label className="inline-flex min-w-0 flex-col gap-0.5">
+                        <span className="text-[0.68rem] font-medium text-muted">
+                          RPE
                         </span>
-                        <span className="inline-flex items-baseline gap-1">
-                          <span className="tnum text-sm font-semibold text-on-surface">
-                            {stat.value}
-                          </span>
-                          {stat.hint ? (
-                            <span className="hidden text-[0.68rem] text-muted sm:inline">
-                              {stat.hint}
-                            </span>
-                          ) : null}
+                        <select
+                          value={drafts.rpe}
+                          onChange={(event) =>
+                            updateEditDrafts({ rpe: event.target.value }, true)
+                          }
+                          onBlur={() => void flushPendingEdit()}
+                          className={INLINE_EDIT_CONTROL_CLASS}
+                        >
+                          <option value="">Not set</option>
+                          {RPE_OPTIONS.map((value) => (
+                            <option key={value} value={value}>
+                              {value}/10
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="inline-flex min-w-0 flex-col gap-0.5">
+                        <span className="text-[0.68rem] font-medium text-muted">
+                          Feel
                         </span>
-                      </>
-                    );
-                    return graphable ? (
-                      <button
-                        key={stat.label}
-                        type="button"
-                        onClick={(event) =>
-                          handleStatGraph(stat, event.currentTarget)
-                        }
-                        title={`Open ${stat.label} graph`}
-                        className="group inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 py-1 transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0"
-                      >
-                        {content}
-                        <span className="sr-only">
-                          Open {stat.label} graph
+                        <select
+                          value={drafts.feel}
+                          onChange={(event) =>
+                            updateEditDrafts({ feel: event.target.value }, true)
+                          }
+                          onBlur={() => void flushPendingEdit()}
+                          className={INLINE_EDIT_CONTROL_CLASS}
+                        >
+                          <option value="">Not set</option>
+                          {FEEL_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.value} · {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="inline-flex min-w-0 flex-col gap-0.5">
+                        <span className="text-[0.68rem] font-medium text-muted">
+                          CHO used (g)
                         </span>
-                      </button>
-                    ) : (
-                      <div
-                        key={stat.label}
-                        className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1"
-                      >
-                        {content}
-                      </div>
-                    );
-                  })}
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          max={ACTIVITY_EFFORT_MAX_GRAMS}
+                          step="1"
+                          value={drafts.carbsUsed}
+                          onChange={(event) =>
+                            updateEditDrafts({ carbsUsed: event.target.value })
+                          }
+                          onBlur={() => void flushPendingEdit()}
+                          placeholder="—"
+                          className={cn(INLINE_EDIT_CONTROL_CLASS, "tnum w-20")}
+                        />
+                      </label>
+                      <label className="inline-flex min-w-0 flex-col gap-0.5">
+                        <span className="text-[0.68rem] font-medium text-muted">
+                          CHO in (g)
+                        </span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min="0"
+                          max={ACTIVITY_EFFORT_MAX_GRAMS}
+                          step="1"
+                          value={drafts.carbsIngested}
+                          onChange={(event) =>
+                            updateEditDrafts({
+                              carbsIngested: event.target.value,
+                            })
+                          }
+                          onBlur={() => void flushPendingEdit()}
+                          placeholder="—"
+                          className={cn(INLINE_EDIT_CONTROL_CLASS, "tnum w-20")}
+                        />
+                      </label>
+                      {effortStats
+                        .filter(
+                          (stat) => !EDITABLE_EFFORT_LABELS.has(stat.label),
+                        )
+                        .map(renderEffortStat)}
+                    </>
+                  ) : (
+                    effortStats.map(renderEffortStat)
+                  )}
                 </div>
               </div>
             ) : null}
@@ -1846,11 +2025,11 @@ export function ActivityDetailView({
                         />
                       </section>
                     ) : null}
-                    {weatherPoint && detail.startDate ? (
+                    {detail.startDate ? (
                       <ActivityWeatherCard
                         activityId={activityId}
-                        latitude={weatherPoint.latitude}
-                        longitude={weatherPoint.longitude}
+                        latitude={weatherPoint?.latitude ?? null}
+                        longitude={weatherPoint?.longitude ?? null}
                         at={detail.startDate}
                         unitSystem={unitSystem}
                       />

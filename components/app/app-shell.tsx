@@ -215,6 +215,14 @@ const COACH_NAV: readonly ShellNavItem[] = [
   },
 ];
 
+/** True for one activity page ("/activities/<id>"), not the list or tabs. */
+function isActivityDetailPath(pathname: string): boolean {
+  const match = /^\/activities\/([^/]+)\/?$/.exec(pathname);
+  if (!match) return false;
+  const segment = match[1];
+  return segment !== "files" && segment !== "metrics";
+}
+
 export function AppShell({
   children,
   providers,
@@ -261,6 +269,17 @@ export function AppShell({
   const sheetRef = useRef<HTMLDivElement>(null);
   const restoreMoreFocusRef = useRef(false);
   const sidebarScrollRef = useRef<HTMLDivElement>(null);
+
+  // Opening one activity closes the left sidebar to give the page room.
+  const previousPathnameRef = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousPathnameRef.current;
+    previousPathnameRef.current = pathname;
+    if (previous === pathname) return;
+    if (isActivityDetailPath(pathname) && !collapsed) {
+      setPreference({ sidebarCollapsed: true });
+    }
+  }, [pathname, collapsed, setPreference]);
 
   // Pulling down inside the sidebar (or the phone More sheet) refreshes what
   // the sidebar shows: the athlete profile and the account data from the

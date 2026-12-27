@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   CalendarPlus,
+  ChevronRight,
   Clock,
   LoaderCircle,
   MessageSquare,
@@ -20,7 +21,6 @@ import { PlannedActivityForm } from "@/components/coach/planned-activity-form";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
-import { inputClassName } from "@/components/ui/secret-input";
 import {
   useCoachActivityNotes,
   useCoachEvents,
@@ -31,6 +31,7 @@ import {
 } from "@/hooks/use-coach";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { formatDayLong, getEventTimeLabel } from "@/lib/calendar-format";
+import { isValidDateKey } from "@/lib/date-keys";
 import type {
   CoachPlannedEvent,
   CoachSharedActivityNote,
@@ -46,99 +47,153 @@ function pageError(caught: unknown, fallback: string): string {
   return caught instanceof Error ? caught.message : fallback;
 }
 
-/** Short note from the coach on an activity the athlete shared. */
+const COACH_NOTE_AUTOSAVE_DELAY_MS = 800;
+
+type CoachNoteSaveState = "idle" | "saving" | "saved" | "error";
+
+/** Autosaving note from the coach on an activity the athlete shared. */
 function CoachNoteForm({
   athlete,
   note,
-  onDone,
 }: {
   athlete: string;
   note: CoachSharedActivityNote;
-  onDone: (message: string) => void;
 }) {
   const saveCoachNote = useSaveCoachActivityNote();
   const [draft, setDraft] = useState(note.coachNote ?? "");
+  const [saveState, setSaveState] = useState<CoachNoteSaveState>("idle");
   const [error, setError] = useState<string | null>(null);
-  const saved = (note.coachNote ?? "").trim();
-  const trimmed = draft.trim();
-  const dirty = trimmed !== saved;
+  const draftRef = useRef(draft);
+  const savedRef = useRef((note.coachNote ?? "").trim());
+  const timerRef = useRef<number | null>(null);
+  const inFlightRef = useRef<Promise<boolean> | null>(null);
+  const queuedRef = useRef<string | null>(null);
+  const textareaId = `coach-note-${note.activityId}`;
 
-  async function handleSave() {
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  function persist(value: string): Promise<boolean> {
+    if (value === savedRef.current) return Promise.resolve(true);
+    const active = inFlightRef.current;
+    if (active) {
+      queuedRef.current = value;
+      return active.then(() => savedRef.current === value);
+    }
+    const run = (async () => {
+      let pending: string | null = value;
+      while (pending !== null) {
+        setSaveState("saving");
+        try {
+          await saveCoachNote.mutateAsync({
+            athlete,
+            activityId: note.activityId,
+            note: pending,
+            activityName: note.activityName,
+            activityDate: note.activityDate,
+          });
+          savedRef.current = pending;
+          setError(null);
+          setSaveState("saved");
+        } catch (caught) {
+          setSaveState("error");
+          setError(pageError(caught, "Could not save the note. Try again."));
+          queuedRef.current = null;
+          return false;
+        }
+        const queued = queuedRef.current;
+        queuedRef.current = null;
+        pending =
+          queued !== null && queued !== savedRef.current ? queued : null;
+      }
+      return true;
+    })();
+    inFlightRef.current = run;
+    return run.finally(() => {
+      if (inFlightRef.current === run) inFlightRef.current = null;
+    });
+  }
+
+  function handleChange(value: string) {
+    setDraft(value);
+    draftRef.current = value;
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const trimmed = value.trim();
     if (!trimmed) {
-      setError("Write a note first.");
+      setSaveState("idle");
+      setError(savedRef.current ? "Write a note first." : null);
       return;
     }
     setError(null);
-    try {
-      await saveCoachNote.mutateAsync({
-        athlete,
-        activityId: note.activityId,
-        note: trimmed,
-        activityName: note.activityName,
-        activityDate: note.activityDate,
-      });
-      onDone("Coaching note saved. It shows on the activity page.");
-    } catch (caught) {
-      setError(pageError(caught, "Could not save the note. Try again."));
+    if (trimmed === savedRef.current) {
+      setSaveState("idle");
+      return;
     }
+    setSaveState("idle");
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      void persist(trimmed);
+    }, COACH_NOTE_AUTOSAVE_DELAY_MS);
+  }
+
+  function flushSave() {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const trimmed = draftRef.current.trim();
+    if (!trimmed) {
+      if (savedRef.current) setError("Write a note first.");
+      return;
+    }
+    void persist(trimmed);
   }
 
   return (
-    <div className="mt-2.5">
+    <div className="mt-3 border-t border-outline pt-3">
       <label
-        htmlFor={`coach-note-${note.activityId}`}
-        className="block text-xs font-medium text-on-surface"
+        htmlFor={textareaId}
+        className="block text-[0.68rem] font-medium text-muted"
       >
-        {note.coachNote ? "Edit your coaching note" : "Add a coaching note"}
+        Your coaching note
       </label>
       <textarea
-        id={`coach-note-${note.activityId}`}
+        id={textareaId}
         value={draft}
-        onChange={(event) => {
-          setDraft(event.target.value);
-          if (error) setError(null);
-        }}
+        onChange={(event) => handleChange(event.target.value)}
+        onBlur={flushSave}
         rows={2}
         maxLength={4000}
-        disabled={saveCoachNote.isPending}
-        placeholder="e.g. Strong tempo. Keep the first km easier next time."
-        className={inputClassName(Boolean(error), "mt-1.5 min-h-16 w-full py-2 text-sm")}
+        placeholder="Add a note for this activity. It shows on the athlete's activity page."
+        className="mt-1 min-h-12 w-full resize-y rounded-none border-0 border-b border-outline-strong bg-transparent px-0 pb-2 text-sm leading-relaxed text-on-surface outline-none transition-colors duration-150 placeholder:text-faint focus:border-primary"
       />
-      {error ? (
-        <p role="alert" className="mt-1 text-xs font-medium text-error">
-          {error}
-        </p>
-      ) : null}
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void handleSave()}
-          disabled={!dirty || !trimmed || saveCoachNote.isPending}
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p
+          role="status"
+          aria-live="polite"
+          className="text-[0.68rem] text-muted"
         >
-          {saveCoachNote.isPending ? (
-            <LoaderCircle
-              aria-hidden="true"
-              className="size-3.5 animate-spin motion-reduce:animate-none"
-            />
-          ) : (
-            <MessageSquare
-              aria-hidden="true"
-              className="size-3.5"
-              strokeWidth={1.8}
-            />
-          )}
-          {saveCoachNote.isPending
+          {saveState === "saving"
             ? "Saving..."
-            : note.coachNote
-              ? "Update note"
-              : "Save note"}
-        </Button>
-        {note.coachNote && !dirty ? (
-          <span className="text-[0.68rem] text-muted">
-            The athlete sees this on the activity page.
-          </span>
+            : saveState === "saved"
+              ? "Saved. The athlete sees this on the activity page."
+              : saveState === "error"
+                ? "Not saved."
+                : note.coachNote
+                  ? "The athlete sees this on the activity page."
+                  : "Saves as you type."}
+        </p>
+        {error ? (
+          <p role="alert" className="text-[0.68rem] font-medium text-error">
+            {error}
+          </p>
         ) : null}
       </div>
     </div>
@@ -602,65 +657,68 @@ export function AthleteDetail({ athletePublicId }: { athletePublicId: string }) 
       ) : null}
 
       <section aria-labelledby="shared-notes-heading" className="space-y-3">
-        <div className="flex items-center gap-2">
+        <div className="flex items-baseline gap-2">
           <h2
             id="shared-notes-heading"
             className="display-title text-[1.25rem] text-on-surface"
           >
             Shared activity notes
           </h2>
-          <span className="tnum rounded-full bg-surface-container px-2.5 py-1 text-xs font-semibold text-muted">
+          <span className="tnum text-xs font-medium text-muted">
             {sharedNotes.length}
           </span>
         </div>
         {notesQuery.isPending ? (
           <div aria-busy="true" aria-label="Loading shared notes" className="space-y-2.5">
-            <span className="skeleton block h-20 w-full rounded-2xl" />
+            <span className="skeleton block h-28 w-full rounded-2xl" />
           </div>
         ) : notesQuery.isError ? (
           <p className="text-xs leading-relaxed text-muted">
             Shared activity notes could not load. Try again later.
           </p>
         ) : sharedNotes.length > 0 ? (
-          <ul className="space-y-2.5">
-            {sharedNotes.map((note) => (
-              <li
-                key={note.activityId}
-                className="rounded-2xl surface-3d p-4 shadow-panel"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <Link
-                    href={`/activities/${encodeURIComponent(note.activityId)}`}
-                    className="min-w-0 break-words text-sm font-semibold text-on-surface underline-offset-4 hover:underline"
-                  >
-                    {note.activityName || "Activity"}
-                  </Link>
-                  {note.activityDate ? (
-                    <span className="tnum shrink-0 text-xs text-muted">
-                      {note.activityDate.slice(0, 10)}
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted">
-                  {note.note}
-                </p>
-                {note.coachNote ? (
-                  <p className="mt-3 rounded-xl bg-primary-container/25 px-3 py-2 text-xs leading-relaxed text-on-surface">
-                    <span className="font-semibold">Your coaching note:</span>{" "}
-                    <span className="whitespace-pre-line">{note.coachNote}</span>
+          <ul className="space-y-3">
+            {sharedNotes.map((note) => {
+              const dayText = note.activityDate.slice(0, 10);
+              const dateLabel = isValidDateKey(dayText)
+                ? formatDayLong(dayText)
+                : null;
+              return (
+                <li
+                  key={note.activityId}
+                  className="rounded-2xl surface-3d px-4 py-4 shadow-panel sm:px-5"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <Link
+                      href={`/activities/${encodeURIComponent(note.activityId)}`}
+                      className="group inline-flex min-w-0 items-center gap-1 rounded-md text-sm font-semibold text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <span className="min-w-0 break-words underline-offset-4 group-hover:underline">
+                        {note.activityName || "Activity"}
+                      </span>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 text-muted transition-colors group-hover:text-on-surface"
+                        strokeWidth={1.8}
+                      />
+                    </Link>
+                    {dateLabel ? (
+                      <span className="tnum shrink-0 text-xs text-muted">
+                        {dateLabel}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-2.5 whitespace-pre-line border-l-2 border-outline-strong pl-3 text-sm leading-relaxed text-on-surface">
+                    {note.note}
                   </p>
-                ) : null}
-                <CoachNoteForm
-                  key={`${note.activityId}-${note.coachNoteUpdatedAt ?? ""}`}
-                  athlete={athletePublicId}
-                  note={note}
-                  onDone={(message) => {
-                    setActionError(null);
-                    setNotice(message);
-                  }}
-                />
-              </li>
-            ))}
+                  <CoachNoteForm
+                    key={note.activityId}
+                    athlete={athletePublicId}
+                    note={note}
+                  />
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="rounded-xl border border-dashed border-outline bg-surface-muted/40 px-4 py-4 text-xs leading-relaxed text-muted">

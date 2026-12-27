@@ -602,7 +602,6 @@ export function DaySheet({
   manualLinkByEvent,
   linkableActivities,
   onSetEventActivityLink,
-  forecastActivityIds,
   onClose,
   onEditEvent,
   onAddEvent,
@@ -624,8 +623,6 @@ export function DaySheet({
     event: CalendarEventSummary,
     activity: ActivitySummary | null,
   ) => void;
-  /** Newest activity ids to find a forecast place. Undefined hides forecast. */
-  forecastActivityIds?: readonly string[];
   onClose: () => void;
   onEditEvent?: (event: CalendarEventSummary) => void;
   onAddEvent?: (dateKey: string) => void;
@@ -691,12 +688,9 @@ export function DaySheet({
         <div className="sheet-panel pointer-events-auto flex max-h-[90dvh] w-full max-w-[600px] flex-col overflow-hidden rounded-t-2xl bg-surface text-on-surface shadow-panel sm:max-h-[85dvh] sm:rounded-xl">
           <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-muted">
-                Day insights
-              </p>
               <h2
                 id="day-sheet-heading"
-                className="display-title mt-0.5 text-[clamp(1.45rem,5vw,1.85rem)] text-on-surface"
+                className="display-title text-[clamp(1.45rem,5vw,1.85rem)] text-on-surface"
               >
                 {formatDayLong(dateKey)}
               </h2>
@@ -717,13 +711,7 @@ export function DaySheet({
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
-            {isFutureDay && forecastActivityIds !== undefined ? (
-              <DayForecast
-                dateKey={dateKey}
-                activityIds={forecastActivityIds}
-                enabled={isFutureDay}
-              />
-            ) : null}
+            {isFutureDay ? <DayForecast dateKey={dateKey} enabled /> : null}
 
             {showWellnessSection ? (
             <section aria-labelledby="day-sheet-wellness">

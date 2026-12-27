@@ -446,9 +446,6 @@ export function CalendarDisplayMenu({
           aria-label="Calendar settings"
           className="menu-enter absolute right-0 top-[calc(100%+0.375rem)] z-50 max-h-[calc(100dvh-5.5rem)] w-[18rem] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-outline bg-[color-mix(in_oklab,var(--surface)_92%,transparent)] p-2 shadow-panel backdrop-blur-xl"
         >
-          <p className="px-2 pb-1 pt-0.5 text-xs font-semibold text-on-surface">
-            Calendar display
-          </p>
           <CalendarDisplayControls
             sportGroups={sportGroups}
             selectedSports={selectedSports}
