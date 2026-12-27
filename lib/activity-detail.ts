@@ -1,3 +1,10 @@
+import {
+  feelLabel,
+  formatRpe,
+  formatSigned,
+  formFromLoad,
+  type ActivityTrendMetric,
+} from "@/lib/activity-trends";
 import type {
   ActivityDetail,
   ActivityInterval,
@@ -18,17 +25,63 @@ import {
   type UnitSystem,
 } from "@/lib/units";
 
+export type ActivityStreamPanel =
+  | "power"
+  | "heartrate"
+  | "speed"
+  | "cadence"
+  | "elevation"
+  | "temp";
+
+/** Where a stat's graph lives: a stream panel, the chart axis, or history. */
+export type ActivityStatGraph =
+  | {
+      kind: "panel";
+      panel: ActivityStreamPanel;
+      fallback?: ActivityTrendMetric;
+    }
+  | { kind: "axis"; axis: "time" | "distance"; fallback?: ActivityTrendMetric }
+  | { kind: "trend"; metric: ActivityTrendMetric };
+
 export type DetailStat = {
   label: string;
   value: string;
   hint?: string;
+  graph?: ActivityStatGraph;
 };
 
 export type DetailStatGroup = {
-  id: "overview" | "heartRate" | "power" | "form" | "environment" | "load";
+  id:
+    | "overview"
+    | "effort"
+    | "heartRate"
+    | "power"
+    | "form"
+    | "environment"
+    | "load";
   title: string;
   items: DetailStat[];
 };
+
+function panelGraph(
+  panel: ActivityStreamPanel,
+  fallback?: ActivityTrendMetric,
+): ActivityStatGraph {
+  return fallback
+    ? { kind: "panel", panel, fallback }
+    : { kind: "panel", panel };
+}
+
+function axisGraph(
+  axis: "time" | "distance",
+  fallback: ActivityTrendMetric,
+): ActivityStatGraph {
+  return { kind: "axis", axis, fallback };
+}
+
+function trendGraph(metric: ActivityTrendMetric): ActivityStatGraph {
+  return { kind: "trend", metric };
+}
 
 export type StreamMaximums = {
   maxWatts: number | null;
@@ -130,9 +183,84 @@ function addIfPresent(
   label: string,
   value: string | null,
   hint?: string,
+  graph?: ActivityStatGraph,
 ): void {
   if (value === null) return;
-  items.push(hint ? { label, value, hint } : { label, value });
+  const item: DetailStat = { label, value };
+  if (hint) item.hint = hint;
+  if (graph) item.graph = graph;
+  items.push(item);
+}
+
+/**
+ * RPE, feel, fitness, fatigue, form, and carbohydrate fields. Each one is
+ * omitted when the activity has no value for it.
+ */
+export function buildEffortStats(detail: ActivityDetail): DetailStat[] {
+  const items: DetailStat[] = [];
+  addIfPresent(
+    items,
+    "RPE",
+    formatRpe(detail.rpe),
+    undefined,
+    trendGraph("rpe"),
+  );
+  const feel = feelLabel(detail.feel);
+  addIfPresent(
+    items,
+    "Feel",
+    feel,
+    feel !== null && detail.feel !== null
+      ? `${Math.round(detail.feel)}/5`
+      : undefined,
+    trendGraph("feel"),
+  );
+  const fitness = positiveOrNull(detail.fitness);
+  addIfPresent(
+    items,
+    "Fitness",
+    fitness !== null ? fitness.toFixed(1) : null,
+    fitness !== null ? "CTL" : undefined,
+    trendGraph("fitness"),
+  );
+  const fatigue = positiveOrNull(detail.fatigue);
+  addIfPresent(
+    items,
+    "Fatigue",
+    fatigue !== null ? fatigue.toFixed(1) : null,
+    fatigue !== null ? "ATL" : undefined,
+    trendGraph("fatigue"),
+  );
+  const form = formFromLoad(detail.fitness, detail.fatigue);
+  addIfPresent(
+    items,
+    "Form",
+    form !== null ? formatSigned(form) : null,
+    form !== null ? "Fitness − fatigue" : undefined,
+    trendGraph("form"),
+  );
+  const used = positiveOrNull(detail.carbsUsedGrams);
+  const ingested = positiveOrNull(detail.carbsIngestedGrams);
+  if (used !== null) {
+    addIfPresent(
+      items,
+      "CHO",
+      `${Math.round(used)} g`,
+      ingested !== null
+        ? `In ${Math.round(ingested)} g`
+        : "Carbs used",
+      trendGraph("carbsUsed"),
+    );
+  } else if (ingested !== null) {
+    addIfPresent(
+      items,
+      "CHO in",
+      `${Math.round(ingested)} g`,
+      "Carbs eaten",
+      trendGraph("carbsIngested"),
+    );
+  }
+  return items;
 }
 
 export function buildHeroStats(
@@ -213,6 +341,8 @@ export function buildHeaderStats(
     detail.distanceMeters !== null
       ? formatDistance(detail.distanceMeters, unitSystem)
       : null,
+    undefined,
+    axisGraph("distance", "distance"),
   );
   addIfPresent(
     items,
@@ -220,11 +350,15 @@ export function buildHeaderStats(
     detail.movingTimeSeconds !== null
       ? formatDuration(detail.movingTimeSeconds)
       : null,
+    undefined,
+    axisGraph("time", "movingTime"),
   );
   addIfPresent(
     items,
     group === "run" || group === "walk" || group === "swim" ? "Pace" : "Speed",
     formatSpeedMetric(detail.averageSpeedMps, group, unitSystem),
+    undefined,
+    panelGraph("speed", "speed"),
   );
   addIfPresent(
     items,
@@ -232,11 +366,15 @@ export function buildHeaderStats(
     detail.averageHeartRate !== null
       ? `${Math.round(detail.averageHeartRate)} bpm`
       : null,
+    undefined,
+    panelGraph("heartrate", "heartRate"),
   );
   addIfPresent(
     items,
     "Avg power",
     detail.averageWatts !== null ? `${Math.round(detail.averageWatts)} W` : null,
+    undefined,
+    panelGraph("power", "power"),
   );
   addIfPresent(
     items,
@@ -244,6 +382,8 @@ export function buildHeaderStats(
     detail.elevationGainMeters !== null
       ? formatElevation(detail.elevationGainMeters, unitSystem)
       : null,
+    undefined,
+    panelGraph("elevation", "elevation"),
   );
   addIfPresent(
     items,
@@ -255,8 +395,16 @@ export function buildHeaderStats(
             : detail.intensityPercent * 100,
         )}%`
       : null,
+    undefined,
+    trendGraph("intensity"),
   );
-  addIfPresent(items, "Load", formatRounded(detail.trainingLoad));
+  addIfPresent(
+    items,
+    "Load",
+    formatRounded(detail.trainingLoad),
+    undefined,
+    trendGraph("trainingLoad"),
+  );
   return items.slice(0, 8);
 }
 
@@ -276,6 +424,8 @@ export function buildStatGroups(
     detail.distanceMeters !== null
       ? formatDistance(detail.distanceMeters, unitSystem)
       : null,
+    undefined,
+    axisGraph("distance", "distance"),
   );
   addIfPresent(
     overview,
@@ -283,6 +433,8 @@ export function buildStatGroups(
     detail.movingTimeSeconds !== null
       ? formatDuration(detail.movingTimeSeconds)
       : null,
+    undefined,
+    axisGraph("time", "movingTime"),
   );
   if (
     detail.elapsedTimeSeconds !== null &&
@@ -292,6 +444,8 @@ export function buildStatGroups(
       overview,
       "Elapsed time",
       formatDuration(detail.elapsedTimeSeconds),
+      undefined,
+      axisGraph("time", "movingTime"),
     );
   }
   const speedLabels = getSpeedMetricLabels(group);
@@ -299,11 +453,15 @@ export function buildStatGroups(
     overview,
     speedLabels.average,
     formatSpeedMetric(detail.averageSpeedMps, group, unitSystem),
+    undefined,
+    panelGraph("speed", "speed"),
   );
   addIfPresent(
     overview,
     speedLabels.max,
     formatSpeedMetric(detail.maxSpeedMps, group, unitSystem),
+    undefined,
+    panelGraph("speed", "speed"),
   );
   addIfPresent(
     overview,
@@ -311,21 +469,33 @@ export function buildStatGroups(
     detail.elevationGainMeters !== null
       ? formatElevation(detail.elevationGainMeters, unitSystem)
       : null,
+    undefined,
+    panelGraph("elevation", "elevation"),
   );
   if (detail.elevationGainMeters !== null && detail.elevationLossMeters !== null) {
     addIfPresent(
       overview,
       "Elevation loss",
       formatElevation(detail.elevationLossMeters, unitSystem),
+      undefined,
+      panelGraph("elevation", "elevation"),
     );
   }
   addIfPresent(
     overview,
     "Calories",
     detail.calories !== null ? `${Math.round(detail.calories)} kcal` : null,
+    undefined,
+    trendGraph("calories"),
   );
   if (overview.length > 0) {
     groups.push({ id: "overview", title: "Overview", items: overview });
+  }
+
+  // Effort and fuel
+  const effort = buildEffortStats(detail);
+  if (effort.length > 0) {
+    groups.push({ id: "effort", title: "Effort & fuel", items: effort });
   }
 
   // Heart rate
@@ -336,6 +506,8 @@ export function buildStatGroups(
     detail.averageHeartRate !== null
       ? `${Math.round(detail.averageHeartRate)} bpm`
       : null,
+    undefined,
+    panelGraph("heartrate", "heartRate"),
   );
   addIfPresent(
     heartRate,
@@ -343,6 +515,8 @@ export function buildStatGroups(
     detail.maxHeartRate !== null
       ? `${Math.round(detail.maxHeartRate)} bpm`
       : null,
+    undefined,
+    panelGraph("heartrate", "heartRate"),
   );
   addIfPresent(
     heartRate,
@@ -351,6 +525,7 @@ export function buildStatGroups(
       ? `${detail.decouplingPercent.toFixed(1)}%`
       : null,
     "Aerobic drift",
+    panelGraph("heartrate"),
   );
   if (heartRate.length > 0) {
     groups.push({ id: "heartRate", title: "Heart rate", items: heartRate });
@@ -365,6 +540,8 @@ export function buildStatGroups(
     detail.averageWatts !== null
       ? `${Math.round(detail.averageWatts)} W`
       : null,
+    undefined,
+    panelGraph("power", "power"),
   );
   addIfPresent(
     power,
@@ -372,6 +549,8 @@ export function buildStatGroups(
     maxWatts !== null && maxWatts > 0
       ? `${Math.round(maxWatts)} W`
       : null,
+    undefined,
+    panelGraph("power", "power"),
   );
   addIfPresent(
     power,
@@ -379,6 +558,8 @@ export function buildStatGroups(
     detail.weightedAverageWatts !== null
       ? `${Math.round(detail.weightedAverageWatts)} W`
       : null,
+    undefined,
+    panelGraph("power", "power"),
   );
   const intensityFactor = getIntensityFactor(detail.intensityPercent);
   if (intensityFactor !== null && detail.averageWatts !== null) {
@@ -389,6 +570,7 @@ export function buildStatGroups(
       detail.intensityPercent !== null
         ? `${Math.round(detail.intensityPercent)}% intensity`
         : undefined,
+      panelGraph("power", "intensity"),
     );
   }
   const variabilityIndex =
@@ -402,11 +584,15 @@ export function buildStatGroups(
     power,
     "Variability index",
     variabilityIndex !== null ? variabilityIndex.toFixed(2) : null,
+    undefined,
+    panelGraph("power", "power"),
   );
   addIfPresent(
     power,
     "FTP used",
     detail.ftpWatts !== null ? `${Math.round(detail.ftpWatts)} W` : null,
+    undefined,
+    panelGraph("power", "power"),
   );
   const joules =
     detail.joules ??
@@ -417,6 +603,8 @@ export function buildStatGroups(
     power,
     "Work",
     joules !== null ? `${Math.round(joules / 1000)} kJ` : null,
+    undefined,
+    panelGraph("power", "power"),
   );
   if (
     detail.averageWatts !== null &&
@@ -426,6 +614,8 @@ export function buildStatGroups(
       power,
       "Power-to-weight",
       `${(detail.averageWatts / detail.weightKg).toFixed(2)} W/kg`,
+      undefined,
+      panelGraph("power", "power"),
     );
   }
   if (power.length > 0) {
@@ -434,13 +624,21 @@ export function buildStatGroups(
 
   // Cadence and running form
   const form: DetailStat[] = [];
-  addIfPresent(form, "Avg cadence", formatCadence(detail.averageCadence, group));
+  addIfPresent(
+    form,
+    "Avg cadence",
+    formatCadence(detail.averageCadence, group),
+    undefined,
+    panelGraph("cadence"),
+  );
   const maxCadence = detail.maxCadence ?? streamMaximums.maxCadence;
   if (maxCadence !== null && maxCadence > 0) {
     addIfPresent(
       form,
       "Max cadence",
       formatCadence(maxCadence, group),
+      undefined,
+      panelGraph("cadence"),
     );
   }
   if (detail.strideLengthMeters !== null) {
@@ -448,6 +646,8 @@ export function buildStatGroups(
       form,
       "Stride length",
       `${Math.round(detail.strideLengthMeters * 100)} cm`,
+      undefined,
+      panelGraph("cadence"),
     );
   }
   addIfPresent(
@@ -456,6 +656,8 @@ export function buildStatGroups(
     detail.stanceTimeMs !== null
       ? `${Math.round(detail.stanceTimeMs)} ms`
       : null,
+    undefined,
+    panelGraph("cadence"),
   );
   addIfPresent(
     form,
@@ -463,6 +665,8 @@ export function buildStatGroups(
     detail.verticalOscillationMm !== null
       ? `${detail.verticalOscillationMm.toFixed(1)} mm`
       : null,
+    undefined,
+    panelGraph("cadence"),
   );
   addIfPresent(
     form,
@@ -470,6 +674,8 @@ export function buildStatGroups(
     detail.verticalRatio !== null
       ? `${detail.verticalRatio.toFixed(1)}%`
       : null,
+    undefined,
+    panelGraph("cadence"),
   );
   addIfPresent(
     form,
@@ -478,6 +684,7 @@ export function buildStatGroups(
       ? `${detail.stanceBalancePercent.toFixed(1)}%`
       : null,
     "Left / right",
+    panelGraph("cadence"),
   );
   addIfPresent(
     form,
@@ -485,6 +692,8 @@ export function buildStatGroups(
     detail.legSpringStiffness !== null
       ? `${detail.legSpringStiffness.toFixed(1)} kN/m`
       : null,
+    undefined,
+    panelGraph("cadence"),
   );
   addIfPresent(
     form,
@@ -492,6 +701,8 @@ export function buildStatGroups(
     detail.impactLoadingRate !== null
       ? `${detail.impactLoadingRate.toFixed(1)} BW/s`
       : null,
+    undefined,
+    panelGraph("cadence"),
   );
   if (form.length > 0) {
     groups.push({ id: "form", title: "Cadence & form", items: form });
@@ -506,6 +717,7 @@ export function buildStatGroups(
       ? formatTemperature(detail.averageTempC, unitSystem)
       : null,
     detail.averageTempC !== null ? "From device" : undefined,
+    panelGraph("temp"),
   );
   addIfPresent(
     environment,
@@ -513,6 +725,8 @@ export function buildStatGroups(
     detail.averageWeatherTempC !== null
       ? formatTemperature(detail.averageWeatherTempC, unitSystem)
       : null,
+    undefined,
+    panelGraph("temp"),
   );
   addIfPresent(
     environment,
@@ -520,6 +734,8 @@ export function buildStatGroups(
     detail.averageFeelsLikeC !== null
       ? formatTemperature(detail.averageFeelsLikeC, unitSystem)
       : null,
+    undefined,
+    panelGraph("temp"),
   );
   addIfPresent(
     environment,
@@ -579,6 +795,8 @@ export function buildStatGroups(
     load,
     "Training load",
     formatRounded(detail.trainingLoad),
+    undefined,
+    trendGraph("trainingLoad"),
   );
   if (detail.averageWatts === null) {
     addIfPresent(
@@ -588,6 +806,7 @@ export function buildStatGroups(
         ? `${Math.round(detail.intensityPercent)}%`
         : null,
       intensityFactor !== null ? `IF ${intensityFactor.toFixed(2)}` : undefined,
+      trendGraph("intensity"),
     );
   }
   if (detail.efficiencyFactor !== null) {
@@ -595,20 +814,44 @@ export function buildStatGroups(
       load,
       "Efficiency factor",
       detail.efficiencyFactor.toFixed(2),
+      undefined,
+      panelGraph("heartrate", "heartRate"),
     );
   }
-  addIfPresent(load, "Power load", formatRounded(detail.powerLoad));
-  addIfPresent(load, "HR load", formatRounded(detail.hrLoad));
-  addIfPresent(load, "Pace load", formatRounded(detail.paceLoad));
+  addIfPresent(
+    load,
+    "Power load",
+    formatRounded(detail.powerLoad),
+    undefined,
+    panelGraph("power", "power"),
+  );
+  addIfPresent(
+    load,
+    "HR load",
+    formatRounded(detail.hrLoad),
+    undefined,
+    panelGraph("heartrate", "heartRate"),
+  );
+  addIfPresent(
+    load,
+    "Pace load",
+    formatRounded(detail.paceLoad),
+    undefined,
+    panelGraph("speed", "speed"),
+  );
   addIfPresent(
     load,
     "TRIMP",
     formatDecimal(detail.trimp, 1),
+    undefined,
+    panelGraph("heartrate", "heartRate"),
   );
   addIfPresent(
     load,
     "Strain score",
     formatDecimal(detail.strainScore, 1),
+    undefined,
+    panelGraph("heartrate", "heartRate"),
   );
   if (load.length > 0) {
     groups.push({ id: "load", title: "Load & effect", items: load });

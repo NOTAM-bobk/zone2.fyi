@@ -376,7 +376,8 @@ async function garminRead(
     if (!payload) {
       return jsonError(404, "not_found", "Garmin has no data for this item.");
     }
-    // Name and description edits on Garmin activities live in the account.
+    // Name, description, and effort edits on Garmin activities live in the
+    // account because Garmin does not let the app write them back.
     if (target.resource === "activityDetail" && session.account) {
       const meta = await getActivityMeta(
         session.account.id,
@@ -389,6 +390,14 @@ async function garminRead(
         if (meta.title !== null) activity.name = meta.title;
         if (meta.description !== null) {
           activity.description = meta.description;
+        }
+        if (meta.rpe !== null) activity.rpe = meta.rpe;
+        if (meta.feel !== null) activity.feel = meta.feel;
+        if (meta.carbsUsedGrams !== null) {
+          activity.carbsUsedGrams = meta.carbsUsedGrams;
+        }
+        if (meta.carbsIngestedGrams !== null) {
+          activity.carbsIngestedGrams = meta.carbsIngestedGrams;
         }
       }
     }
@@ -940,7 +949,7 @@ async function readLimitedFormData(
   }
 }
 
-/** Rename an activity or change its description. */
+/** Rename an activity or change its description and effort fields. */
 async function handleActivityUpdate(
   request: NextRequest,
   activityId: string,
@@ -958,8 +967,22 @@ async function handleActivityUpdate(
   const parsed = activityEditSchema.safeParse(parsedBody.body);
   if (!parsed.success) return validationFailure(parsed.error);
 
-  const name = parsed.data.name;
-  const description = normalizeActivityDescription(parsed.data.description);
+  const {
+    name,
+    description: rawDescription,
+    rpe,
+    feel,
+    carbsUsedGrams,
+    carbsIngestedGrams,
+  } = parsed.data;
+  const description = normalizeActivityDescription(rawDescription);
+  // Only keys present in the request are echoed or written.
+  const effortFields = {
+    ...(rpe !== undefined ? { rpe } : {}),
+    ...(feel !== undefined ? { feel } : {}),
+    ...(carbsUsedGrams !== undefined ? { carbsUsedGrams } : {}),
+    ...(carbsIngestedGrams !== undefined ? { carbsIngestedGrams } : {}),
+  };
 
   if (session.garminOnly) {
     if (!session.account) {
@@ -975,20 +998,32 @@ async function handleActivityUpdate(
         activityId,
         title: name,
         description,
+        ...effortFields,
       });
-      return noStoreJson({ ok: true, name, description });
+      return noStoreJson({ ok: true, name, description, ...effortFields });
     } catch (error) {
       return proxyErrorResponse(error);
     }
   }
 
   try {
+    const body: Record<string, string | number> = {
+      name,
+      description: description ?? "",
+    };
+    // intervals.icu clears numeric activity fields when they are set to -1.
+    if (rpe !== undefined) body.icu_rpe = rpe ?? -1;
+    if (feel !== undefined) body.feel = feel ?? -1;
+    if (carbsUsedGrams !== undefined) body.carbs_used = carbsUsedGrams ?? -1;
+    if (carbsIngestedGrams !== undefined) {
+      body.carbs_ingested = carbsIngestedGrams ?? -1;
+    }
     const raw = await intervalsWrite(
       "PUT",
       `/activity/${activityId}`,
       session.apiKey,
       {
-        body: { name, description: description ?? "" },
+        body,
         signal: request.signal,
       },
     );
@@ -998,6 +1033,7 @@ async function handleActivityUpdate(
       ok: true,
       name: activity?.name ?? name,
       description: activity ? activity.description : description,
+      ...effortFields,
       ...(activity ? { activity } : {}),
     });
   } catch (error) {

@@ -22,6 +22,7 @@ import {
 import {
   formatCadence,
   formatStreamSpeed,
+  type ActivityStreamPanel,
 } from "@/lib/activity-detail";
 import type { ActivityStreams } from "@/lib/intervals/types";
 import type { SportGroupId } from "@/lib/sports";
@@ -34,14 +35,16 @@ import {
   type UnitSystem,
 } from "@/lib/units";
 
-type XMode = "time" | "distance";
-type PanelId =
-  | "power"
-  | "heartrate"
-  | "speed"
-  | "cadence"
-  | "elevation"
-  | "temp";
+export type ActivityChartAxis = "time" | "distance";
+type XMode = ActivityChartAxis;
+type PanelId = ActivityStreamPanel;
+
+/** A stat click asks the chart to show one panel or switch its X axis. */
+export type ActivityChartFocusRequest = {
+  id: number;
+  panel?: PanelId;
+  axis?: XMode;
+};
 
 type ChartPanel = {
   id: PanelId;
@@ -320,6 +323,7 @@ export function ActivityChart({
   highlightRange,
   highlightLabel,
   onClearHighlight,
+  focusRequest,
 }: {
   streams: ActivityStreams;
   group: SportGroupId;
@@ -330,8 +334,18 @@ export function ActivityChart({
   highlightRange: [number, number] | null;
   highlightLabel?: string | null;
   onClearHighlight?: () => void;
+  /** Set by a stat click; scrolls to the panel or changes the X axis. */
+  focusRequest?: ActivityChartFocusRequest | null;
 }) {
-  const [xMode, setXMode] = useState<XMode>("time");
+  const [modeState, setModeState] = useState<{
+    focusId: number | null;
+    mode: XMode;
+  }>({ focusId: null, mode: "time" });
+  const [focusedPanel, setFocusedPanel] = useState<PanelId | null>(null);
+  const handledFocusIdRef = useRef<number | null>(null);
+  const focusTimerRef = useRef<number | null>(null);
+  const focusId = focusRequest?.id ?? null;
+  const focusAxis = focusRequest?.axis;
   const summaryId = useId();
   const xAxisLabelId = useId();
 
@@ -345,6 +359,19 @@ export function ActivityChart({
         : null,
     [distanceAxis, unitSystem],
   );
+  // A stat click with an axis changes the X axis without an effect. A manual
+  // toggle for the same focus request wins, and panel-only clicks keep the
+  // last axis the user chose.
+  const requestedAxisMode: XMode | null =
+    focusAxis === "distance" && xDistance
+      ? "distance"
+      : focusAxis === "time"
+        ? "time"
+        : null;
+  const xMode: XMode =
+    modeState.focusId === focusId
+      ? modeState.mode
+      : (requestedAxisMode ?? modeState.mode);
   const effectiveMode: XMode =
     xMode === "distance" && xDistance ? "distance" : "time";
   const xValues = useMemo(
@@ -779,6 +806,59 @@ export function ActivityChart({
     xValues,
   ]);
 
+  // Scroll the requested panel (or the top of the charts) into view and briefly
+  // outline the panel so the clicked stat is easy to find. A handled request
+  // stays handled when only panels change (for example after a unit change).
+  useEffect(() => {
+    if (!focusRequest || handledFocusIdRef.current === focusRequest.id) return;
+    handledFocusIdRef.current = focusRequest.id;
+    if (focusTimerRef.current !== null) {
+      window.clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = null;
+    }
+    let frame = 0;
+    frame = window.requestAnimationFrame(() => {
+      const reduceMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      const behavior: ScrollBehavior = reduceMotion ? "auto" : "smooth";
+      // Step the chart cursor out of the way of the new focus.
+      onCursorIndexChange(null);
+      setFocusedPanel(null);
+      if (!focusRequest.panel) {
+        containerRef.current?.scrollIntoView({ behavior, block: "start" });
+        return;
+      }
+      const index = panels.findIndex(
+        (panel) => panel.id === focusRequest.panel,
+      );
+      const plot = index >= 0 ? panelElsRef.current[index] : null;
+      const target =
+        plot?.closest<HTMLElement>("[data-chart-panel]") ?? plot ?? null;
+      if (!target) {
+        containerRef.current?.scrollIntoView({ behavior, block: "start" });
+        return;
+      }
+      target.scrollIntoView({ behavior, block: "center" });
+      setFocusedPanel(focusRequest.panel);
+      focusTimerRef.current = window.setTimeout(() => {
+        setFocusedPanel(null);
+        focusTimerRef.current = null;
+      }, 2400);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusRequest, onCursorIndexChange, panels]);
+
+  useEffect(
+    () => () => {
+      if (focusTimerRef.current !== null) {
+        window.clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
+    },
+    [],
+  );
+
   useEffect(() => {
     highlightRef.current = {
       range:
@@ -831,7 +911,7 @@ export function ActivityChart({
 
   function changeMode(next: XMode) {
     if (next === xMode) return;
-    setXMode(next);
+    setModeState({ focusId, mode: next });
     onCursorIndexChange(null);
   }
 
@@ -1000,7 +1080,12 @@ export function ActivityChart({
         className="mt-4 space-y-4 rounded-2xl outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       >
         {panels.map((panel, index) => (
-          <div key={panel.id}>
+          <div
+            key={panel.id}
+            data-chart-panel={panel.id}
+            data-focused={focusedPanel === panel.id ? "true" : undefined}
+            className="activity-chart-panel"
+          >
             <div className="mb-1 flex items-center justify-between gap-2 px-1">
               <div className="flex items-center gap-2">
                 <span

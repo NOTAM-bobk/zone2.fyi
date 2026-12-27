@@ -55,6 +55,12 @@ import {
 } from "@/lib/workout-library";
 import { cn } from "@/lib/utils";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import {
+  clearEventDraft,
+  loadEventDraft,
+  saveEventDraft,
+  type EventDraft,
+} from "@/lib/event-draft";
 import type { EventMutations } from "@/hooks/use-planning";
 
 export type EventEditorTarget =
@@ -250,11 +256,16 @@ export function EventEditor({
   const nameInputRef = useRef<HTMLInputElement>(null);
   const formId = useId();
   const isEdit = target.mode === "edit";
+  // Create mode restores a saved draft after a refresh. Edit mode always starts
+  // from the event's current values.
+  const [initialDraft] = useState<EventDraft | null>(() =>
+    target.mode === "create" ? loadEventDraft() : null,
+  );
 
   const [values, setValues] = useState<EventFormValues>(() =>
     target.mode === "edit"
       ? eventToFormValues(target.event, unitSystem)
-      : defaultEventForm(target.date, target.category),
+      : (initialDraft?.values ?? defaultEventForm(target.date, target.category)),
   );
   const [errors, setErrors] = useState<EventFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
@@ -262,10 +273,21 @@ export function EventEditor({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryMessage, setLibraryMessage] = useState<string | null>(null);
-  const [syncEnabled, setSyncEnabled] = useState({
-    googleCalendar: syncTargets.googleCalendar,
-    intervals: syncTargets.intervals,
-  });
+  const [syncEnabled, setSyncEnabled] = useState(() => ({
+    googleCalendar: initialDraft
+      ? initialDraft.syncEnabled.googleCalendar && syncTargets.googleCalendar
+      : syncTargets.googleCalendar,
+    intervals: initialDraft
+      ? initialDraft.syncEnabled.intervals && syncTargets.intervals
+      : syncTargets.intervals,
+  }));
+
+  // Keep the new-event draft current. It is cleared only by Cancel or a
+  // successful save, so closing or reloading the tab never loses the form.
+  useEffect(() => {
+    if (isEdit) return;
+    saveEventDraft({ values, syncEnabled });
+  }, [isEdit, syncEnabled, values]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -496,6 +518,7 @@ export function EventEditor({
           return;
         }
         if (lastEvent) {
+          clearEventDraft();
           onSaved(
             lastEvent,
             `Added ${created} event${created === 1 ? "" : "s"} for "${lastEvent.name}".`,
@@ -503,6 +526,7 @@ export function EventEditor({
         }
       } else {
         const response = await createEvent({ input: result.input });
+        clearEventDraft();
         onSaved(response.event, `Added "${response.event.name}".`);
       }
     } catch (error) {
@@ -527,8 +551,12 @@ export function EventEditor({
     }
   }
 
+  // Create mode closes only from the bottom Cancel button. Edit mode keeps the
+  // usual X, Escape, and backdrop close. Cancel discards the saved draft.
   function requestClose() {
-    if (!isBusy) onClose();
+    if (isBusy) return;
+    if (!isEdit) clearEventDraft();
+    onClose();
   }
 
   const descriptionHint = `${values.description.length}/1,000 characters.`;
@@ -560,10 +588,10 @@ export function EventEditor({
       aria-labelledby={`${formId}-title`}
       onCancel={(event) => {
         event.preventDefault();
-        requestClose();
+        if (isEdit) requestClose();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) requestClose();
+        if (isEdit && event.target === event.currentTarget) requestClose();
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
@@ -579,18 +607,20 @@ export function EventEditor({
               <p className="mt-1 text-xs leading-relaxed text-muted">
                 {isEdit
                   ? "Change the details or remove this event."
-                  : "Add a session, race, note, or rest day."}
+                  : "Drafts stay on this device. Use Cancel at the bottom to close."}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={requestClose}
-              disabled={isBusy}
-              aria-label="Close event editor"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
-            >
-              <X aria-hidden="true" className="size-5" />
-            </button>
+            {isEdit ? (
+              <button
+                type="button"
+                onClick={requestClose}
+                disabled={isBusy}
+                aria-label="Close event editor"
+                className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+              >
+                <X aria-hidden="true" className="size-5" />
+              </button>
+            ) : null}
           </div>
 
           <form

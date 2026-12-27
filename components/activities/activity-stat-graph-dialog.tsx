@@ -1,0 +1,456 @@
+"use client";
+
+import { useEffect, useId, useMemo, useRef, type MouseEvent } from "react";
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { RefreshCw, X } from "lucide-react";
+import { ChartTooltipCard, type ChartTooltipItem } from "@/components/fitness/chart-tooltip";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  buildActivityTrendPoints,
+  describeTrend,
+  formatTrendAxisTick,
+  formatTrendValue,
+  getActivityTrendDescriptor,
+  TREND_WINDOW_DAYS,
+  type ActivityTrendMetric,
+  type ActivityTrendPoint,
+} from "@/lib/activity-trends";
+import { getActivityDateKey } from "@/lib/calendar";
+import {
+  formatDayLong,
+  formatDayMonth,
+  formatDayShort,
+} from "@/lib/calendar-format";
+import { utcMsToDateKey, type DateKey } from "@/lib/date-keys";
+import type { ActivitySummary } from "@/lib/intervals/types";
+import type { SportGroupId } from "@/lib/sports";
+import type { UnitSystem } from "@/lib/units";
+
+type TrendRow = {
+  activityId: string;
+  activityName: string;
+  dateKey: DateKey;
+  timeMs: number;
+  primary: number | null;
+  secondary: number | null;
+  isCurrent: boolean;
+};
+
+function buildTrendRows(
+  primaryPoints: readonly ActivityTrendPoint[],
+  secondaryPoints: readonly ActivityTrendPoint[],
+): TrendRow[] {
+  const rows = new Map<string, TrendRow>();
+  const ensureRow = (point: ActivityTrendPoint): TrendRow => {
+    const existing = rows.get(point.activityId);
+    if (existing) return existing;
+    const row: TrendRow = {
+      activityId: point.activityId,
+      activityName: point.activityName,
+      dateKey: point.dateKey,
+      timeMs: point.timeMs,
+      primary: null,
+      secondary: null,
+      isCurrent: point.isCurrent,
+    };
+    rows.set(point.activityId, row);
+    return row;
+  };
+  for (const point of primaryPoints) ensureRow(point).primary = point.value;
+  for (const point of secondaryPoints) ensureRow(point).secondary = point.value;
+  // Two sessions on the same day can share an activity date; the timestamp
+  // keeps them apart.
+  return [...rows.values()].sort(
+    (a, b) => a.timeMs - b.timeMs || a.activityId.localeCompare(b.activityId),
+  );
+}
+
+type TrendTooltipProps = {
+  active?: boolean;
+  payload?: ReadonlyArray<{ payload?: TrendRow }>;
+  statLabel: string;
+  primaryMetric: ActivityTrendMetric;
+  secondaryMetric: ActivityTrendMetric | null;
+  secondaryLabel: string | null;
+  unitSystem: UnitSystem;
+  group: SportGroupId;
+};
+
+function TrendTooltip({
+  active,
+  payload,
+  statLabel,
+  primaryMetric,
+  secondaryMetric,
+  secondaryLabel,
+  unitSystem,
+  group,
+}: TrendTooltipProps) {
+  const row = active ? payload?.[0]?.payload : undefined;
+  if (!row) return null;
+  const items: ChartTooltipItem[] = [];
+  if (row.primary !== null) {
+    items.push({
+      key: "primary",
+      label: statLabel,
+      value: formatTrendValue(primaryMetric, row.primary, unitSystem, group),
+      color: `var(${getActivityTrendDescriptor(primaryMetric).colorVar})`,
+    });
+  }
+  if (row.secondary !== null && secondaryMetric) {
+    items.push({
+      key: "secondary",
+      label: secondaryLabel ?? getActivityTrendDescriptor(secondaryMetric).label,
+      value: formatTrendValue(secondaryMetric, row.secondary, unitSystem, group),
+      color: `var(${getActivityTrendDescriptor(secondaryMetric).colorVar})`,
+    });
+  }
+  if (items.length === 0) return null;
+  return (
+    <ChartTooltipCard
+      title={formatDayShort(row.dateKey, true)}
+      subtitle={row.activityName}
+      items={items}
+      footer={row.isCurrent ? "This activity" : undefined}
+    />
+  );
+}
+
+/**
+ * A 90-day history graph for one activity stat. Opens when a stat without an
+ * in-activity stream panel is clicked, or as a fallback when the activity has
+ * no matching stream.
+ */
+export function ActivityStatGraphDialog({
+  statLabel,
+  primaryMetric,
+  secondaryMetric = null,
+  secondaryLabel = null,
+  current,
+  history,
+  loading,
+  error,
+  onRetry,
+  unitSystem,
+  group,
+  onClose,
+}: {
+  statLabel: string;
+  primaryMetric: ActivityTrendMetric;
+  secondaryMetric?: ActivityTrendMetric | null;
+  secondaryLabel?: string | null;
+  current: ActivitySummary;
+  history: readonly ActivitySummary[];
+  loading: boolean;
+  error: Error | null;
+  onRetry: () => void;
+  unitSystem: UnitSystem;
+  group: SportGroupId;
+  onClose: () => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    const previousOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      if (dialog.open) dialog.close();
+      document.documentElement.style.overflow = previousOverflow;
+    };
+  }, []);
+
+  const primaryPoints = useMemo(
+    () =>
+      buildActivityTrendPoints(
+        primaryMetric,
+        history,
+        current,
+        unitSystem,
+        group,
+      ),
+    [current, group, history, primaryMetric, unitSystem],
+  );
+  const secondaryPoints = useMemo(
+    () =>
+      secondaryMetric
+        ? buildActivityTrendPoints(
+            secondaryMetric,
+            history,
+            current,
+            unitSystem,
+            group,
+          )
+        : [],
+    [current, group, history, secondaryMetric, unitSystem],
+  );
+  const rows = useMemo(
+    () => buildTrendRows(primaryPoints, secondaryPoints),
+    [primaryPoints, secondaryPoints],
+  );
+
+  const primaryDescriptor = getActivityTrendDescriptor(primaryMetric);
+  const secondaryDescriptor = secondaryMetric
+    ? getActivityTrendDescriptor(secondaryMetric)
+    : null;
+  const hasSecondary = secondaryPoints.length > 0 && secondaryDescriptor !== null;
+  const currentPoint =
+    primaryPoints.find((point) => point.isCurrent) ??
+    primaryPoints[primaryPoints.length - 1] ??
+    null;
+  const currentTime = currentPoint?.timeMs ?? null;
+  const activityDay = getActivityDateKey(current);
+  const rowsWithSecondary = rows.filter((row) => row.secondary !== null);
+  const hasData = primaryPoints.length > 0 || rowsWithSecondary.length > 0;
+
+  const minTime = rows[0]?.timeMs ?? 0;
+  const maxTime = rows[rows.length - 1]?.timeMs ?? minTime;
+  const span = maxTime - minTime;
+  const pad = span > 0 ? Math.max(span * 0.04, 6 * 3_600_000) : 12 * 3_600_000;
+  const xDomain: [number, number] = [minTime - pad, maxTime + pad];
+
+  const description = describeTrend(statLabel, primaryPoints);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="sheet-dialog"
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event: MouseEvent<HTMLDialogElement>) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
+        <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[40rem] flex-col overflow-hidden rounded-t-2xl border border-outline bg-surface text-on-surface shadow-panel sm:max-h-[88dvh] sm:rounded-2xl">
+          <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-muted">
+                Last {TREND_WINDOW_DAYS} days
+              </p>
+              <h2
+                id={titleId}
+                className="display-title mt-0.5 text-[1.35rem] text-on-surface"
+              >
+                {statLabel} trend
+              </h2>
+              <p id={descriptionId} className="mt-1 text-xs leading-relaxed text-muted">
+                {currentPoint
+                  ? `This activity: ${currentPoint.formatted}. Each point is one activity.`
+                  : "Each point is one activity."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close stat graph"
+              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <X aria-hidden="true" className="size-5" />
+            </button>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+            {loading ? (
+              <div aria-busy="true" aria-label="Loading stat history">
+                <Skeleton className="h-64 w-full sm:h-72" rounded="xl" />
+              </div>
+            ) : error && history.length === 0 ? (
+              <div
+                role="alert"
+                className="flex flex-col items-center gap-3 rounded-2xl border border-error/35 bg-error-container/50 px-4 py-9 text-center text-sm text-on-error-container"
+              >
+                <p>Could not load earlier activities. {error.message}</p>
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-current/30 px-3 text-xs font-semibold transition-colors hover:bg-error-container/60"
+                >
+                  <RefreshCw aria-hidden="true" className="size-3.5" />
+                  Try again
+                </button>
+              </div>
+            ) : !hasData ? (
+              <p className="rounded-2xl border border-dashed border-outline-strong bg-surface-muted/40 px-4 py-9 text-center text-sm text-muted">
+                No {primaryDescriptor.label.toLowerCase()} values in the last{" "}
+                {TREND_WINDOW_DAYS} days yet.
+              </p>
+            ) : (
+              <>
+                <div
+                  role="img"
+                  aria-label={description}
+                  className="summary-chart h-[260px] w-full sm:h-[300px]"
+                >
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart
+                      data={rows}
+                      margin={{ top: 10, right: 10, bottom: 0, left: -8 }}
+                      accessibilityLayer
+                    >
+                      <CartesianGrid
+                        vertical={false}
+                        stroke="var(--chart-grid)"
+                        strokeDasharray="3 6"
+                      />
+                      <XAxis
+                        type="number"
+                        dataKey="timeMs"
+                        scale="time"
+                        domain={xDomain}
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+                        tickMargin={8}
+                        minTickGap={28}
+                        tickFormatter={(value: number) =>
+                          formatDayMonth(utcMsToDateKey(value))
+                        }
+                      />
+                      <YAxis
+                        width={46}
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+                        domain={
+                          primaryMetric === "feel" ? [1, 5] : ["auto", "auto"]
+                        }
+                        ticks={
+                          primaryMetric === "feel" ? [1, 2, 3, 4, 5] : undefined
+                        }
+                        tickFormatter={(value: number) =>
+                          formatTrendAxisTick(
+                            primaryMetric,
+                            value,
+                            unitSystem,
+                            group,
+                          )
+                        }
+                      />
+                      <Tooltip
+                        cursor={{
+                          stroke: "var(--chart-cursor)",
+                          strokeDasharray: "3 3",
+                          strokeWidth: 1,
+                        }}
+                        content={
+                          <TrendTooltip
+                            statLabel={statLabel}
+                            primaryMetric={primaryMetric}
+                            secondaryMetric={secondaryMetric}
+                            secondaryLabel={secondaryLabel}
+                            unitSystem={unitSystem}
+                            group={group}
+                          />
+                        }
+                        wrapperStyle={{ outline: "none" }}
+                        isAnimationActive={false}
+                      />
+                      {currentTime !== null && rows.length > 1 ? (
+                        <ReferenceLine
+                          x={currentTime}
+                          stroke="var(--chart-cursor)"
+                          strokeDasharray="3 4"
+                          strokeOpacity={0.45}
+                        />
+                      ) : null}
+                      <Line
+                        type="monotone"
+                        dataKey="primary"
+                        name={statLabel}
+                        stroke={`var(${primaryDescriptor.colorVar})`}
+                        strokeWidth={2.25}
+                        dot={{
+                          r: 2.6,
+                          strokeWidth: 0,
+                          fill: `var(${primaryDescriptor.colorVar})`,
+                        }}
+                        activeDot={{ r: 4.5, strokeWidth: 0 }}
+                        connectNulls
+                        isAnimationActive={false}
+                      />
+                      {hasSecondary && secondaryDescriptor ? (
+                        <Line
+                          type="monotone"
+                          dataKey="secondary"
+                          name={secondaryLabel ?? secondaryDescriptor.label}
+                          stroke={`var(${secondaryDescriptor.colorVar})`}
+                          strokeWidth={2}
+                          strokeDasharray="4 3"
+                          dot={{
+                            r: 2.4,
+                            strokeWidth: 0,
+                            fill: `var(${secondaryDescriptor.colorVar})`,
+                          }}
+                          activeDot={{ r: 4, strokeWidth: 0 }}
+                          connectNulls
+                          isAnimationActive={false}
+                        />
+                      ) : null}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="size-2 rounded-full"
+                      style={{
+                        backgroundColor: `var(${primaryDescriptor.colorVar})`,
+                      }}
+                    />
+                    {statLabel}
+                  </span>
+                  {hasSecondary && secondaryDescriptor ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="size-2 rounded-full"
+                        style={{
+                          backgroundColor: `var(${secondaryDescriptor.colorVar})`,
+                        }}
+                      />
+                      {secondaryLabel ?? secondaryDescriptor.label}
+                    </span>
+                  ) : null}
+                  {rows.length > 1 && currentTime !== null ? (
+                    <span>Dashed line marks this activity.</span>
+                  ) : null}
+                  {rows.length === 1 ? (
+                    <span>Only one activity has this value in the range.</span>
+                  ) : null}
+                </div>
+              </>
+            )}
+          </div>
+
+          {activityDay ? (
+            <div className="border-t border-outline px-5 py-3 text-[0.68rem] leading-relaxed text-muted sm:px-6">
+              {primaryDescriptor.label} from {TREND_WINDOW_DAYS} days ending{" "}
+              {formatDayLong(activityDay)}. Hover or tap a point to read the
+              session.
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </dialog>
+  );
+}

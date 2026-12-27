@@ -33,6 +33,23 @@ export type ActivitySummary = {
   averageHeartRate: number | null;
   averageWatts: number | null;
   trainingLoad: number | null;
+  /** Extra summary values used by the stat history graphs. */
+  calories?: number | null;
+  maxHeartRate?: number | null;
+  averageCadence?: number | null;
+  intensityPercent?: number | null;
+  /** Rating of perceived exertion, 1-10. */
+  rpe?: number | null;
+  /** Subjective feel, 1 = Strong ... 5 = Weak. */
+  feel?: number | null;
+  /** Fitness (CTL) on the activity day. */
+  fitness?: number | null;
+  /** Fatigue (ATL) on the activity day. */
+  fatigue?: number | null;
+  /** Estimated carbs used ("CHO"), grams. */
+  carbsUsedGrams?: number | null;
+  /** Carbs eaten ("CHO In"), grams. */
+  carbsIngestedGrams?: number | null;
   /** True for near-empty stubs that intervals.icu returns for Strava items. */
   limited: boolean;
   /** Calendar event paired to this activity by intervals.icu, when present. */
@@ -158,6 +175,18 @@ export type ActivityDetail = {
   trainingLoad: number | null;
   /** intervals.icu intensity as a percentage of threshold (for example 86.9). */
   intensityPercent: number | null;
+  /** Rating of perceived exertion, 1-10 (intervals.icu icu_rpe). */
+  rpe: number | null;
+  /** Subjective feel, 1 = Strong ... 5 = Weak. */
+  feel: number | null;
+  /** Fitness (CTL) on the activity day. */
+  fitness: number | null;
+  /** Fatigue (ATL) on the activity day. */
+  fatigue: number | null;
+  /** Estimated carbs used ("CHO"), grams. */
+  carbsUsedGrams: number | null;
+  /** Carbs eaten ("CHO In"), grams. */
+  carbsIngestedGrams: number | null;
   variabilityIndex: number | null;
   ftpWatts: number | null;
   joules: number | null;

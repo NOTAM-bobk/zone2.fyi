@@ -8,6 +8,7 @@ import { z } from "zod";
 export const ACTIVITY_NOTE_MAX_LENGTH = 4000;
 export const ACTIVITY_NAME_MAX_LENGTH = 160;
 export const ACTIVITY_DESCRIPTION_MAX_LENGTH = 2000;
+export const ACTIVITY_EFFORT_MAX_GRAMS = 5000;
 
 export const ACTIVITY_NOTE_VISIBILITIES = ["self", "coach"] as const;
 
@@ -73,6 +74,35 @@ export const activityEditSchema = z
         ACTIVITY_DESCRIPTION_MAX_LENGTH,
         `Keep the description to ${ACTIVITY_DESCRIPTION_MAX_LENGTH.toLocaleString("en-US")} characters or fewer.`,
       ),
+    /** Optional effort fields; omitted keys leave the existing value alone. */
+    rpe: z
+      .number()
+      .int()
+      .min(1, "Enter a whole RPE from 1 to 10.")
+      .max(10, "Enter a whole RPE from 1 to 10.")
+      .nullable()
+      .optional(),
+    feel: z
+      .number()
+      .int()
+      .min(1, "Choose a feel from 1 to 5.")
+      .max(5, "Choose a feel from 1 to 5.")
+      .nullable()
+      .optional(),
+    carbsUsedGrams: z
+      .number()
+      .int()
+      .min(0, "Enter whole grams from 0 to 5,000.")
+      .max(ACTIVITY_EFFORT_MAX_GRAMS, "Enter whole grams from 0 to 5,000.")
+      .nullable()
+      .optional(),
+    carbsIngestedGrams: z
+      .number()
+      .int()
+      .min(0, "Enter whole grams from 0 to 5,000.")
+      .max(ACTIVITY_EFFORT_MAX_GRAMS, "Enter whole grams from 0 to 5,000.")
+      .nullable()
+      .optional(),
   })
   .strict();
 

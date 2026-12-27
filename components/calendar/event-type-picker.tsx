@@ -144,9 +144,6 @@ export function EventTypePicker({
               >
                 What do you want to add?
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-muted">
-                Pick a type first. The details form opens next.
-              </p>
             </div>
             <button
               type="button"

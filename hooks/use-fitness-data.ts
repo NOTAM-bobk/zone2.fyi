@@ -37,6 +37,42 @@ export async function fetchWellnessRange(
   }
 }
 
+/** One wellness day, used to fill fitness and fatigue on older activities. */
+export function wellnessDayQueryKey(date: string) {
+  return ["wellness", "day", date] as const;
+}
+
+export async function fetchWellnessDay(
+  date: string,
+): Promise<WellnessDay | null> {
+  try {
+    const data = await apiJson<{ wellness: WellnessDay | null }>(
+      `/api/intervals/athlete/0/wellness/${encodeURIComponent(date)}`,
+    );
+    return data.wellness ?? null;
+  } catch (error) {
+    // No wellness record for the day is a normal empty state.
+    if (error instanceof ApiClientError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export function useWellnessDay(date: string | null, enabled = true) {
+  return useQuery<WellnessDay | null, Error>({
+    queryKey: date
+      ? wellnessDayQueryKey(date)
+      : ["wellness", "day", "idle"],
+    queryFn: () => {
+      if (!date) throw new Error("No wellness day selected.");
+      return fetchWellnessDay(date);
+    },
+    enabled: enabled && date !== null,
+    staleTime: RANGE_STALE_MS,
+    retry: shouldRetryApiQuery,
+    retryDelay: apiRetryDelay,
+  });
+}
+
 export function useWellnessRange(range: DateRange | null) {
   return useQuery<WellnessDay[], Error>({
     queryKey: range

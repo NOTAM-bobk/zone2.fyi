@@ -44,6 +44,20 @@ function asNonNegative(value: unknown): number | null {
   return number !== null && number >= 0 ? number : null;
 }
 
+/** intervals.icu RPE is an integer from 1 to 10; 0 and negative mean unset. */
+function asRpe(value: unknown): number | null {
+  const number = asNumber(value);
+  if (number === null || number < 1 || number > 10) return null;
+  return Math.round(number);
+}
+
+/** intervals.icu feel is 1 (Strong) to 5 (Weak); 0 means unset. */
+function asFeel(value: unknown): number | null {
+  const number = asNumber(value);
+  if (number === null || number < 1 || number > 5) return null;
+  return Math.round(number);
+}
+
 function asBoolean(value: unknown): boolean | null {
   return typeof value === "boolean" ? value : null;
 }
@@ -118,6 +132,16 @@ export function toPublicActivity(raw: unknown): ActivitySummary | null {
   const trainingLoad = asNonNegative(raw.icu_training_load);
   const pairedEventId = asId(raw.paired_event_id);
   const compliance = asNumber(raw.compliance);
+  const rpe = asRpe(raw.icu_rpe) ?? asRpe(raw.perceived_exertion);
+  const feel = asFeel(raw.feel);
+  const fitness = asPositive(raw.icu_ctl) ?? asPositive(raw.icu_fitness);
+  const fatigue = asPositive(raw.icu_atl);
+  const carbsUsedGrams = asPositive(raw.carbs_used);
+  const carbsIngestedGrams = asPositive(raw.carbs_ingested);
+  const calories = asPositive(raw.calories);
+  const maxHeartRate = asPositive(raw.max_heartrate);
+  const averageCadence = asNonNegative(raw.average_cadence);
+  const intensityPercent = asPositive(raw.icu_intensity);
 
   const hasMetrics = [
     distanceMeters,
@@ -145,6 +169,16 @@ export function toPublicActivity(raw: unknown): ActivitySummary | null {
     averageHeartRate,
     averageWatts,
     trainingLoad,
+    calories,
+    maxHeartRate,
+    averageCadence,
+    intensityPercent,
+    rpe,
+    feel,
+    fitness,
+    fatigue,
+    carbsUsedGrams,
+    carbsIngestedGrams,
     limited,
     pairedEventId,
     compliance,
@@ -660,6 +694,12 @@ export function toPublicActivityDetail(
   const calories = asPositive(raw.calories);
   const averageWatts = asPositive(raw.icu_average_watts);
   const trainingLoad = asNonNegative(raw.icu_training_load);
+  const rpe = asRpe(raw.icu_rpe) ?? asRpe(raw.perceived_exertion);
+  const feel = asFeel(raw.feel);
+  const fitness = asPositive(raw.icu_ctl) ?? asPositive(raw.icu_fitness);
+  const fatigue = asPositive(raw.icu_atl);
+  const carbsUsedGrams = asPositive(raw.carbs_used);
+  const carbsIngestedGrams = asPositive(raw.carbs_ingested);
 
   const hasMetrics = [
     distanceMeters,
@@ -729,6 +769,12 @@ export function toPublicActivityDetail(
     maxWatts: asPositive(raw.max_watts) ?? asPositive(raw.icu_max_watts),
     trainingLoad,
     intensityPercent: asPositive(raw.icu_intensity),
+    rpe: limited ? null : rpe,
+    feel: limited ? null : feel,
+    fitness: limited ? null : fitness,
+    fatigue: limited ? null : fatigue,
+    carbsUsedGrams: limited ? null : carbsUsedGrams,
+    carbsIngestedGrams: limited ? null : carbsIngestedGrams,
     variabilityIndex: asPositive(raw.icu_variability_index),
     ftpWatts: asPositive(raw.icu_ftp),
     joules: asNonNegative(raw.icu_joules),

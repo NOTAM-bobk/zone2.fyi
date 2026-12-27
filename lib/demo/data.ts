@@ -286,12 +286,37 @@ function heartRateFor(schedule: DaySchedule, date: DateKey): number | null {
   return 112 + wave;
 }
 
+function activityEffortFor(schedule: DaySchedule, date: DateKey) {
+  const isIntervals = schedule.name === "Intervals";
+  const isRide = schedule.kind === "ride";
+  const calories = Math.round(
+    (schedule.timeSeconds / 60) * (isRide ? 9.5 : 10.5),
+  );
+  const wellness = demoWellnessDay(date);
+  return {
+    calories,
+    intensityPercent: isRide ? 71 : isIntervals ? 98 : 74,
+    rpe: isIntervals ? 8 : isRide ? 5 : schedule.kind === "strength" ? 6 : 4,
+    feel: isIntervals ? 4 : schedule.kind === "strength" ? 3 : 2,
+    fitness: wellness?.ctl ?? null,
+    fatigue: wellness?.atl ?? null,
+    carbsUsedGrams: Math.round(
+      (calories * (isIntervals ? 0.62 : 0.5)) / 4,
+    ),
+    carbsIngestedGrams:
+      schedule.timeSeconds >= 3600
+        ? Math.round((schedule.timeSeconds / 3600) * 60)
+        : null,
+  };
+}
+
 function activitySummaryFor(
   schedule: DaySchedule,
   date: DateKey,
   today: DateKey,
 ): ActivitySummary {
   const local = startDateLocal(date, schedule.hour, schedule.minute);
+  const effort = activityEffortFor(schedule, date);
   const distance = schedule.distanceMeters;
   const pairedOffset = dayIndexOf(today) - dayIndexOf(date);
   const paired = pairedOffset >= 0 && pairedOffset < FUTURE_DAYS;
@@ -317,6 +342,7 @@ function activitySummaryFor(
     averageHeartRate: heartRateFor(schedule, date),
     averageWatts: schedule.kind === "ride" ? 188 + (Math.abs(weekDayOf(date)) % 3) * 9 : null,
     trainingLoad: loadFor(schedule),
+    ...effort,
     limited: false,
     pairedEventId: paired ? eventIdForDay(date) : null,
     compliance: paired ? 100 : null,
@@ -541,6 +567,7 @@ export function demoActivityDetail(
   const distance = summary.distanceMeters;
   const isRun = schedule.kind === "run";
   const isRide = schedule.kind === "ride";
+  const effort = activityEffortFor(schedule, date);
   return {
     id,
     name: summary.name,
@@ -572,7 +599,6 @@ export function demoActivityDetail(
         : null,
     averageCadence: isRun ? 174 : isRide ? 86 : null,
     maxCadence: isRun ? 191 : isRide ? 104 : null,
-    calories: Math.round((schedule.timeSeconds / 60) * (isRide ? 9.5 : 10.5)),
     averageTempC: 12,
     hasWeather: true,
     averageWeatherTempC: 13,
@@ -593,7 +619,7 @@ export function demoActivityDetail(
       ? Math.round(summary.averageWatts * 1.9)
       : null,
     trainingLoad: summary.trainingLoad,
-    intensityPercent: isRide ? 71 : schedule.name === "Intervals" ? 98 : 74,
+    ...effort,
     variabilityIndex: isRide ? 1.06 : isRun ? 1.02 : null,
     ftpWatts: isRide ? 245 : null,
     joules: summary.averageWatts

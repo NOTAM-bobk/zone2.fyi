@@ -89,6 +89,7 @@ import {
   GOOGLE_TASK_EVENT_CATEGORY,
   TODOIST_EVENT_CATEGORY,
 } from "@/lib/external-calendar";
+import { loadEventDraft } from "@/lib/event-draft";
 import { GOOGLE_PRIMARY_CALENDAR_ID } from "@/lib/google/shared";
 import { formatGoogleSyncResult } from "@/lib/google/sync-state";
 import {
@@ -243,6 +244,7 @@ export function CalendarView({
     useState<CalendarEventSummary | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const suppressDayClickRef = useRef(false);
+  const restoredDraftRef = useRef(false);
   const addEventButtonRef = useRef<HTMLButtonElement | null>(null);
   const editorTriggerRef = useRef<HTMLElement | null>(null);
   const editorReturnDayRef = useRef<DateKey | null>(null);
@@ -570,6 +572,24 @@ export function CalendarView({
     ).find((element) => element.getClientRects().length > 0);
     (visibleAdd ?? addEventButtonRef.current)?.focus();
   }, [editor, typePickerDate]);
+
+  // Reopen an unfinished new event after a refresh. The frame deferral keeps
+  // the restored dialog out of the hydration render. The editor restores the
+  // saved values and keeps writing changes back to the same draft.
+  useEffect(() => {
+    if (restoredDraftRef.current || !intervalsConnected) return;
+    restoredDraftRef.current = true;
+    const draft = loadEventDraft();
+    if (!draft || !isValidDateKey(draft.values.startDate)) return;
+    const date = draft.values.startDate;
+    const category = draft.values.category;
+    const frame = window.requestAnimationFrame(() => {
+      setEditor((current) => current ?? { mode: "create", date, category });
+      setTypePickerDate(null);
+      setSelectedDay(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [intervalsConnected]);
 
   const visibleActivities = useMemo(
     () =>

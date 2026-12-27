@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildEffortStats,
+  buildHeaderStats,
   buildHeroStats,
   buildStatGroups,
   formatCadence,
@@ -60,6 +62,12 @@ function detail(overrides: Partial<ActivityDetail>): ActivityDetail {
     maxWatts: null,
     trainingLoad: null,
     intensityPercent: null,
+    rpe: null,
+    feel: null,
+    fitness: null,
+    fatigue: null,
+    carbsUsedGrams: null,
+    carbsIngestedGrams: null,
     variabilityIndex: null,
     ftpWatts: null,
     joules: null,
@@ -283,6 +291,108 @@ describe("buildHeroStats and buildStatGroups", () => {
     expect(groups.map((group) => group.id)).toEqual(["overview"]);
     expect(stat(groups, "overview", "Distance")).toBeUndefined();
     expect(stat(groups, "overview", "Calories")).toBeUndefined();
+  });
+
+  it("shows effort and fuel fields only when present and links each to its trend", () => {
+    const empty = detail({});
+    expect(buildEffortStats(empty)).toEqual([]);
+    expect(buildStatGroups(empty, "metric")).toEqual([]);
+
+    const effort = detail({
+      rpe: 7,
+      feel: 2,
+      fitness: 62.4,
+      fatigue: 60.1,
+      carbsUsedGrams: 240,
+      carbsIngestedGrams: 60,
+    });
+    const stats = buildEffortStats(effort);
+    expect(stats.map((item) => [item.label, item.value, item.hint])).toEqual([
+      ["RPE", "7/10", undefined],
+      ["Feel", "Good", "2/5"],
+      ["Fitness", "62.4", "CTL"],
+      ["Fatigue", "60.1", "ATL"],
+      ["Form", "+2.3", "Fitness − fatigue"],
+      ["CHO", "240 g", "In 60 g"],
+    ]);
+    expect(stats.every((item) => item.graph?.kind === "trend")).toBe(true);
+    expect(stats.find((item) => item.label === "Form")?.graph).toEqual({
+      kind: "trend",
+      metric: "form",
+    });
+    expect(stats.find((item) => item.label === "CHO")?.graph).toEqual({
+      kind: "trend",
+      metric: "carbsUsed",
+    });
+
+    const groups = buildStatGroups(effort, "metric");
+    expect(groups.map((group) => group.id)).toEqual(["effort"]);
+    expect(stat(groups, "effort", "Feel")).toMatchObject({
+      value: "Good",
+      hint: "2/5",
+    });
+    expect(stat(groups, "effort", "CHO")).toMatchObject({
+      value: "240 g",
+      hint: "In 60 g",
+    });
+  });
+
+  it("shows CHO in on its own and hides zero or invalid effort values", () => {
+    const ingestedOnly = detail({ carbsIngestedGrams: 90 });
+    expect(buildEffortStats(ingestedOnly)).toEqual([
+      {
+        label: "CHO in",
+        value: "90 g",
+        hint: "Carbs eaten",
+        graph: { kind: "trend", metric: "carbsIngested" },
+      },
+    ]);
+
+    const partial = detail({
+      rpe: 4,
+      fitness: 55,
+      fatigue: 60,
+    });
+    const labels = buildEffortStats(partial).map((item) => item.label);
+    expect(labels).toEqual(["RPE", "Fitness", "Fatigue", "Form"]);
+    expect(
+      buildEffortStats(partial).find((item) => item.label === "Form")?.value,
+    ).toBe("-5.0");
+
+    const invalid = detail({
+      rpe: 0,
+      feel: 0,
+      fitness: 0,
+      fatigue: 0,
+      carbsUsedGrams: 0,
+      carbsIngestedGrams: 0,
+    });
+    expect(buildEffortStats(invalid)).toEqual([]);
+  });
+
+  it("gives header stats graph targets for stream panels, axes, and trends", () => {
+    const ride = detail({
+      type: "Ride",
+      distanceMeters: 100400,
+      movingTimeSeconds: 10800,
+      averageSpeedMps: 100400 / 10800,
+      averageHeartRate: 141,
+      averageWatts: 182,
+      elevationGainMeters: 1420,
+      intensityPercent: 87.4,
+      trainingLoad: 310,
+    });
+    const stats = buildHeaderStats(ride, "metric");
+    expect(stats.map((item) => [item.label, item.graph])).toEqual([
+      ["Distance", { kind: "axis", axis: "distance", fallback: "distance" }],
+      ["Moving time", { kind: "axis", axis: "time", fallback: "movingTime" }],
+      ["Speed", { kind: "panel", panel: "speed", fallback: "speed" }],
+      ["Avg HR", { kind: "panel", panel: "heartrate", fallback: "heartRate" }],
+      ["Avg power", { kind: "panel", panel: "power", fallback: "power" }],
+      ["Climbing", { kind: "panel", panel: "elevation", fallback: "elevation" }],
+      ["Intensity", { kind: "trend", metric: "intensity" }],
+      ["Load", { kind: "trend", metric: "trainingLoad" }],
+    ]);
   });
 });
 

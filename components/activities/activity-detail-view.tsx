@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Flame,
   Link2,
   LoaderCircle,
   Pencil,
@@ -19,6 +20,8 @@ import {
   Watch,
 } from "lucide-react";
 import { ActivityAllFields } from "@/components/activities/activity-all-fields";
+import { ActivityStatGraphDialog } from "@/components/activities/activity-stat-graph-dialog";
+import type { ActivityChartFocusRequest } from "@/components/activities/activity-chart";
 import { ActivityIntervalStrip } from "@/components/activities/activity-interval-strip";
 import { ActivityCustomMetricsPanel } from "@/components/activities/activity-custom-metrics-panel";
 import { ActivityNotesPanel } from "@/components/activities/activity-notes-panel";
@@ -46,25 +49,38 @@ import {
 import { useUpdateActivity } from "@/hooks/use-activity-notes";
 import { useActivityVisibility } from "@/hooks/use-activity-visibility";
 import { useSavedActivities } from "@/hooks/use-saved-activities";
+import { useActivitiesRange } from "@/hooks/use-activities";
+import { useWellnessDay, useWellnessRange } from "@/hooks/use-fitness-data";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError } from "@/lib/api-client";
 import { computeAerobicDecoupling } from "@/lib/activity-analytics";
 import { firstRoutePoint } from "@/lib/activity-route";
 import {
+  buildDistanceAxis,
   buildSplits,
   getRoutePoints,
   getStreamMaximums,
   hasStreamData,
   resolveIntervalRange,
+  seriesHasValues,
 } from "@/lib/activity-analysis";
 import {
+  buildEffortStats,
   buildHeaderStats,
   buildStatGroups,
   formatIntervalType,
   getIntervalName,
   resolveAdjacentActivities,
+  type ActivityStreamPanel,
+  type DetailStat,
 } from "@/lib/activity-detail";
+import {
+  FEEL_OPTIONS,
+  RPE_OPTIONS,
+  activityTrendRange,
+  type ActivityTrendMetric,
+} from "@/lib/activity-trends";
 import { detectAutoIntervals } from "@/lib/auto-intervals";
 import { getActivityDateKey } from "@/lib/calendar";
 import {
@@ -74,6 +90,7 @@ import {
 } from "@/lib/calendar-format";
 import {
   ACTIVITY_DESCRIPTION_MAX_LENGTH,
+  ACTIVITY_EFFORT_MAX_GRAMS,
   ACTIVITY_NAME_MAX_LENGTH,
 } from "@/lib/activity-notes";
 import { toSavedActivityDraftFromDetail } from "@/lib/saved-activities";
@@ -149,6 +166,42 @@ type CopyState = "idle" | "copied" | "error";
 type IntervalSource = "watch" | "auto";
 
 type ActivityTab = "timeline" | "analysis" | "splits" | "route" | "data";
+
+type TrendTarget = {
+  statLabel: string;
+  metric: ActivityTrendMetric;
+  secondaryMetric?: ActivityTrendMetric;
+  secondaryLabel?: string;
+};
+
+type ResolvedGraph =
+  | {
+      kind: "focus";
+      panel?: ActivityStreamPanel;
+      axis?: "time" | "distance";
+    }
+  | { kind: "trend"; metric: ActivityTrendMetric };
+
+function parseEffortInteger(
+  value: string,
+  label: string,
+  min: number,
+  max: number,
+): { ok: true; value: number | null } | { ok: false; error: string } {
+  const trimmed = value.trim();
+  if (!trimmed) return { ok: true, value: null };
+  if (!/^\d+$/.test(trimmed)) {
+    return { ok: false, error: `${label} must be a whole number.` };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
+    return {
+      ok: false,
+      error: `${label} must be between ${min.toLocaleString("en-US")} and ${max.toLocaleString("en-US")}.`,
+    };
+  }
+  return { ok: true, value: parsed };
+}
 
 const INTERVAL_SOURCE_OPTIONS: readonly {
   value: IntervalSource;
@@ -337,7 +390,44 @@ export function ActivityDetailView({
   const [editing, setEditing] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [descriptionDraft, setDescriptionDraft] = useState("");
+  const [rpeDraft, setRpeDraft] = useState("");
+  const [feelDraft, setFeelDraft] = useState("");
+  const [carbsUsedDraft, setCarbsUsedDraft] = useState("");
+  const [carbsIngestedDraft, setCarbsIngestedDraft] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
+  const [chartFocus, setChartFocus] =
+    useState<ActivityChartFocusRequest | null>(null);
+  const focusIdRef = useRef(0);
+  const [trendTarget, setTrendTarget] = useState<TrendTarget | null>(null);
+
+  // Fitness and fatigue can come from the wellness day when the activity
+  // payload does not carry them. The effort stats stay hidden if neither has
+  // a value.
+  const activityDay = detail ? getActivityDateKey(detail) : null;
+  const needsLoadFallback = Boolean(
+    detail &&
+      !detail.limited &&
+      activityDay &&
+      (detail.fitness === null || detail.fatigue === null),
+  );
+  const wellnessDayQuery = useWellnessDay(
+    needsLoadFallback ? activityDay : null,
+    needsLoadFallback,
+  );
+  const trendRange = useMemo(
+    () => (trendTarget && activityDay ? activityTrendRange(activityDay) : null),
+    [activityDay, trendTarget],
+  );
+  const trendHistoryQuery = useActivitiesRange(trendRange);
+  const trendUsesWellness = Boolean(
+    trendTarget &&
+      (trendTarget.metric === "fitness" ||
+        trendTarget.metric === "fatigue" ||
+        trendTarget.metric === "form"),
+  );
+  const trendWellnessQuery = useWellnessRange(
+    trendUsesWellness ? trendRange : null,
+  );
 
   useEffect(
     () => () => {
@@ -390,16 +480,37 @@ export function ActivityDetailView({
         : null,
     [detail, streams],
   );
-  const statsDetail = useMemo(
-    () =>
-      detail && streamDecoupling !== null
-        ? { ...detail, decouplingPercent: streamDecoupling }
-        : detail,
-    [detail, streamDecoupling],
-  );
+  const wellnessDay = needsLoadFallback ? (wellnessDayQuery.data ?? null) : null;
+  const statsDetail = useMemo(() => {
+    if (!detail) return null;
+    let next = detail;
+    if (streamDecoupling !== null) {
+      next = { ...next, decouplingPercent: streamDecoupling };
+    }
+    if (needsLoadFallback && wellnessDay) {
+      const fitness =
+        detail.fitness ??
+        (wellnessDay.ctl !== null && wellnessDay.ctl > 0
+          ? wellnessDay.ctl
+          : null);
+      const fatigue =
+        detail.fatigue ??
+        (wellnessDay.atl !== null && wellnessDay.atl > 0
+          ? wellnessDay.atl
+          : null);
+      if (fitness !== detail.fitness || fatigue !== detail.fatigue) {
+        next = { ...next, fitness, fatigue };
+      }
+    }
+    return next;
+  }, [detail, needsLoadFallback, streamDecoupling, wellnessDay]);
   const headerStats = useMemo(
     () => (detail ? buildHeaderStats(detail, unitSystem) : []),
     [detail, unitSystem],
+  );
+  const effortStats = useMemo(
+    () => (statsDetail ? buildEffortStats(statsDetail) : []),
+    [statsDetail],
   );
   const statGroups = useMemo(
     () =>
@@ -408,6 +519,35 @@ export function ActivityDetailView({
         : [],
     [statsDetail, streamMaximums, unitSystem],
   );
+  const trendHistory = useMemo(() => {
+    const base = trendHistoryQuery.data ?? [];
+    if (!trendUsesWellness || !trendWellnessQuery.data) return base;
+    const byDate = new Map(
+      trendWellnessQuery.data.map((day) => [day.date, day]),
+    );
+    return base.map((activity) => {
+      const date = getActivityDateKey(activity);
+      const day = date ? byDate.get(date) : undefined;
+      if (!day) return activity;
+      return {
+        ...activity,
+        fitness:
+          activity.fitness ??
+          (day.ctl !== null && day.ctl > 0 ? day.ctl : null),
+        fatigue:
+          activity.fatigue ??
+          (day.atl !== null && day.atl > 0 ? day.atl : null),
+      };
+    });
+  }, [trendHistoryQuery.data, trendUsesWellness, trendWellnessQuery.data]);
+  const trendLoading = trendTarget
+    ? trendHistoryQuery.isPending ||
+      (trendUsesWellness && trendWellnessQuery.isPending)
+    : false;
+  const trendError =
+    trendHistoryQuery.error ??
+    (trendUsesWellness ? trendWellnessQuery.error : null) ??
+    null;
   const splits = useMemo(
     () => buildSplits(streams, unitSystem),
     [streams, unitSystem],
@@ -494,6 +634,18 @@ export function ActivityDetailView({
     if (!detail) return;
     setNameDraft(detail.name);
     setDescriptionDraft(detail.description ?? "");
+    setRpeDraft(detail.rpe !== null ? String(detail.rpe) : "");
+    setFeelDraft(detail.feel !== null ? String(detail.feel) : "");
+    setCarbsUsedDraft(
+      detail.carbsUsedGrams !== null
+        ? String(Math.round(detail.carbsUsedGrams))
+        : "",
+    );
+    setCarbsIngestedDraft(
+      detail.carbsIngestedGrams !== null
+        ? String(Math.round(detail.carbsIngestedGrams))
+        : "",
+    );
     setEditError(null);
     setEditing(true);
   }
@@ -507,10 +659,44 @@ export function ActivityDetailView({
     event.preventDefault();
     if (updateActivity.isPending) return;
     setEditError(null);
+    const rpe = parseEffortInteger(rpeDraft, "RPE", 1, 10);
+    if (!rpe.ok) {
+      setEditError(rpe.error);
+      return;
+    }
+    const feel = parseEffortInteger(feelDraft, "Feel", 1, 5);
+    if (!feel.ok) {
+      setEditError(feel.error);
+      return;
+    }
+    const carbsUsed = parseEffortInteger(
+      carbsUsedDraft,
+      "CHO used",
+      0,
+      ACTIVITY_EFFORT_MAX_GRAMS,
+    );
+    if (!carbsUsed.ok) {
+      setEditError(carbsUsed.error);
+      return;
+    }
+    const carbsIngested = parseEffortInteger(
+      carbsIngestedDraft,
+      "CHO in",
+      0,
+      ACTIVITY_EFFORT_MAX_GRAMS,
+    );
+    if (!carbsIngested.ok) {
+      setEditError(carbsIngested.error);
+      return;
+    }
     try {
       await updateActivity.mutateAsync({
         name: nameDraft,
         description: descriptionDraft,
+        rpe: rpe.value,
+        feel: feel.value,
+        carbsUsedGrams: carbsUsed.value,
+        carbsIngestedGrams: carbsIngested.value,
       });
       setEditing(false);
     } catch (caught) {
@@ -548,7 +734,7 @@ export function ActivityDetailView({
   }
 
   const group = getSportGroup(detail.type);
-  const dayKey = getActivityDateKey(detail);
+  const dayKey = activityDay;
   const dateLabel = dayKey
     ? todayKey
       ? formatActivityDate(dayKey, todayKey)
@@ -573,6 +759,80 @@ export function ActivityDetailView({
   const showIntervalsSkeleton = enabled && intervalsQuery.isPending;
   const showIntervalsError = enabled && intervalsQuery.isError;
 
+  function panelHasData(panel: ActivityStreamPanel): boolean {
+    if (!streams) return false;
+    switch (panel) {
+      case "power":
+        return seriesHasValues(streams.watts);
+      case "heartrate":
+        return seriesHasValues(streams.heartrate);
+      case "speed":
+        return seriesHasValues(streams.speed);
+      case "cadence":
+        return seriesHasValues(streams.cadence);
+      case "elevation":
+        return seriesHasValues(streams.altitude);
+      case "temp":
+        return seriesHasValues(streams.temp);
+    }
+  }
+
+  /**
+   * Pick the graph for a stat click. Stream panels win while streams load or
+   * exist; otherwise the stat falls back to its 90-day trend when it has one.
+   */
+  function resolveStatGraph(stat: DetailStat): ResolvedGraph | null {
+    const graph = stat.graph;
+    if (!graph) return null;
+    if (graph.kind === "trend") {
+      return activityDay ? { kind: "trend", metric: graph.metric } : null;
+    }
+    if (graph.kind === "panel") {
+      if (showStreamsSkeleton) return { kind: "focus", panel: graph.panel };
+      if (hasStreams && panelHasData(graph.panel)) {
+        return { kind: "focus", panel: graph.panel };
+      }
+      return graph.fallback && activityDay
+        ? { kind: "trend", metric: graph.fallback }
+        : null;
+    }
+    if (showStreamsSkeleton) return { kind: "focus", axis: graph.axis };
+    if (graph.axis === "distance") {
+      if (hasStreams && streams && buildDistanceAxis(streams)) {
+        return { kind: "focus", axis: "distance" };
+      }
+    } else if (hasStreams) {
+      return { kind: "focus", axis: "time" };
+    }
+    return graph.fallback && activityDay
+      ? { kind: "trend", metric: graph.fallback }
+      : null;
+  }
+
+  function openTrendForStat(stat: DetailStat, metric: ActivityTrendMetric) {
+    const secondary =
+      metric === "carbsUsed" && detail && (detail.carbsIngestedGrams ?? 0) > 0
+        ? { secondaryMetric: "carbsIngested" as const, secondaryLabel: "CHO in" }
+        : {};
+    setTrendTarget({ statLabel: stat.label, metric, ...secondary });
+  }
+
+  function handleStatGraph(stat: DetailStat) {
+    const target = resolveStatGraph(stat);
+    if (!target) return;
+    if (target.kind === "trend") {
+      openTrendForStat(stat, target.metric);
+      return;
+    }
+    focusIdRef.current += 1;
+    setChartFocus({
+      id: focusIdRef.current,
+      ...(target.panel ? { panel: target.panel } : {}),
+      ...(target.axis ? { axis: target.axis } : {}),
+    });
+    setActiveTab("timeline");
+  }
+
   const tabs: { id: ActivityTab; label: string }[] = [
     { id: "timeline", label: "Timeline" },
     { id: "analysis", label: "Analysis" },
@@ -587,6 +847,7 @@ export function ActivityDetailView({
     : "timeline";
 
   function showIntervalsTable() {
+    setChartFocus(null);
     setActiveTab("timeline");
     window.requestAnimationFrame(() => {
       document
@@ -596,6 +857,7 @@ export function ActivityDetailView({
   }
 
   function handleStripSelect(index: number) {
+    setChartFocus(null);
     handleSelectInterval(index);
     setActiveTab("timeline");
   }
@@ -711,7 +973,7 @@ export function ActivityDetailView({
               <form
                 onSubmit={(event) => void handleSaveEdit(event)}
                 noValidate
-                aria-label="Edit activity name and description"
+                aria-label="Edit activity details"
                 className="space-y-3"
               >
                 <div>
@@ -751,6 +1013,116 @@ export function ActivityDetailView({
                     )}
                   />
                 </div>
+                <fieldset className="space-y-3 rounded-xl border border-outline bg-surface-muted/35 p-3.5">
+                  <legend className="px-1 text-xs font-semibold text-on-surface">
+                    Effort &amp; fuel
+                  </legend>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="activity-edit-rpe"
+                        className="block text-xs font-medium text-on-surface"
+                      >
+                        RPE{" "}
+                        <span className="font-normal text-muted">(1–10)</span>
+                      </label>
+                      <select
+                        id="activity-edit-rpe"
+                        value={rpeDraft}
+                        onChange={(event) => setRpeDraft(event.target.value)}
+                        className={inputClassName(
+                          false,
+                          "mt-1.5 h-10 w-full text-sm",
+                        )}
+                      >
+                        <option value="">Not set</option>
+                        {RPE_OPTIONS.map((value) => (
+                          <option key={value} value={value}>
+                            {value}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="activity-edit-feel"
+                        className="block text-xs font-medium text-on-surface"
+                      >
+                        Feel
+                      </label>
+                      <select
+                        id="activity-edit-feel"
+                        value={feelDraft}
+                        onChange={(event) => setFeelDraft(event.target.value)}
+                        className={inputClassName(
+                          false,
+                          "mt-1.5 h-10 w-full text-sm",
+                        )}
+                      >
+                        <option value="">Not set</option>
+                        {FEEL_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.value} · {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="activity-edit-carbs-used"
+                        className="block text-xs font-medium text-on-surface"
+                      >
+                        CHO used (g)
+                      </label>
+                      <input
+                        id="activity-edit-carbs-used"
+                        type="number"
+                        inputMode="numeric"
+                        min="0"
+                        max={ACTIVITY_EFFORT_MAX_GRAMS}
+                        step="1"
+                        value={carbsUsedDraft}
+                        onChange={(event) =>
+                          setCarbsUsedDraft(event.target.value)
+                        }
+                        placeholder="Grams"
+                        className={inputClassName(
+                          false,
+                          "tnum mt-1.5 h-10 w-full text-sm",
+                        )}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="activity-edit-carbs-ingested"
+                        className="block text-xs font-medium text-on-surface"
+                      >
+                        CHO in (g)
+                      </label>
+                      <input
+                        id="activity-edit-carbs-ingested"
+                        type="number"
+                        inputMode="numeric"
+                        min="0"
+                        max={ACTIVITY_EFFORT_MAX_GRAMS}
+                        step="1"
+                        value={carbsIngestedDraft}
+                        onChange={(event) =>
+                          setCarbsIngestedDraft(event.target.value)
+                        }
+                        placeholder="Grams eaten"
+                        className={inputClassName(
+                          false,
+                          "tnum mt-1.5 h-10 w-full text-sm",
+                        )}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[0.68rem] leading-relaxed text-muted">
+                    Leave a field blank to hide it. Fitness, fatigue, and form
+                    come from your training load on the activity day.
+                  </p>
+                </fieldset>
                 {editError ? (
                   <InlineAlert tone="error">{editError}</InlineAlert>
                 ) : null}
@@ -779,8 +1151,8 @@ export function ActivityDetailView({
                     <button
                       type="button"
                       onClick={openEdit}
-                      aria-label="Edit activity name and description"
-                      title="Edit name and description"
+                      aria-label="Edit activity details"
+                      title="Edit activity details"
                       className={buttonClassName({
                         variant: "ghost",
                         size: "icon",
@@ -880,19 +1252,87 @@ export function ActivityDetailView({
               </nav>
               {headerStats.length > 0 ? (
                 <dl className="contents">
-                  {headerStats.map((stat) => (
-                    <div key={stat.label} className="min-w-0">
-                      <dt className="text-xs font-medium text-muted">
-                        {stat.label}
-                      </dt>
-                      <dd className="display-number mt-1 whitespace-nowrap text-[1.35rem] leading-none text-on-surface sm:text-[1.6rem]">
-                        {stat.value}
-                      </dd>
-                    </div>
-                  ))}
+                  {headerStats.map((stat) => {
+                    const graphable = resolveStatGraph(stat) !== null;
+                    return (
+                      <div
+                        key={stat.label}
+                        className={cn(
+                          "group relative min-w-0",
+                          graphable &&
+                            "-mx-2 rounded-xl px-2 py-1 transition-colors duration-150 hover:bg-surface-muted",
+                        )}
+                      >
+                        <dt className="text-xs font-medium text-muted">
+                          {stat.label}
+                        </dt>
+                        <dd className="display-number mt-1 whitespace-nowrap text-[1.35rem] leading-none text-on-surface sm:text-[1.6rem]">
+                          {stat.value}
+                        </dd>
+                        {graphable ? (
+                          <button
+                            type="button"
+                            onClick={() => handleStatGraph(stat)}
+                            aria-label={`Open ${stat.label} graph`}
+                            title={`Open ${stat.label} graph`}
+                            className="absolute inset-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          />
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </dl>
               ) : null}
             </div>
+
+            {effortStats.length > 0 ? (
+              <div className="mt-5 border-t border-outline/70 pt-3.5">
+                <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+                    <Flame aria-hidden="true" className="size-3.5 shrink-0" />
+                    Effort &amp; fuel
+                  </span>
+                  <dl className="contents">
+                    {effortStats.map((stat) => {
+                      const graphable = resolveStatGraph(stat) !== null;
+                      return (
+                        <div
+                          key={stat.label}
+                          className={cn(
+                            "group relative inline-flex min-w-0 items-baseline gap-1.5",
+                            graphable &&
+                              "-mx-1.5 rounded-lg px-1.5 py-1 transition-colors duration-150 hover:bg-surface-muted",
+                          )}
+                        >
+                          <dt className="text-xs font-medium text-muted">
+                            {stat.label}
+                          </dt>
+                          <dd className="inline-flex items-baseline gap-1">
+                            <span className="tnum text-sm font-semibold text-on-surface">
+                              {stat.value}
+                            </span>
+                            {stat.hint ? (
+                              <span className="hidden text-[0.68rem] text-muted sm:inline">
+                                {stat.hint}
+                              </span>
+                            ) : null}
+                          </dd>
+                          {graphable ? (
+                            <button
+                              type="button"
+                              onClick={() => handleStatGraph(stat)}
+                              aria-label={`Open ${stat.label} graph`}
+                              title={`Open ${stat.label} graph`}
+                              className="absolute inset-0 cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            />
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </div>
+              </div>
+            ) : null}
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-outline pb-3">
               <button
@@ -932,7 +1372,12 @@ export function ActivityDetailView({
                 fieldsOpen === null ? "hidden md:block" : !fieldsOpen && "hidden",
               )}
             >
-              <ActivityAllFields id="activity-all-fields" groups={statGroups} />
+              <ActivityAllFields
+                id="activity-all-fields"
+                groups={statGroups}
+                onSelectStat={handleStatGraph}
+                isStatGraphable={(stat) => resolveStatGraph(stat) !== null}
+              />
             </div>
 
             {enabled && intervals.length > 0 ? (
@@ -1020,7 +1465,10 @@ export function ActivityDetailView({
                         aria-selected={selected}
                         aria-controls={`activity-tabpanel-${tab.id}`}
                         tabIndex={selected ? 0 : -1}
-                        onClick={() => setActiveTab(tab.id)}
+                        onClick={() => {
+                          setChartFocus(null);
+                          setActiveTab(tab.id);
+                        }}
                         onKeyDown={(event) => {
                           if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
                             return;
@@ -1030,6 +1478,7 @@ export function ActivityDetailView({
                           const step = event.key === "ArrowRight" ? 1 : -1;
                           const next = tabs[(index + step + tabs.length) % tabs.length];
                           if (next) {
+                            setChartFocus(null);
                             setActiveTab(next.id);
                             document.getElementById(`activity-tab-${next.id}`)?.focus();
                           }
@@ -1100,6 +1549,7 @@ export function ActivityDetailView({
                           highlightRange={highlightRange}
                           highlightLabel={highlightLabel}
                           onClearHighlight={handleClearHighlight}
+                          focusRequest={chartFocus}
                         />
                       </section>
                     ) : enabled ? (
@@ -1270,6 +1720,26 @@ export function ActivityDetailView({
           )}
         </div>
       </div>
+
+      {trendTarget && statsDetail && activityDay ? (
+        <ActivityStatGraphDialog
+          statLabel={trendTarget.statLabel}
+          primaryMetric={trendTarget.metric}
+          secondaryMetric={trendTarget.secondaryMetric ?? null}
+          secondaryLabel={trendTarget.secondaryLabel ?? null}
+          current={statsDetail}
+          history={trendHistory}
+          loading={trendLoading}
+          error={trendError}
+          onRetry={() => {
+            void trendHistoryQuery.refetch();
+            if (trendUsesWellness) void trendWellnessQuery.refetch();
+          }}
+          unitSystem={unitSystem}
+          group={group}
+          onClose={() => setTrendTarget(null)}
+        />
+      ) : null}
     </div>
   );
 }

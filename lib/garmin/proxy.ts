@@ -224,6 +224,19 @@ export function toGarminActivitySummary(raw: unknown): ActivitySummary | null {
     averageHeartRate: pos(record.averageHR),
     averageWatts: pos(record.avgPower),
     trainingLoad: round(pos(record.activityTrainingLoad)),
+    calories: pos(record.calories),
+    maxHeartRate: pos(record.maxHR),
+    averageCadence:
+      pos(record.averageRunCadence) ??
+      pos(record.avgBikeCadence) ??
+      pos(record.averageBikeCadence),
+    intensityPercent: null,
+    rpe: null,
+    feel: null,
+    fitness: null,
+    fatigue: null,
+    carbsUsedGrams: null,
+    carbsIngestedGrams: null,
     limited: false,
   };
 }
@@ -598,6 +611,12 @@ async function activityDetail(
       const factor = pos(s.intensityFactor);
       return factor === null ? null : round(factor * 100, 1);
     })(),
+    rpe: null,
+    feel: null,
+    fitness: null,
+    fatigue: null,
+    carbsUsedGrams: null,
+    carbsIngestedGrams: null,
     variabilityIndex: null,
     ftpWatts: pos(s.functionalThresholdPower),
     joules: null,

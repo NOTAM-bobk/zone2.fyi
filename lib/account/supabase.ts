@@ -713,7 +713,20 @@ type ActivityNoteRow = {
   activity_date?: unknown;
   title?: unknown;
   description?: unknown;
+  rpe?: unknown;
+  feel?: unknown;
+  carbs_used_grams?: unknown;
+  carbs_ingested_grams?: unknown;
   updated_at?: unknown;
+};
+
+export type ActivityMeta = {
+  title: string | null;
+  description: string | null;
+  rpe: number | null;
+  feel: number | null;
+  carbsUsedGrams: number | null;
+  carbsIngestedGrams: number | null;
 };
 
 const ACTIVITY_NOTE_COLUMNS =
@@ -783,12 +796,20 @@ export async function saveActivityNote(input: {
   };
 }
 
-/** Name and description edits for Garmin-only activities. */
+/**
+ * Name, description, and effort edits for Garmin-only activities. Effort
+ * columns are only sent when present so the save keeps working before the
+ * activity effort migration has run.
+ */
 export async function saveActivityMeta(input: {
   accountId: string;
   activityId: string;
   title: string;
   description: string | null;
+  rpe?: number | null;
+  feel?: number | null;
+  carbsUsedGrams?: number | null;
+  carbsIngestedGrams?: number | null;
 }): Promise<void> {
   await rest<null>("mytempo_activity_notes", {
     method: "POST",
@@ -799,30 +820,83 @@ export async function saveActivityMeta(input: {
       activity_id: input.activityId,
       title: input.title,
       description: input.description,
+      ...(input.rpe !== undefined ? { rpe: input.rpe } : {}),
+      ...(input.feel !== undefined ? { feel: input.feel } : {}),
+      ...(input.carbsUsedGrams !== undefined
+        ? { carbs_used_grams: input.carbsUsedGrams }
+        : {}),
+      ...(input.carbsIngestedGrams !== undefined
+        ? { carbs_ingested_grams: input.carbsIngestedGrams }
+        : {}),
       updated_at: new Date().toISOString(),
     },
   });
 }
 
+function metaScale(value: unknown, min: number, max: number): number | null {
+  if (typeof value !== "number" || !Number.isInteger(value)) return null;
+  return value >= min && value <= max ? value : null;
+}
+
+function metaGrams(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    return null;
+  }
+  return Math.round(value);
+}
+
+/** Saved edits for a Garmin-only activity, or null when none exist yet. */
 export async function getActivityMeta(
   accountId: string,
   activityId: string,
-): Promise<{ title: string | null; description: string | null } | null> {
-  const rows = await rest<ActivityNoteRow[]>("mytempo_activity_notes", {
-    query: {
-      select: "title,description",
-      account_id: `eq.${accountId}`,
-      activity_id: `eq.${activityId}`,
-      limit: "1",
-    },
-  });
+): Promise<ActivityMeta | null> {
+  const queryBase = {
+    account_id: `eq.${accountId}`,
+    activity_id: `eq.${activityId}`,
+    limit: "1",
+  };
+  let rows: ActivityNoteRow[];
+  try {
+    rows = await rest<ActivityNoteRow[]>("mytempo_activity_notes", {
+      query: {
+        select:
+          "title,description,rpe,feel,carbs_used_grams,carbs_ingested_grams",
+        ...queryBase,
+      },
+    });
+  } catch {
+    // Databases without the effort migration still load name edits.
+    rows = await rest<ActivityNoteRow[]>("mytempo_activity_notes", {
+      query: { select: "title,description", ...queryBase },
+    });
+  }
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row) return null;
   const title = typeof row.title === "string" && row.title.length > 0 ? row.title : null;
   const description =
     typeof row.description === "string" ? row.description : null;
-  if (title === null && description === null) return null;
-  return { title, description };
+  const rpe = metaScale(row.rpe, 1, 10);
+  const feel = metaScale(row.feel, 1, 5);
+  const carbsUsedGrams = metaGrams(row.carbs_used_grams);
+  const carbsIngestedGrams = metaGrams(row.carbs_ingested_grams);
+  if (
+    title === null &&
+    description === null &&
+    rpe === null &&
+    feel === null &&
+    carbsUsedGrams === null &&
+    carbsIngestedGrams === null
+  ) {
+    return null;
+  }
+  return {
+    title,
+    description,
+    rpe,
+    feel,
+    carbsUsedGrams,
+    carbsIngestedGrams,
+  };
 }
 
 /* -------------------------------------------------------------------------- */

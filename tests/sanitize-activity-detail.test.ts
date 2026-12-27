@@ -48,6 +48,12 @@ const DETAIL_KEYS = [
   "maxWatts",
   "trainingLoad",
   "intensityPercent",
+  "rpe",
+  "feel",
+  "fitness",
+  "fatigue",
+  "carbsUsedGrams",
+  "carbsIngestedGrams",
   "variabilityIndex",
   "ftpWatts",
   "joules",
@@ -109,6 +115,12 @@ const RAW_DETAIL = {
   icu_weighted_avg_watts: 205,
   icu_training_load: 310,
   icu_intensity: 87.4,
+  icu_rpe: 7,
+  feel: 2,
+  icu_ctl: 62.4,
+  icu_atl: 60.1,
+  carbs_used: 240,
+  carbs_ingested: 60,
   icu_variability_index: 1.13,
   icu_ftp: 245,
   icu_joules: 1_965_600,
@@ -173,6 +185,12 @@ describe("toPublicActivityDetail", () => {
       weightedAverageWatts: 205,
       trainingLoad: 310,
       intensityPercent: 87.4,
+      rpe: 7,
+      feel: 2,
+      fitness: 62.4,
+      fatigue: 60.1,
+      carbsUsedGrams: 240,
+      carbsIngestedGrams: 60,
       variabilityIndex: 1.13,
       ftpWatts: 245,
       joules: 1_965_600,
@@ -286,10 +304,38 @@ describe("toPublicActivityDetail", () => {
       distanceMeters: null,
       movingTimeSeconds: null,
       trainingLoad: null,
+      rpe: null,
+      feel: null,
+      fitness: null,
+      fatigue: null,
+      carbsUsedGrams: null,
+      carbsIngestedGrams: null,
       zoneSets: [],
     });
     expect(JSON.stringify(stub)).not.toContain("STRAVA activities");
     expect(JSON.stringify(stub)).not.toContain("i12345");
+  });
+
+  it("uses fallback effort fields and ignores out-of-range values", () => {
+    const detail = toPublicActivityDetail({
+      ...RAW_DETAIL,
+      icu_rpe: 0,
+      perceived_exertion: 5,
+      feel: 9,
+      icu_ctl: null,
+      icu_fitness: 41.2,
+      icu_atl: -3,
+      carbs_used: 0,
+      carbs_ingested: -20,
+    });
+    expect(detail).toMatchObject({
+      rpe: 5,
+      feel: null,
+      fitness: 41.2,
+      fatigue: null,
+      carbsUsedGrams: null,
+      carbsIngestedGrams: null,
+    });
   });
 
   it("uses the validated route id when the stub omits its id", () => {
@@ -332,6 +378,12 @@ describe("toPublicActivityDetail", () => {
       elevationGainMeters: null,
       trainingLoad: null,
       intensityPercent: null,
+      rpe: null,
+      feel: null,
+      fitness: null,
+      fatigue: null,
+      carbsUsedGrams: null,
+      carbsIngestedGrams: null,
       zoneSets: [],
     });
     expect(detail?.strideLengthMeters).toBeNull();

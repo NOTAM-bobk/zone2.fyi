@@ -583,6 +583,19 @@
     background: color-mix(in oklab, var(--primary) 16%, transparent) !important;
   }
 
+  /* Stat clicks scroll to one chart panel and briefly outline it. */
+  .activity-chart-panel {
+    border-radius: 0.75rem;
+    outline: 2px solid transparent;
+    outline-offset: 6px;
+    scroll-margin-top: 6rem;
+    transition: outline-color 180ms ease;
+  }
+
+  .activity-chart-panel[data-focused="true"] {
+    outline-color: color-mix(in oklab, var(--primary) 45%, transparent);
+  }
+
   .chart-dot[data-series="power"] {
     background: var(--chart-power);
   }

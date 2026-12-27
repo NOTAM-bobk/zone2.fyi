@@ -7,6 +7,8 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  ExternalLink,
+  MessageCircle,
   Settings,
 } from "lucide-react";
 import { CopyPublicIdButton } from "@/components/account/copy-public-id";
@@ -310,6 +312,25 @@ export function AccountMenu({
           />
           Settings
         </Link>
+        <a
+          href="https://forum.zone2.fyi"
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={closeAndNavigate}
+          className="flex h-9 items-center gap-2.5 rounded-lg px-2 text-[0.8125rem] font-medium text-on-surface transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <MessageCircle
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted"
+            strokeWidth={1.75}
+          />
+          <span className="min-w-0 flex-1 text-left">Feedback</span>
+          <ExternalLink
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-muted"
+            strokeWidth={1.75}
+          />
+        </a>
       </div>
 
       <div className="space-y-3 border-t border-outline px-3.5 py-3">

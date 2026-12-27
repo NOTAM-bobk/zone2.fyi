@@ -53,12 +53,22 @@ export function useSaveActivityNote(activityId: string) {
 export type UpdateActivityInput = {
   name: string;
   description: string;
+  /** Omitted keys leave the existing effort value unchanged. */
+  rpe?: number | null;
+  feel?: number | null;
+  carbsUsedGrams?: number | null;
+  carbsIngestedGrams?: number | null;
 };
 
 export type UpdateActivityResponse = {
   ok: true;
   name: string;
   description: string | null;
+  rpe?: number | null;
+  feel?: number | null;
+  carbsUsedGrams?: number | null;
+  carbsIngestedGrams?: number | null;
+  activity?: ActivityDetail;
 };
 
 /** Rename an activity and change its description. */
@@ -76,17 +86,34 @@ export function useUpdateActivity(activityId: string) {
     onSuccess: (data, input) => {
       queryClient.setQueryData<ActivityDetail>(
         activityDetailQueryKey(activityId),
-        (previous) =>
-          previous
-            ? {
-                ...previous,
-                name: data.name ?? input.name,
-                description:
-                  data.description !== undefined
-                    ? data.description
-                    : input.description.trim() || null,
-              }
-            : previous,
+        (previous) => {
+          if (!previous) return previous;
+          // The PUT response can be sparse, so merge only the edited fields
+          // into the cached detail and keep streams-derived values.
+          const returned = data.activity;
+          const effort = <K extends keyof Pick<
+            ActivityDetail,
+            "rpe" | "feel" | "carbsUsedGrams" | "carbsIngestedGrams"
+          >>(key: K) => {
+            if (returned) return returned[key] ?? null;
+            if (data[key] !== undefined) return data[key] ?? null;
+            if (input[key] !== undefined) return input[key] ?? null;
+            return previous[key];
+          };
+          return {
+            ...previous,
+            name: returned?.name ?? data.name ?? input.name,
+            description: returned
+              ? returned.description
+              : data.description !== undefined
+                ? data.description
+                : input.description.trim() || null,
+            rpe: effort("rpe"),
+            feel: effort("feel"),
+            carbsUsedGrams: effort("carbsUsedGrams"),
+            carbsIngestedGrams: effort("carbsIngestedGrams"),
+          };
+        },
       );
       void queryClient.invalidateQueries({
         queryKey: activitiesAroundQueryKey(activityId),
