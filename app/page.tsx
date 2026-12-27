@@ -17,7 +17,7 @@ import { readSessionFromCookies } from "@/lib/session-server";
 
 const SITE_TITLE = "zone2.fyi — The better intervals.icu replacement";
 const SITE_DESCRIPTION =
-  "zone2.fyi is the intervals.icu replacement for runners, riders and triathletes: everything you rely on, done better, in one calm, data-heavy week. Starts with Garmin Connect. Free in Beta.";
+  "zone2.fyi is the intervals.icu replacement for runners, riders and triathletes: everything you rely on, done better, in one calm, data-heavy week. Starts with Garmin Connect. Free forever.";
 
 // The landing page always uses the white surface, so its browser chrome and
 // native controls match it even when the app theme is dark.
