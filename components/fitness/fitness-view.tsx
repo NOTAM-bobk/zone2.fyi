@@ -6,6 +6,7 @@ import {
   Activity,
   ArrowUpRight,
   HeartPulse,
+  Target,
   TrendingUp,
 } from "lucide-react";
 import { ActivityZones } from "@/components/activities/activity-zones";
@@ -49,17 +50,20 @@ import {
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { MascotBadge } from "@/components/ui/mascot";
-import { formatDayShort } from "@/lib/calendar-format";
+import { formatDateRange, formatDayShort } from "@/lib/calendar-format";
 import type { DateRange } from "@/lib/calendar";
 import {
   addDays,
   dateKeyToUtcMs,
   MIN_DATE_KEY,
+  startOfWeekKey,
 } from "@/lib/date-keys";
 import {
   aggregateZoneSets,
   buildPmcSeries,
   buildVolumeSeries,
+  buildWeeklyLoadProgress,
+  buildWeeklyLoadTargets,
   buildWorkloadRatioSeries,
   describeForm,
   describeRampRate,
@@ -80,8 +84,10 @@ import {
   type VolumeBucket,
   type VolumeGranularity,
   type VolumeMetric,
+  type WeeklyLoadTone,
   type WorkloadRatioPoint,
 } from "@/lib/fitness";
+import { useEventsRange } from "@/hooks/use-calendar-data";
 import {
   buildAdaptiveTips,
   buildFitnessInsights,
@@ -116,6 +122,27 @@ const WORKLOAD_TONE_CLASS: Record<"good" | "watch" | "neutral", string> = {
   good: "text-[var(--chart-form-positive)]",
   watch: "text-[var(--chart-form-negative)]",
   neutral: "text-muted",
+};
+
+const LOAD_TARGET_TONE_CLASS: Record<WeeklyLoadTone, string> = {
+  none: "bg-surface-container text-muted",
+  "on-track": "bg-secondary-container text-on-secondary-container",
+  met: "bg-secondary-container text-on-secondary-container",
+  behind: "bg-error-container text-on-error-container",
+};
+
+const LOAD_TARGET_LABEL: Record<WeeklyLoadTone, string> = {
+  none: "No target",
+  "on-track": "On track",
+  met: "Target met",
+  behind: "Behind",
+};
+
+const LOAD_TARGET_BAR_COLOR: Record<WeeklyLoadTone, string> = {
+  none: "var(--outline-strong)",
+  "on-track": "var(--chart-ctl)",
+  met: "var(--chart-form-positive)",
+  behind: "var(--chart-form-negative)",
 };
 
 function MetricCard({
@@ -330,6 +357,60 @@ export function FitnessView({
   const lifetimeActivitiesQuery = useFitnessActivities(allTimeRange);
   const lifetimeWellnessQuery = useWellnessRange(allTimeRange);
 
+  const weekStartsOn = preferences.firstDayOfWeek;
+  // Weekly targets need events from the first chart week through the end of
+  // next week, so upcoming plans can set the goal before they happen.
+  const eventsRange = useMemo<DateRange | null>(() => {
+    if (!today || !range) return null;
+    const currentWeek = startOfWeekKey(today, weekStartsOn);
+    const from =
+      range.from <= MIN_DATE_KEY
+        ? addDays(currentWeek, -182)
+        : startOfWeekKey(range.from, weekStartsOn);
+    return {
+      from: from > currentWeek ? currentWeek : from,
+      to: addDays(currentWeek, 13),
+    };
+  }, [range, today, weekStartsOn]);
+  const eventsQuery = useEventsRange(eventsRange, intervalsConnected);
+  const weeklyLoadTargets = useMemo(
+    () => buildWeeklyLoadTargets(eventsQuery.data ?? [], weekStartsOn),
+    [eventsQuery.data, weekStartsOn],
+  );
+  const thisWeekStart = today ? startOfWeekKey(today, weekStartsOn) : null;
+  const thisWeekLoad = useMemo(
+    () =>
+      thisWeekStart && today
+        ? buildWeeklyLoadProgress(
+            eventsQuery.data ?? [],
+            activitiesQuery.data ?? [],
+            thisWeekStart,
+            today,
+            weekStartsOn,
+          )
+        : null,
+    [
+      activitiesQuery.data,
+      eventsQuery.data,
+      thisWeekStart,
+      today,
+      weekStartsOn,
+    ],
+  );
+  const nextWeekLoad = useMemo(
+    () =>
+      thisWeekStart && today
+        ? buildWeeklyLoadProgress(
+            eventsQuery.data ?? [],
+            [],
+            addDays(thisWeekStart, 7),
+            today,
+            weekStartsOn,
+          )
+        : null,
+    [eventsQuery.data, thisWeekStart, today, weekStartsOn],
+  );
+
   const pmcPoints = useMemo(
     () =>
       range ? buildPmcSeries(wellnessQuery.data ?? [], range) : [],
@@ -446,6 +527,14 @@ export function FitnessView({
   );
   const formBars = shouldDrawPmcFormBars(pmcPoints.length);
   const hasVolume = Boolean(volumeSeries && volumeSeries.total > 0);
+  const showLoadTargetLine = Boolean(
+    volumeSeries &&
+      volumeSeries.granularity === "week" &&
+      volumeMetric === "load" &&
+      volumeSeries.buckets.some(
+        (bucket) => (weeklyLoadTargets.get(bucket.key)?.plannedLoad ?? 0) > 0,
+      ),
+  );
   const hasZones = zoneSets.length > 0;
   const workloadLatest =
     workloadPoints.length > 0
@@ -775,6 +864,173 @@ export function FitnessView({
                 )}
               </section>
               </Reveal>
+
+              {thisWeekLoad && nextWeekLoad ? (
+              <Reveal>
+              <section
+                aria-labelledby="load-target-heading"
+                className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+              >
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2
+                      id="load-target-heading"
+                      className="display-title flex items-center gap-2 text-[1.35rem] text-on-surface"
+                    >
+                      <Target aria-hidden="true" className="size-5 shrink-0 text-muted" />
+                      Weekly load target
+                    </h2>
+                    <p className="mt-0.5 text-xs text-muted">
+                      Planned load comes from the load targets on calendar
+                      events.
+                    </p>
+                  </div>
+                  <Link
+                    href="/calendar"
+                    className={buttonClassName({ variant: "outline", size: "sm" })}
+                  >
+                    Open calendar
+                  </Link>
+                </div>
+
+                {intervalsConnected && eventsQuery.isPending ? (
+                  <div
+                    aria-busy="true"
+                    aria-label="Loading weekly load target"
+                    className="mt-4 grid gap-3 sm:grid-cols-2"
+                  >
+                    <Skeleton className="h-32 w-full" rounded="2xl" />
+                    <Skeleton className="h-32 w-full" rounded="2xl" />
+                  </div>
+                ) : (
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div className="min-w-0 rounded-2xl bg-surface-container/55 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-medium text-muted">
+                          This week ·{" "}
+                          {formatDateRange(
+                            thisWeekLoad.weekStart,
+                            thisWeekLoad.weekEnd,
+                          )}
+                        </p>
+                        <span
+                          className={cn(
+                            "rounded-md px-1.5 py-1 text-[0.65rem] font-medium leading-none",
+                            LOAD_TARGET_TONE_CLASS[thisWeekLoad.tone],
+                          )}
+                        >
+                          {LOAD_TARGET_LABEL[thisWeekLoad.tone]}
+                        </span>
+                      </div>
+                      {thisWeekLoad.plannedLoad !== null ? (
+                        <>
+                          <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
+                            <span className="display-number text-[1.6rem] leading-none text-on-surface">
+                              {formatVolumeValue(
+                                "load",
+                                thisWeekLoad.actualLoad,
+                                unitSystem,
+                              )}
+                            </span>
+                            <span className="tnum text-sm text-muted">
+                              of{" "}
+                              {formatVolumeValue(
+                                "load",
+                                thisWeekLoad.plannedLoad,
+                                unitSystem,
+                              )}{" "}
+                              planned
+                            </span>
+                          </p>
+                          <div
+                            role="progressbar"
+                            aria-label="Load done this week"
+                            aria-valuemin={0}
+                            aria-valuemax={Math.round(thisWeekLoad.plannedLoad)}
+                            aria-valuenow={Math.round(thisWeekLoad.actualLoad)}
+                            className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-container"
+                          >
+                            <div
+                              className="h-full rounded-full transition-[width] duration-300"
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  Math.max(0, thisWeekLoad.percent ?? 0),
+                                )}%`,
+                                backgroundColor:
+                                  LOAD_TARGET_BAR_COLOR[thisWeekLoad.tone],
+                              }}
+                            />
+                          </div>
+                          <p className="tnum mt-2 text-xs text-muted">
+                            {thisWeekLoad.percent ?? 0}% of target ·{" "}
+                            {thisWeekLoad.plannedCount} planned{" "}
+                            {thisWeekLoad.plannedCount === 1
+                              ? "event"
+                              : "events"}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="display-number mt-2 text-[1.6rem] leading-none text-on-surface">
+                            {formatVolumeValue(
+                              "load",
+                              thisWeekLoad.actualLoad,
+                              unitSystem,
+                            )}
+                          </p>
+                          <p className="mt-2 text-xs leading-relaxed text-muted">
+                            No load planned for this week. Add a load target to
+                            an event in the calendar to set the weekly goal.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                    <div className="min-w-0 rounded-2xl bg-surface-container/55 p-4">
+                      <p className="text-xs font-medium text-muted">
+                        Next week ·{" "}
+                        {formatDateRange(
+                          nextWeekLoad.weekStart,
+                          nextWeekLoad.weekEnd,
+                        )}
+                      </p>
+                      {nextWeekLoad.plannedLoad !== null ? (
+                        <>
+                          <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
+                            <span className="display-number text-[1.6rem] leading-none text-on-surface">
+                              {formatVolumeValue(
+                                "load",
+                                nextWeekLoad.plannedLoad,
+                                unitSystem,
+                              )}
+                            </span>
+                            <span className="text-sm text-muted">
+                              planned load
+                            </span>
+                          </p>
+                          <p className="tnum mt-2 text-xs text-muted">
+                            {nextWeekLoad.plannedCount} planned{" "}
+                            {nextWeekLoad.plannedCount === 1
+                              ? "event"
+                              : "events"}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="display-number mt-2 text-[1.6rem] leading-none text-muted">
+                            —
+                          </p>
+                          <p className="mt-2 text-xs leading-relaxed text-muted">
+                            Nothing planned for next week yet.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </section>
+              </Reveal>
+              ) : null}
             </>
           )}
 
@@ -903,6 +1159,7 @@ export function FitnessView({
               series={volumeSeries}
               metric={volumeMetric}
               unitSystem={unitSystem}
+              loadTargets={showLoadTargetLine ? weeklyLoadTargets : null}
             />
             <ul
               aria-label="Sport legend"
@@ -920,7 +1177,23 @@ export function FitnessView({
                   </span>
                 </li>
               ))}
+              {showLoadTargetLine ? (
+                <li className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-0 w-4 border-t-2 border-dashed border-[var(--chart-ctl)]"
+                  />
+                  <span className="font-medium text-on-surface">
+                    Planned load
+                  </span>
+                </li>
+              ) : null}
             </ul>
+            {showLoadTargetLine ? (
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                Dashed line: load planned on calendar events.
+              </p>
+            ) : null}
             {volumeSeries.autoMonthly ? (
               <p className="mt-2 text-xs leading-relaxed text-muted">
                 Monthly totals are used for ranges over three years.

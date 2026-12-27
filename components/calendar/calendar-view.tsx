@@ -56,6 +56,7 @@ import {
 } from "@/hooks/use-calendar-data";
 import { useCoachCalendarEvents } from "@/hooks/use-coach";
 import { useCoachActivityShare } from "@/hooks/use-coach-activity-share";
+import { useEventActivityLinks } from "@/hooks/use-event-links";
 import { useEventMutations } from "@/hooks/use-planning";
 import { useDefaultCalendarView } from "@/hooks/use-phone-view";
 import { useTodayKey } from "@/hooks/use-today-key";
@@ -90,6 +91,7 @@ import {
   TODOIST_EVENT_CATEGORY,
 } from "@/lib/external-calendar";
 import { loadEventDraft } from "@/lib/event-draft";
+import { applyEventActivityLinks } from "@/lib/event-links";
 import { GOOGLE_PRIMARY_CALENDAR_ID } from "@/lib/google/shared";
 import { formatGoogleSyncResult } from "@/lib/google/sync-state";
 import {
@@ -103,13 +105,18 @@ import {
   type DayMetrics,
 } from "@/lib/day-metrics";
 import { ApiClientError, apiJson, requestFreshData } from "@/lib/api-client";
-import type { CalendarEventSummary } from "@/lib/intervals/types";
+import type {
+  ActivitySummary,
+  CalendarEventSummary,
+} from "@/lib/intervals/types";
 import type { ProviderStatus } from "@/lib/providers";
 import {
-  buildComplianceMap,
+  buildComplianceLinks,
   hideCompletedEvents,
   isManageableEvent,
+  isComplianceEvent,
   shiftEventToDay,
+  type ComplianceLink,
   type EventCompliance,
   type PlannedEventCategory,
 } from "@/lib/planning";
@@ -258,6 +265,11 @@ export function CalendarView({
   );
   const { createEvent, updateEvent, deleteEvent, rescheduleEvent } =
     useEventMutations();
+  const {
+    links: eventActivityLinks,
+    setLink: setEventActivityLink,
+    clearLink: clearEventActivityLink,
+  } = useEventActivityLinks();
 
 
   const weekStartsOn = preferences.firstDayOfWeek;
@@ -486,10 +498,64 @@ export function CalendarView({
     unitSystem,
   ]);
 
+  // Explicit links the athlete made in the day sheet win over automatic
+  // matching and count as done for the linked event.
+  const linkedActivities = useMemo(
+    () => applyEventActivityLinks(activities, allEvents, eventActivityLinks),
+    [activities, allEvents, eventActivityLinks],
+  );
+  const complianceLinks = useMemo(() => {
+    if (!todayKey) return new Map<string, ComplianceLink>();
+    return buildComplianceLinks(allEvents, linkedActivities, todayKey);
+  }, [allEvents, linkedActivities, todayKey]);
   const complianceByEvent = useMemo(() => {
-    if (!todayKey) return new Map<string, EventCompliance>();
-    return buildComplianceMap(allEvents, activities, todayKey);
-  }, [activities, allEvents, todayKey]);
+    const map = new Map<string, EventCompliance>();
+    for (const [eventId, link] of complianceLinks) {
+      map.set(eventId, link.compliance);
+    }
+    return map;
+  }, [complianceLinks]);
+  const linkedActivityByEvent = useMemo(() => {
+    const map = new Map<string, ActivitySummary>();
+    for (const [eventId, link] of complianceLinks) {
+      const first = link.activities[0];
+      if (first) map.set(eventId, first);
+    }
+    return map;
+  }, [complianceLinks]);
+  const manualLinkByEvent = useMemo(() => {
+    const byId = new Map(activities.map((activity) => [activity.id, activity]));
+    const map = new Map<string, ActivitySummary>();
+    for (const link of eventActivityLinks) {
+      const activity = byId.get(link.activityId);
+      if (activity) map.set(link.eventId, activity);
+    }
+    return map;
+  }, [activities, eventActivityLinks]);
+
+  function handleSetEventActivityLink(
+    event: CalendarEventSummary,
+    activity: ActivitySummary | null,
+  ) {
+    if (!isComplianceEvent(event)) return;
+    if (!activity) {
+      clearEventActivityLink(event.id);
+      showNotice("success", `Removed the activity link for "${event.name}".`);
+      return;
+    }
+    const saved = setEventActivityLink(event.id, activity.id);
+    if (!saved) {
+      showNotice(
+        "error",
+        "Could not save the link in this browser. Check storage settings and try again.",
+      );
+      return;
+    }
+    showNotice(
+      "success",
+      `Linked "${event.name}" to "${activity.name}".`,
+    );
+  }
 
   // Done planned workouts leave the calendar. The completed activity shows
   // in their place, so the plan only lists work that is still open.
@@ -751,6 +817,7 @@ export function CalendarView({
     });
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["calendar"] }),
+      queryClient.invalidateQueries({ queryKey: ["events"] }),
       queryClient.invalidateQueries({ queryKey: ["coach", "calendar"] }),
       queryClient.invalidateQueries({ queryKey: ["garmin", "calendar"] }),
       queryClient.invalidateQueries({ queryKey: ["todoist"] }),
@@ -1218,6 +1285,10 @@ export function CalendarView({
               metrics={displayMetricsByDate.get(selectedDay) ?? null}
               showWellness={showMetrics && intervalsConnected}
               complianceByEvent={complianceByEvent}
+              linkedActivityByEvent={linkedActivityByEvent}
+              manualLinkByEvent={manualLinkByEvent}
+              linkableActivities={activities}
+              onSetEventActivityLink={handleSetEventActivityLink}
               forecastActivityIds={
                 intervalsConnected ? forecastActivityIds : undefined
               }

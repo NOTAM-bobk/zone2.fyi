@@ -104,6 +104,36 @@ export function useCalendarData(range: DateRange | null, enabled = true) {
   });
 }
 
+export function eventsRangeQueryKey(range: DateRange) {
+  return ["events", "range", range.from, range.to] as const;
+}
+
+export async function fetchEventsRange(
+  range: DateRange,
+): Promise<CalendarEventSummary[]> {
+  const data = await apiJson<{ events: CalendarEventSummary[] }>(
+    `/api/intervals/athlete/0/events?${rangeQuery(range)}`,
+  );
+  return data.events;
+}
+
+/** Planned events for a date range, used by load targets and event links. */
+export function useEventsRange(range: DateRange | null, enabled = true) {
+  return useQuery<CalendarEventSummary[], Error>({
+    queryKey: range
+      ? eventsRangeQueryKey(range)
+      : (["events", "range", "idle"] as const),
+    queryFn: () => {
+      if (!range) throw new Error("No events range selected.");
+      return fetchEventsRange(range);
+    },
+    enabled: enabled && range !== null,
+    staleTime: 5 * 60 * 1_000,
+    retry: shouldRetryApiQuery,
+    retryDelay: apiRetryDelay,
+  });
+}
+
 export function wellnessQueryKey(dateKey: string) {
   return ["wellness", dateKey] as const;
 }

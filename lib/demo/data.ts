@@ -619,6 +619,7 @@ export function demoActivityDetail(
       ? Math.round(summary.averageWatts * 1.9)
       : null,
     trainingLoad: summary.trainingLoad,
+    pairedEventId: summary.pairedEventId ?? null,
     ...effort,
     variabilityIndex: isRide ? 1.06 : isRun ? 1.02 : null,
     ftpWatts: isRide ? 245 : null,

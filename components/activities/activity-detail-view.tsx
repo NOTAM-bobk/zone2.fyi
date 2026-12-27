@@ -17,6 +17,8 @@ import {
   Plus,
   RefreshCw,
   StickyNote,
+  Target,
+  Unlink,
   Watch,
 } from "lucide-react";
 import { ActivityAllFields } from "@/components/activities/activity-all-fields";
@@ -48,8 +50,10 @@ import {
 } from "@/hooks/use-activity-detail";
 import { useUpdateActivity } from "@/hooks/use-activity-notes";
 import { useActivityVisibility } from "@/hooks/use-activity-visibility";
+import { useEventActivityLinks } from "@/hooks/use-event-links";
 import { useSavedActivities } from "@/hooks/use-saved-activities";
 import { useActivitiesRange } from "@/hooks/use-activities";
+import { useEventsRange } from "@/hooks/use-calendar-data";
 import { useWellnessDay, useWellnessRange } from "@/hooks/use-fitness-data";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
@@ -85,6 +89,14 @@ import {
 } from "@/lib/activity-trends";
 import { detectAutoIntervals } from "@/lib/auto-intervals";
 import { getActivityDateKey } from "@/lib/calendar";
+import {
+  MAX_EVENT_LINK_DAY_GAP,
+  activitySummaryFromDetail,
+  applyEventActivityLinks,
+  buildPlannedVsActual,
+  findLinkedEventForActivity,
+} from "@/lib/event-links";
+import { addDays } from "@/lib/date-keys";
 import {
   formatActivityDate,
   formatDayLong,
@@ -404,6 +416,12 @@ export function ActivityDetailView({
   const [trendDays, setTrendDays] = useState<TrendWindowDays>(
     DEFAULT_TREND_WINDOW_DAYS,
   );
+  // The stat button that opened the trend dialog gets focus back on close.
+  const trendTriggerRef = useRef<HTMLElement | null>(null);
+  const {
+    links: eventActivityLinks,
+    clearLink: clearEventActivityLink,
+  } = useEventActivityLinks();
 
   // Fitness and fatigue can come from the wellness day when the activity
   // payload does not carry them. The effort stats stay hidden if neither has
@@ -435,6 +453,22 @@ export function ActivityDetailView({
   );
   const trendWellnessQuery = useWellnessRange(
     trendUsesWellness ? trendRange : null,
+  );
+  // Manual links can point to an event up to 7 days away, so load that whole
+  // window to find the planned event for this activity.
+  const planRange = useMemo(
+    () =>
+      activityDay
+        ? {
+            from: addDays(activityDay, -MAX_EVENT_LINK_DAY_GAP),
+            to: addDays(activityDay, MAX_EVENT_LINK_DAY_GAP),
+          }
+        : null,
+    [activityDay],
+  );
+  const planEventsQuery = useEventsRange(
+    planRange,
+    Boolean(detail && !detail.limited),
   );
 
   useEffect(
@@ -557,6 +591,44 @@ export function ActivityDetailView({
     trendHistoryQuery.error ??
     (trendUsesWellness ? trendWellnessQuery.error : null) ??
     null;
+  // Planned event for this activity: manual link, intervals.icu pairing, or
+  // the same-day match used by the calendar.
+  const plannedEvent = useMemo(() => {
+    if (!detail || detail.limited || !activityDay) return null;
+    const events = planEventsQuery.data ?? [];
+    if (events.length === 0) return null;
+    const current = activitySummaryFromDetail(detail);
+    const summaries = applyEventActivityLinks(
+      [current, ...(aroundQuery.data ?? [])],
+      events,
+      eventActivityLinks,
+    );
+    return findLinkedEventForActivity({
+      events,
+      activities: summaries,
+      activityId: detail.id,
+      pairedEventId: detail.pairedEventId ?? null,
+      todayKey: todayKey ?? activityDay,
+      links: eventActivityLinks,
+    });
+  }, [
+    activityDay,
+    aroundQuery.data,
+    detail,
+    eventActivityLinks,
+    planEventsQuery.data,
+    todayKey,
+  ]);
+  const plannedComparison = useMemo(
+    () =>
+      detail && plannedEvent
+        ? {
+            ...buildPlannedVsActual(detail, plannedEvent.event, unitSystem),
+            source: plannedEvent.source,
+          }
+        : null,
+    [detail, plannedEvent, unitSystem],
+  );
   const splits = useMemo(
     () => buildSplits(streams, unitSystem),
     [streams, unitSystem],
@@ -818,19 +890,33 @@ export function ActivityDetailView({
       : null;
   }
 
-  function openTrendForStat(stat: DetailStat, metric: ActivityTrendMetric) {
+  function openTrendForStat(
+    stat: DetailStat,
+    metric: ActivityTrendMetric,
+    trigger?: HTMLElement | null,
+  ) {
     const secondary =
       metric === "carbsUsed" && detail && (detail.carbsIngestedGrams ?? 0) > 0
         ? { secondaryMetric: "carbsIngested" as const, secondaryLabel: "CHO in" }
         : {};
+    trendTriggerRef.current =
+      trigger ??
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
     setTrendTarget({ statLabel: stat.label, metric, ...secondary });
   }
 
-  function handleStatGraph(stat: DetailStat) {
+  function handleUnlinkEvent() {
+    if (!plannedEvent || plannedEvent.source !== "manual") return;
+    clearEventActivityLink(plannedEvent.event.id);
+  }
+
+  function handleStatGraph(stat: DetailStat, trigger?: HTMLElement | null) {
     const target = resolveStatGraph(stat);
     if (!target) return;
     if (target.kind === "trend") {
-      openTrendForStat(stat, target.metric);
+      openTrendForStat(stat, target.metric, trigger);
       return;
     }
     focusIdRef.current += 1;
@@ -1259,39 +1345,40 @@ export function ActivityDetailView({
                   </span>
                 )}
               </nav>
-              {headerStats.length > 0 ? (
-                <dl className="contents">
-                  {headerStats.map((stat) => {
-                    const graphable = resolveStatGraph(stat) !== null;
-                    return (
-                      <div
-                        key={stat.label}
-                        className={cn(
-                          "group relative min-w-0",
-                          graphable &&
-                            "-mx-2 rounded-xl px-2 py-1 transition-colors duration-150 hover:bg-surface-muted",
-                        )}
-                      >
-                        <dt className="text-xs font-medium text-muted">
-                          {stat.label}
-                        </dt>
-                        <dd className="display-number mt-1 whitespace-nowrap text-[1.35rem] leading-none text-on-surface sm:text-[1.6rem]">
-                          {stat.value}
-                        </dd>
-                        {graphable ? (
-                          <button
-                            type="button"
-                            onClick={() => handleStatGraph(stat)}
-                            aria-label={`Open ${stat.label} graph`}
-                            title={`Open ${stat.label} graph`}
-                            className="absolute inset-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                          />
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </dl>
-              ) : null}
+              {headerStats.map((stat) => {
+                const graphable = resolveStatGraph(stat) !== null;
+                const content = (
+                  <>
+                    <span className="block text-left text-xs font-medium text-muted">
+                      {stat.label}
+                    </span>
+                    <span className="display-number mt-1 block whitespace-nowrap text-left text-[1.35rem] leading-none text-on-surface sm:text-[1.6rem]">
+                      {stat.value}
+                    </span>
+                  </>
+                );
+                return graphable ? (
+                  <button
+                    key={stat.label}
+                    type="button"
+                    onClick={(event) =>
+                      handleStatGraph(stat, event.currentTarget)
+                    }
+                    title={`Open ${stat.label} graph`}
+                    className="group -mx-2 min-h-11 min-w-0 rounded-xl px-2 py-1.5 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0 sm:py-1"
+                  >
+                    {content}
+                    <span className="sr-only">Open {stat.label} graph</span>
+                  </button>
+                ) : (
+                  <div
+                    key={stat.label}
+                    className="-mx-2 min-w-0 px-2 py-1.5 sm:py-1"
+                  >
+                    {content}
+                  </div>
+                );
+              })}
             </div>
 
             {effortStats.length > 0 ? (
@@ -1301,46 +1388,108 @@ export function ActivityDetailView({
                     <Flame aria-hidden="true" className="size-3.5 shrink-0" />
                     Effort &amp; fuel
                   </span>
-                  <dl className="contents">
-                    {effortStats.map((stat) => {
-                      const graphable = resolveStatGraph(stat) !== null;
-                      return (
-                        <div
-                          key={stat.label}
-                          className={cn(
-                            "group relative inline-flex min-w-0 items-baseline gap-1.5",
-                            graphable &&
-                              "-mx-1.5 rounded-lg px-1.5 py-1 transition-colors duration-150 hover:bg-surface-muted",
-                          )}
-                        >
-                          <dt className="text-xs font-medium text-muted">
-                            {stat.label}
-                          </dt>
-                          <dd className="inline-flex items-baseline gap-1">
-                            <span className="tnum text-sm font-semibold text-on-surface">
-                              {stat.value}
+                  {effortStats.map((stat) => {
+                    const graphable = resolveStatGraph(stat) !== null;
+                    const content = (
+                      <>
+                        <span className="text-xs font-medium text-muted">
+                          {stat.label}
+                        </span>
+                        <span className="inline-flex items-baseline gap-1">
+                          <span className="tnum text-sm font-semibold text-on-surface">
+                            {stat.value}
+                          </span>
+                          {stat.hint ? (
+                            <span className="hidden text-[0.68rem] text-muted sm:inline">
+                              {stat.hint}
                             </span>
-                            {stat.hint ? (
-                              <span className="hidden text-[0.68rem] text-muted sm:inline">
-                                {stat.hint}
-                              </span>
-                            ) : null}
-                          </dd>
-                          {graphable ? (
-                            <button
-                              type="button"
-                              onClick={() => handleStatGraph(stat)}
-                              aria-label={`Open ${stat.label} graph`}
-                              title={`Open ${stat.label} graph`}
-                              className="absolute inset-0 cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                            />
                           ) : null}
-                        </div>
-                      );
-                    })}
-                  </dl>
+                        </span>
+                      </>
+                    );
+                    return graphable ? (
+                      <button
+                        key={stat.label}
+                        type="button"
+                        onClick={(event) =>
+                          handleStatGraph(stat, event.currentTarget)
+                        }
+                        title={`Open ${stat.label} graph`}
+                        className="group inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 py-1 transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0"
+                      >
+                        {content}
+                        <span className="sr-only">
+                          Open {stat.label} graph
+                        </span>
+                      </button>
+                    ) : (
+                      <div
+                        key={stat.label}
+                        className="inline-flex min-w-0 items-center gap-1.5 px-2 py-1"
+                      >
+                        {content}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
+            ) : null}
+
+            {plannedComparison ? (
+              <section
+                aria-label="Planned vs actual"
+                className="mt-5 rounded-xl border border-outline bg-surface-muted/40 px-4 py-3"
+              >
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+                    <Target aria-hidden="true" className="size-3.5 shrink-0" />
+                    Planned vs actual
+                  </span>
+                  <span className="text-sm font-semibold text-on-surface">
+                    {plannedComparison.eventName}
+                  </span>
+                  {plannedComparison.source === "manual" ? (
+                    <>
+                      <span className="rounded-md border border-outline bg-surface px-1.5 py-0.5 text-[0.65rem] font-medium leading-none text-muted">
+                        Linked by you
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleUnlinkEvent}
+                        aria-label={`Unlink this activity from ${plannedComparison.eventName}`}
+                        className="ml-auto inline-flex h-10 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
+                      >
+                        <Unlink aria-hidden="true" className="size-3.5" />
+                        Unlink
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+                {plannedComparison.rows.length > 0 ? (
+                  <dl className="mt-2.5 flex flex-wrap gap-x-8 gap-y-2.5">
+                    {plannedComparison.rows.map((row) => (
+                      <div key={row.label} className="min-w-0">
+                        <dt className="text-[0.68rem] font-medium text-muted">
+                          {row.label}
+                        </dt>
+                        <dd className="tnum mt-0.5 text-sm text-on-surface">
+                          <span className="font-semibold">{row.actual}</span>
+                          <span className="text-muted"> / {row.planned}</span>
+                          {row.percent !== null ? (
+                            <span className="ml-1.5 text-xs text-muted">
+                              {row.percent}%
+                            </span>
+                          ) : null}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="mt-1.5 text-xs text-muted">
+                    This event has no time, distance, or load target.
+                  </p>
+                )}
+              </section>
             ) : null}
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-outline pb-3">
@@ -1746,6 +1895,7 @@ export function ActivityDetailView({
           }}
           rangeDays={trendDays}
           onRangeChange={setTrendDays}
+          returnFocusRef={trendTriggerRef}
           unitSystem={unitSystem}
           group={group}
           onClose={() => setTrendTarget(null)}

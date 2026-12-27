@@ -90,6 +90,7 @@ export function useEventMutations() {
         const range = { from: key[1], to: key[2] };
         return upsertInRange(events, event, range);
       });
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
     },
   });
 
@@ -111,6 +112,7 @@ export function useEventMutations() {
         const range = { from: key[1], to: key[2] };
         return upsertInRange(events, event, range);
       });
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
     },
   });
 
@@ -128,6 +130,7 @@ export function useEventMutations() {
       patchCalendarCaches(queryClient, (events) =>
         removeFromRange(events, eventId),
       );
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
     },
   });
 
@@ -180,6 +183,7 @@ export function useEventMutations() {
         const range = { from: key[1], to: key[2] };
         return upsertInRange(events, event, range);
       });
+      void queryClient.invalidateQueries({ queryKey: ["events"] });
     },
   });
 

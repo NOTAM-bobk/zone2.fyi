@@ -11,7 +11,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { DetailStat, DetailStatGroup } from "@/lib/activity-detail";
-import { cn } from "@/lib/utils";
 
 const GROUP_ICONS: Record<DetailStatGroup["id"], LucideIcon> = {
   overview: Gauge,
@@ -32,7 +31,7 @@ const GROUP_TITLES: Partial<Record<DetailStatGroup["id"], string>> = {
 /**
  * Every summary field of an activity, grouped in compact label / value
  * columns. Lives inside the activity header under "All fields". Rows with a
- * graph target become buttons that open the matching chart.
+ * graph target are real buttons that open the matching chart.
  */
 export function ActivityAllFields({
   groups,
@@ -42,7 +41,7 @@ export function ActivityAllFields({
 }: {
   groups: readonly DetailStatGroup[];
   id: string;
-  onSelectStat?: (stat: DetailStat) => void;
+  onSelectStat?: (stat: DetailStat, trigger: HTMLElement) => void;
   isStatGraphable?: (stat: DetailStat) => boolean;
 }) {
   if (groups.length === 0) {
@@ -73,24 +72,19 @@ export function ActivityAllFields({
               <Icon aria-hidden="true" className="size-4 shrink-0 text-muted" />
               {title}
             </h3>
-            <dl className="mt-2.5 space-y-0.5">
+            <div className="mt-2.5 space-y-0.5">
               {group.items.map((item) => {
                 const interactive = Boolean(
                   item.graph &&
                     onSelectStat &&
                     (!isStatGraphable || isStatGraphable(item)),
                 );
-                return (
-                  <div
-                    key={item.label}
-                    className={cn(
-                      "group relative flex min-w-0 items-baseline justify-between gap-4 py-1 text-[0.8125rem]",
-                      interactive &&
-                        "-mx-2 rounded-lg px-2 transition-colors duration-150 hover:bg-surface-muted",
-                    )}
-                  >
-                    <dt className="min-w-0 truncate text-muted">{item.label}</dt>
-                    <dd className="flex shrink-0 items-baseline gap-2 text-right">
+                const content = (
+                  <>
+                    <span className="min-w-0 truncate text-left text-muted">
+                      {item.label}
+                    </span>
+                    <span className="flex shrink-0 items-baseline gap-2 text-right">
                       <span className="tnum font-medium text-on-surface">
                         {item.value}
                       </span>
@@ -99,20 +93,35 @@ export function ActivityAllFields({
                           {item.hint}
                         </span>
                       ) : null}
-                    </dd>
-                    {interactive ? (
-                      <button
-                        type="button"
-                        onClick={() => onSelectStat?.(item)}
-                        aria-label={`Open ${item.label} graph`}
-                        title={`Open ${item.label} graph`}
-                        className="absolute inset-0 cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      />
-                    ) : null}
-                  </div>
+                    </span>
+                  </>
+                );
+                if (!interactive) {
+                  return (
+                    <div
+                      key={item.label}
+                      className="flex min-w-0 items-baseline justify-between gap-4 px-2 py-1 text-[0.8125rem]"
+                    >
+                      {content}
+                    </div>
+                  );
+                }
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={(event) =>
+                      onSelectStat?.(item, event.currentTarget)
+                    }
+                    title={`Open ${item.label} graph`}
+                    className="group flex min-h-11 w-full min-w-0 cursor-pointer items-baseline justify-between gap-4 rounded-lg px-2 py-2 text-left text-[0.8125rem] transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0 sm:py-1"
+                  >
+                    {content}
+                    <span className="sr-only">Open {item.label} graph</span>
+                  </button>
                 );
               })}
-            </dl>
+            </div>
           </section>
         );
       })}

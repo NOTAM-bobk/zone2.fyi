@@ -775,6 +775,7 @@ export function toPublicActivityDetail(
     fatigue: limited ? null : fatigue,
     carbsUsedGrams: limited ? null : carbsUsedGrams,
     carbsIngestedGrams: limited ? null : carbsIngestedGrams,
+    pairedEventId: limited ? null : asId(raw.paired_event_id),
     variabilityIndex: asPositive(raw.icu_variability_index),
     ftpWatts: asPositive(raw.icu_ftp),
     joules: asNonNegative(raw.icu_joules),

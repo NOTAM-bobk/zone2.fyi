@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Check,
   ChevronRight,
   HeartPulse,
+  Link2,
   ListChecks,
   LoaderCircle,
   Pencil,
   Plus,
   RefreshCw,
   StickyNote,
+  Unlink,
   X,
 } from "lucide-react";
 import { ComplianceBadge } from "@/components/calendar/compliance-badge";
@@ -33,10 +35,16 @@ import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
   formatDayLong,
+  formatDayShort,
   formatEventCategory,
   getEventTimeLabel,
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
+import {
+  getEventActivityCandidates,
+  type EventActivityCandidate,
+} from "@/lib/event-links";
+import { getActivityDateKey } from "@/lib/calendar";
 import type { DayMetrics } from "@/lib/day-metrics";
 import {
   GOOGLE_TASK_EVENT_CATEGORY,
@@ -293,6 +301,10 @@ function SheetEventCard({
   event,
   unitSystem,
   compliance,
+  linkedActivity = null,
+  manualLinked = false,
+  linkableActivities,
+  onSetActivityLink,
   onEdit,
   onCompleteTask,
   onEditTask,
@@ -301,17 +313,32 @@ function SheetEventCard({
   event: CalendarEventSummary;
   unitSystem: UnitSystem;
   compliance?: EventCompliance;
+  linkedActivity?: ActivitySummary | null;
+  manualLinked?: boolean;
+  linkableActivities?: readonly ActivitySummary[];
+  onSetActivityLink?: (activity: ActivitySummary | null) => void;
   onEdit?: () => void;
   onCompleteTask?: () => void;
   onEditTask?: () => void;
   taskBusy?: boolean;
 }) {
+  const [pickerOpen, setPickerOpen] = useState(false);
   const isNote = event.category === "NOTE";
   const isExternal = isExternalCalendarCategory(event.category);
   const group = getSportGroup(event.type);
   const time = getEventTimeLabel(event.startDateLocal);
   const complianceForEvent =
     compliance && isComplianceEvent(event) ? compliance : undefined;
+  const canLinkActivity = Boolean(onSetActivityLink);
+  const candidates = useMemo<EventActivityCandidate[]>(
+    () =>
+      pickerOpen && linkableActivities
+        ? getEventActivityCandidates(event, linkableActivities, {
+            excludeActivityId: linkedActivity?.id ?? null,
+          })
+        : [],
+    [event, linkedActivity?.id, linkableActivities, pickerOpen],
+  );
   const targets: string[] = [];
   if (event.plannedTimeSeconds !== null) {
     targets.push(formatDurationShort(event.plannedTimeSeconds));
@@ -398,6 +425,113 @@ function SheetEventCard({
         </div>
       ) : null}
 
+      {!isNote && !isExternal && (linkedActivity || canLinkActivity) ? (
+        <div className="mt-3 rounded-xl border border-outline bg-surface-muted/50 p-3">
+          {linkedActivity ? (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-xs">
+              <Link2 aria-hidden="true" className="size-3.5 shrink-0 text-muted" />
+              <span className="text-muted">
+                {manualLinked ? "Linked to" : "Matched to"}
+              </span>
+              <Link
+                href={`/activities/${encodeURIComponent(linkedActivity.id)}`}
+                className="min-w-0 break-words font-semibold text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {linkedActivity.name}
+              </Link>
+              {canLinkActivity ? (
+                <div className="ml-auto flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen((open) => !open)}
+                    aria-expanded={pickerOpen}
+                    className="inline-flex h-10 items-center rounded-lg border border-outline-strong bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
+                  >
+                    Change
+                  </button>
+                  {manualLinked ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPickerOpen(false);
+                        onSetActivityLink?.(null);
+                      }}
+                      className="inline-flex h-10 items-center gap-1 rounded-lg border border-outline-strong bg-surface px-2.5 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
+                    >
+                      <Unlink aria-hidden="true" className="size-3.5" />
+                      Unlink
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPickerOpen((open) => !open)}
+              aria-expanded={pickerOpen}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-outline-strong bg-surface px-3 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
+            >
+              <Link2 aria-hidden="true" className="size-3.5" />
+              {pickerOpen ? "Close activity picker" : "Link an activity"}
+            </button>
+          )}
+
+          {pickerOpen && canLinkActivity ? (
+            <div className="mt-2.5">
+              <p className="text-[0.68rem] leading-relaxed text-muted">
+                Pick an activity within 7 days of this event.
+              </p>
+              {candidates.length > 0 ? (
+                <ul className="mt-2 max-h-60 space-y-1 overflow-y-auto">
+                  {candidates.map(({ activity }) => {
+                    const day = getActivityDateKey(activity);
+                    const metaBits = [
+                      day ? formatDayShort(day) : null,
+                      activity.movingTimeSeconds !== null
+                        ? formatDurationShort(activity.movingTimeSeconds)
+                        : null,
+                      activity.trainingLoad !== null
+                        ? `${Math.round(activity.trainingLoad)} load`
+                        : null,
+                    ].filter(Boolean);
+                    return (
+                      <li key={activity.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPickerOpen(false);
+                            onSetActivityLink?.(activity);
+                          }}
+                          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate font-semibold text-on-surface">
+                              {activity.name}
+                            </span>
+                            <span className="tnum block truncate text-muted">
+                              {metaBits.join(" · ")}
+                            </span>
+                          </span>
+                          <ChevronRight
+                            aria-hidden="true"
+                            className="size-3.5 shrink-0 text-muted"
+                          />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="mt-2 text-xs text-muted">
+                  No activities were found within 7 days of this event.
+                </p>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {event.category === GOOGLE_TASK_EVENT_CATEGORY &&
       (onCompleteTask || onEditTask) ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -464,6 +598,10 @@ export function DaySheet({
   metrics,
   showWellness = true,
   complianceByEvent,
+  linkedActivityByEvent,
+  manualLinkByEvent,
+  linkableActivities,
+  onSetEventActivityLink,
   forecastActivityIds,
   onClose,
   onEditEvent,
@@ -479,6 +617,13 @@ export function DaySheet({
   metrics?: DayMetrics | null;
   showWellness?: boolean;
   complianceByEvent?: ReadonlyMap<string, EventCompliance>;
+  linkedActivityByEvent?: ReadonlyMap<string, ActivitySummary>;
+  manualLinkByEvent?: ReadonlyMap<string, ActivitySummary>;
+  linkableActivities?: readonly ActivitySummary[];
+  onSetEventActivityLink?: (
+    event: CalendarEventSummary,
+    activity: ActivitySummary | null,
+  ) => void;
   /** Newest activity ids to find a forecast place. Undefined hides forecast. */
   forecastActivityIds?: readonly string[];
   onClose: () => void;
@@ -699,6 +844,21 @@ export function DaySheet({
                           event={event}
                           unitSystem={unitSystem}
                           compliance={complianceByEvent?.get(event.id)}
+                          linkedActivity={
+                            manualLinkByEvent?.get(event.id) ??
+                            linkedActivityByEvent?.get(event.id) ??
+                            null
+                          }
+                          manualLinked={manualLinkByEvent?.has(event.id) ?? false}
+                          linkableActivities={linkableActivities}
+                          onSetActivityLink={
+                            onSetEventActivityLink &&
+                            isComplianceEvent(event) &&
+                            !event.fromCoach
+                              ? (activity) =>
+                                  onSetEventActivityLink(event, activity)
+                              : undefined
+                          }
                           onEdit={
                             onEditEvent && isManageableEvent(event)
                               ? () => onEditEvent(event)

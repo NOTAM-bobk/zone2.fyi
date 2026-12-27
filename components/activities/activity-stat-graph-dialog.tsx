@@ -1,7 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, type MouseEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent,
+  type RefObject,
+} from "react";
 import {
   CartesianGrid,
   Line,
@@ -206,6 +215,7 @@ export function ActivityStatGraphDialog({
   onRetry,
   rangeDays,
   onRangeChange,
+  returnFocusRef,
   unitSystem,
   group,
   onClose,
@@ -221,12 +231,15 @@ export function ActivityStatGraphDialog({
   onRetry: () => void;
   rangeDays: TrendWindowDays;
   onRangeChange: (days: TrendWindowDays) => void;
+  /** Stat button to focus again when the dialog closes. */
+  returnFocusRef?: RefObject<HTMLElement | null>;
   unitSystem: UnitSystem;
   group: SportGroupId;
   onClose: () => void;
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const descriptionId = useId();
   const rangeLabelId = useId();
@@ -234,14 +247,62 @@ export function ActivityStatGraphDialog({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    const returnTarget =
+      returnFocusRef?.current ??
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
     if (!dialog.open) dialog.showModal();
+    closeButtonRef.current?.focus();
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
     return () => {
       if (dialog.open) dialog.close();
       document.documentElement.style.overflow = previousOverflow;
+      if (returnTarget && returnTarget.isConnected) returnTarget.focus();
     };
-  }, []);
+  }, [returnFocusRef]);
+
+  // Keep Tab and Shift+Tab inside the modal dialog. Native <dialog> already
+  // makes the page inert; wrapping at the edges makes the cycle predictable.
+  function handleDialogKeyDown(
+    event: ReactKeyboardEvent<HTMLDialogElement>,
+  ) {
+    if (event.key !== "Tab") return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const focusables = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => {
+      if (
+        element instanceof HTMLInputElement &&
+        element.type === "radio" &&
+        !element.checked
+      ) {
+        return false;
+      }
+      return element.getClientRects().length > 0;
+    });
+    if (focusables.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (!first || !last) return;
+    const active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || !dialog.contains(active)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (active === last || !dialog.contains(active)) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
 
   const primaryPoints = useMemo(
     () =>
@@ -295,6 +356,7 @@ export function ActivityStatGraphDialog({
   const xDomain: [number, number] = [minTime - pad, maxTime + pad];
 
   const description = describeTrend(statLabel, primaryPoints);
+  const reverseRows = useMemo(() => [...rows].reverse(), [rows]);
 
   function openTrendActivity(row: TrendRow) {
     if (row.isCurrent) return;
@@ -306,8 +368,10 @@ export function ActivityStatGraphDialog({
     <dialog
       ref={dialogRef}
       className="sheet-dialog"
+      aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
+      onKeyDown={handleDialogKeyDown}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -336,10 +400,11 @@ export function ActivityStatGraphDialog({
               </p>
             </div>
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
               aria-label="Close stat graph"
-              className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-10"
             >
               <X aria-hidden="true" className="size-5" />
             </button>
@@ -376,7 +441,7 @@ export function ActivityStatGraphDialog({
                 <button
                   type="button"
                   onClick={onRetry}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-current/30 px-3 text-xs font-semibold transition-colors hover:bg-error-container/60"
+                  className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-current/30 px-3 text-xs font-semibold transition-colors hover:bg-error-container/60 sm:h-9"
                 >
                   <RefreshCw aria-hidden="true" className="size-3.5" />
                   Try again
@@ -539,6 +604,73 @@ export function ActivityStatGraphDialog({
                     <span>Only one activity has this value in the range.</span>
                   ) : null}
                 </div>
+
+                {rows.length > 0 ? (
+                  <details className="mt-4 rounded-xl border border-outline bg-surface-muted/40">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                      <span>Activities in this range</span>
+                      <span className="tnum text-muted">{rows.length}</span>
+                    </summary>
+                    <ul className="max-h-64 space-y-0.5 overflow-y-auto border-t border-outline p-1">
+                      {reverseRows.map((row) => {
+                        const primaryValue =
+                          row.primary !== null
+                            ? formatTrendValue(
+                                primaryMetric,
+                                row.primary,
+                                unitSystem,
+                                group,
+                              )
+                            : null;
+                        const secondaryValue =
+                          row.secondary !== null && secondaryMetric
+                            ? formatTrendValue(
+                                secondaryMetric,
+                                row.secondary,
+                                unitSystem,
+                                group,
+                              )
+                            : null;
+                        const values = [primaryValue, secondaryValue]
+                          .filter(Boolean)
+                          .join(" · ");
+                        const rowText = (
+                          <>
+                            <span className="min-w-0">
+                              <span className="block truncate text-xs font-medium text-on-surface">
+                                {row.activityName}
+                              </span>
+                              <span className="block text-[0.68rem] text-muted">
+                                {formatDayShort(row.dateKey, true)}
+                                {row.isCurrent ? " · This activity" : ""}
+                              </span>
+                            </span>
+                            <span className="tnum shrink-0 text-right text-xs text-on-surface">
+                              {values}
+                            </span>
+                          </>
+                        );
+                        return (
+                          <li key={row.activityId}>
+                            {row.isCurrent ? (
+                              <div className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2.5 py-1.5">
+                                {rowText}
+                              </div>
+                            ) : (
+                              <Link
+                                href={`/activities/${encodeURIComponent(row.activityId)}`}
+                                onClick={onClose}
+                                className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              >
+                                {rowText}
+                              </Link>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </details>
+                ) : null}
               </>
             )}
           </div>

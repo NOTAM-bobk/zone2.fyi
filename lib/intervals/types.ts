@@ -187,6 +187,8 @@ export type ActivityDetail = {
   carbsUsedGrams: number | null;
   /** Carbs eaten ("CHO In"), grams. */
   carbsIngestedGrams: number | null;
+  /** Calendar event paired to this activity by intervals.icu, when present. */
+  pairedEventId?: string | null;
   variabilityIndex: number | null;
   ftpWatts: number | null;
   joules: number | null;

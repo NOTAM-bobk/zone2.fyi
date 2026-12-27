@@ -54,6 +54,7 @@ const DETAIL_KEYS = [
   "fatigue",
   "carbsUsedGrams",
   "carbsIngestedGrams",
+  "pairedEventId",
   "variabilityIndex",
   "ftpWatts",
   "joules",

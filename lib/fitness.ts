@@ -15,9 +15,15 @@ import {
   formatMonthShortYear,
   formatMonthYear,
 } from "@/lib/calendar-format";
-import { getActivityDateKey, type DateRange } from "@/lib/calendar";
+import {
+  getActivityDateKey,
+  getEventCoveredDays,
+  isWorkoutEvent,
+  type DateRange,
+} from "@/lib/calendar";
 import type {
   ActivitySummary,
+  CalendarEventSummary,
   ActivityZoneBucket,
   ActivityZoneKind,
   ActivityZonePaceUnit,
@@ -491,6 +497,143 @@ export function formatVolumeAxisTick(
     return String(Math.round(converted));
   }
   return integerFormat.format(Math.round(value));
+}
+
+/* -------------------------------------------------------------------------- */
+/* Weekly load target                                                         */
+/* -------------------------------------------------------------------------- */
+
+export type WeeklyLoadTarget = {
+  weekStart: DateKey;
+  weekEnd: DateKey;
+  /** Sum of planned load from calendar workouts and races in the week. */
+  plannedLoad: number;
+  plannedCount: number;
+};
+
+/**
+ * Sum planned load from calendar workouts and races by week. A multi-day
+ * event counts once in every week it covers. Events without a load target
+ * are skipped.
+ */
+export function buildWeeklyLoadTargets(
+  events: readonly CalendarEventSummary[],
+  weekStartsOn: 0 | 1,
+  range?: DateRange,
+): Map<DateKey, WeeklyLoadTarget> {
+  const targets = new Map<DateKey, WeeklyLoadTarget>();
+  for (const event of events) {
+    if (!isWorkoutEvent(event)) continue;
+    const plannedLoad = event.plannedLoad;
+    if (plannedLoad === null || !(plannedLoad > 0)) continue;
+
+    const weeks = new Set<DateKey>();
+    for (const day of getEventCoveredDays(event)) {
+      weeks.add(startOfWeekKey(day, weekStartsOn));
+    }
+    for (const weekStart of weeks) {
+      const weekEnd = addDays(weekStart, 6);
+      if (range && (weekEnd < range.from || weekStart > range.to)) continue;
+      const existing = targets.get(weekStart);
+      if (existing) {
+        existing.plannedLoad += plannedLoad;
+        existing.plannedCount += 1;
+      } else {
+        targets.set(weekStart, {
+          weekStart,
+          weekEnd,
+          plannedLoad,
+          plannedCount: 1,
+        });
+      }
+    }
+  }
+  for (const target of targets.values()) {
+    target.plannedLoad = round1(target.plannedLoad);
+  }
+  return targets;
+}
+
+export type WeeklyLoadTone = "none" | "met" | "on-track" | "behind";
+
+export type WeeklyLoadProgress = {
+  weekStart: DateKey;
+  weekEnd: DateKey;
+  /** Null when no event in the week has a load target. */
+  plannedLoad: number | null;
+  plannedCount: number;
+  /** Planned load for the part of the week that is already due. */
+  dueLoad: number | null;
+  actualLoad: number;
+  percent: number | null;
+  tone: WeeklyLoadTone;
+};
+
+/**
+ * Compare completed training load with the planned load for one week. The
+ * week is on track when actual load matches the plans that are already due,
+ * and met once it reaches the full week target.
+ */
+export function buildWeeklyLoadProgress(
+  events: readonly CalendarEventSummary[],
+  activities: readonly ActivitySummary[],
+  weekStart: DateKey,
+  todayKey: DateKey,
+  weekStartsOn: 0 | 1,
+): WeeklyLoadProgress {
+  const weekEnd = addDays(weekStart, 6);
+  let plannedLoad = 0;
+  let plannedCount = 0;
+  let dueLoad = 0;
+  for (const event of events) {
+    if (!isWorkoutEvent(event)) continue;
+    const load = event.plannedLoad;
+    if (load === null || !(load > 0)) continue;
+    const days = getEventCoveredDays(event).filter(
+      (day) => startOfWeekKey(day, weekStartsOn) === weekStart,
+    );
+    if (days.length === 0) continue;
+    plannedLoad += load;
+    plannedCount += 1;
+    // Events today are not overdue yet; they become due the next day.
+    if (todayKey > weekEnd || days.some((day) => day < todayKey)) {
+      dueLoad += load;
+    }
+  }
+
+  let actualLoad = 0;
+  for (const activity of activities) {
+    if (activity.limited) continue;
+    const day = getActivityDateKey(activity);
+    if (!day || day < weekStart || day > weekEnd) continue;
+    actualLoad += activity.trainingLoad ?? 0;
+  }
+  actualLoad = round1(actualLoad);
+
+  const hasTarget = plannedCount > 0 && plannedLoad > 0;
+  const target = hasTarget ? round1(plannedLoad) : null;
+  const due = hasTarget ? round1(dueLoad) : null;
+  const percent =
+    target !== null ? Math.round((actualLoad / target) * 100) : null;
+
+  let tone: WeeklyLoadTone = "none";
+  if (target !== null) {
+    if (actualLoad >= target) tone = "met";
+    else if (due === null || due <= 0 || actualLoad >= due * 0.8) {
+      tone = "on-track";
+    } else tone = "behind";
+  }
+
+  return {
+    weekStart,
+    weekEnd,
+    plannedLoad: target,
+    plannedCount,
+    dueLoad: due,
+    actualLoad,
+    percent,
+    tone,
+  };
 }
 
 /* -------------------------------------------------------------------------- */

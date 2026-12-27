@@ -3,6 +3,8 @@ import {
   aggregateZoneSets,
   buildPmcSeries,
   buildVolumeSeries,
+  buildWeeklyLoadProgress,
+  buildWeeklyLoadTargets,
   buildWorkloadRatioSeries,
   describeForm,
   describeRampRate,
@@ -20,6 +22,7 @@ import { dateKeyToUtcMs } from "@/lib/date-keys";
 import type {
   ActivitySummary,
   ActivityZoneSummary,
+  CalendarEventSummary,
   WellnessDay,
 } from "@/lib/intervals/types";
 
@@ -685,5 +688,149 @@ describe("aggregateZoneSets", () => {
     expect(
       aggregateZoneSets(summaries, { from: "2026-01-01", to: "2026-01-31" }),
     ).toEqual([]);
+  });
+});
+
+function event(
+  id: string,
+  date: string,
+  patch: Partial<CalendarEventSummary> = {},
+): CalendarEventSummary {
+  return {
+    id,
+    startDateLocal: `${date}T07:00:00`,
+    endDateLocal: null,
+    category: "WORKOUT",
+    type: "Run",
+    name: id,
+    description: null,
+    plannedTimeSeconds: 3600,
+    plannedDistanceMeters: 10000,
+    plannedLoad: 50,
+    ...patch,
+  };
+}
+
+describe("weekly load targets", () => {
+  it("sums planned load by week and counts a multi-day race once per week", () => {
+    const targets = buildWeeklyLoadTargets(
+      [
+        event("e1", "2026-12-16", { plannedLoad: 50 }),
+        event("e2", "2026-12-18", { plannedLoad: 30 }),
+        event("note", "2026-12-17", { category: "NOTE", plannedLoad: 100 }),
+        event("empty", "2026-12-19", { plannedLoad: null }),
+        event("race", "2026-12-20", {
+          category: "RACE_A",
+          endDateLocal: "2026-12-23T00:00:00",
+          plannedLoad: 20,
+        }),
+      ],
+      1,
+    );
+    expect(targets.get("2026-12-14")).toEqual({
+      weekStart: "2026-12-14",
+      weekEnd: "2026-12-20",
+      plannedLoad: 100,
+      plannedCount: 3,
+    });
+    expect(targets.get("2026-12-21")).toEqual({
+      weekStart: "2026-12-21",
+      weekEnd: "2026-12-27",
+      plannedLoad: 20,
+      plannedCount: 1,
+    });
+  });
+
+  it("ignores weeks outside an optional range", () => {
+    const targets = buildWeeklyLoadTargets(
+      [
+        event("e1", "2026-12-16", { plannedLoad: 50 }),
+        event("e2", "2026-12-23", { plannedLoad: 40 }),
+      ],
+      1,
+      { from: "2026-12-14", to: "2026-12-20" },
+    );
+    expect([...targets.keys()]).toEqual(["2026-12-14"]);
+  });
+
+  it("compares actual load with the target and the plans already due", () => {
+    const events = [
+      event("e1", "2026-12-16", { plannedLoad: 50 }),
+      event("e2", "2026-12-18", { plannedLoad: 50 }),
+    ];
+    const onTrack = buildWeeklyLoadProgress(
+      events,
+      [
+        activity("a1", "2026-12-15", "Run", { trainingLoad: 45 }),
+        activity("a2", "2026-12-17", "Run", { trainingLoad: 10 }),
+        activity("limited", "2026-12-17", "Run", {
+          trainingLoad: 100,
+          limited: true,
+        }),
+      ],
+      "2026-12-14",
+      "2026-12-17",
+      1,
+    );
+    expect(onTrack).toMatchObject({
+      plannedLoad: 100,
+      plannedCount: 2,
+      dueLoad: 50,
+      actualLoad: 55,
+      percent: 55,
+      tone: "on-track",
+    });
+
+    const behind = buildWeeklyLoadProgress(
+      events,
+      [activity("a1", "2026-12-15", "Run", { trainingLoad: 20 })],
+      "2026-12-14",
+      "2026-12-17",
+      1,
+    );
+    expect(behind.tone).toBe("behind");
+
+    const met = buildWeeklyLoadProgress(
+      events,
+      [activity("a1", "2026-12-15", "Run", { trainingLoad: 100 })],
+      "2026-12-14",
+      "2026-12-17",
+      1,
+    );
+    expect(met.tone).toBe("met");
+    expect(met.percent).toBe(100);
+  });
+
+  it("reports no target when no event has planned load", () => {
+    const progress = buildWeeklyLoadProgress(
+      [event("note", "2026-12-16", { category: "NOTE" })],
+      [],
+      "2026-12-14",
+      "2026-12-17",
+      1,
+    );
+    expect(progress).toMatchObject({
+      plannedLoad: null,
+      plannedCount: 0,
+      percent: null,
+      tone: "none",
+    });
+  });
+
+  it("sets next week's target before any of it is due", () => {
+    const progress = buildWeeklyLoadProgress(
+      [event("e1", "2026-12-23", { plannedLoad: 60 })],
+      [],
+      "2026-12-21",
+      "2026-12-17",
+      1,
+    );
+    expect(progress).toMatchObject({
+      plannedLoad: 60,
+      plannedCount: 1,
+      dueLoad: 0,
+      actualLoad: 0,
+      tone: "on-track",
+    });
   });
 });
