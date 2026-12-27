@@ -49,7 +49,7 @@ export function ActivityIntervalStrip({
     <div
       role="group"
       aria-label="Intervals"
-      className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]"
+      className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]"
     >
       {visible.map((interval, index) => {
         const time = formatIntervalTime(intervalSeconds(interval));
@@ -68,7 +68,7 @@ export function ActivityIntervalStrip({
             aria-pressed={selected}
             title={getIntervalName(interval, index)}
             className={cn(
-              "tnum inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] transition-colors",
+              "tnum inline-flex h-8 shrink-0 items-center gap-2 rounded-full border px-4 text-sm transition-colors",
               selected
                 ? "border-on-surface/25 bg-surface-container text-on-surface"
                 : "border-outline text-on-surface hover:bg-surface-container",
@@ -93,7 +93,7 @@ export function ActivityIntervalStrip({
         <button
           type="button"
           onClick={onShowAll}
-          className="inline-flex h-8 shrink-0 items-center rounded-full px-3 text-[0.8125rem] font-medium text-muted transition-colors hover:bg-surface-container hover:text-on-surface"
+          className="inline-flex h-8 shrink-0 items-center rounded-full px-4 text-sm font-medium text-muted transition-colors hover:bg-surface-container hover:text-on-surface"
         >
           +{hidden} more
         </button>

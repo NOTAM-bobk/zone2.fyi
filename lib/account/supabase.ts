@@ -214,6 +214,41 @@ function toStoredAccount(row: AccountRow | null | undefined): StoredAccount | nu
   };
 }
 
+/**
+ * Profile-only lookup by account ID for server features that act for an
+ * account without its browser session (the public API and OAuth). Selects
+ * only public profile fields, never the password hash.
+ */
+export async function getAccountInfoById(
+  id: string,
+): Promise<{
+  id: string;
+  email: string;
+  publicId: string;
+  displayName: string;
+  namePublic: boolean;
+} | null> {
+  const rows = await rest<AccountRow[]>("mytempo_accounts", {
+    query: {
+      select: "id,email,public_id,display_name,name_is_public",
+      id: `eq.${id}`,
+      limit: "1",
+    },
+  });
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row || typeof row.id !== "string") return null;
+  const email = asString(row.email, 254);
+  const publicId = asString(row.public_id, 20);
+  if (!email || !PUBLIC_ID_PATTERN.test(publicId)) return null;
+  return {
+    id: row.id,
+    email,
+    publicId,
+    displayName: asString(row.display_name, DISPLAY_NAME_MAX),
+    namePublic: row.name_is_public === true,
+  };
+}
+
 export function toPublicAccount(account: StoredAccount): PublicAccount {
   return {
     publicId: account.publicId,

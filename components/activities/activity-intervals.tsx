@@ -67,34 +67,34 @@ export function ActivityIntervals({
         </caption>
         <thead>
           <tr className="bg-surface-container/60 text-xs font-medium text-muted">
-            <th scope="col" className="w-14 px-4 py-3">
+            <th scope="col" className="w-14 px-4 py-2">
               #
             </th>
-            <th scope="col" className="px-3 py-3">
+            <th scope="col" className="px-4 py-2">
               Interval
             </th>
             {hasDuration ? (
-              <th scope="col" className="px-3 py-3 text-right">
+              <th scope="col" className="px-4 py-2 text-right">
                 Time
               </th>
             ) : null}
             {hasDistance ? (
-              <th scope="col" className="px-3 py-3 text-right">
+              <th scope="col" className="px-4 py-2 text-right">
                 Distance
               </th>
             ) : null}
             {hasSpeed ? (
-              <th scope="col" className="px-3 py-3 text-right">
+              <th scope="col" className="px-4 py-2 text-right">
                 {speedLabel}
               </th>
             ) : null}
             {hasPower ? (
-              <th scope="col" className="px-3 py-3 text-right">
+              <th scope="col" className="px-4 py-2 text-right">
                 Power
               </th>
             ) : null}
             {hasHeartRate ? (
-              <th scope="col" className="px-3 py-3 pr-4 text-right">
+              <th scope="col" className="px-4 py-2 text-right">
                 HR
               </th>
             ) : null}
@@ -123,7 +123,7 @@ export function ActivityIntervals({
                     : "cursor-pointer hover:bg-surface-muted/45",
                 )}
               >
-                <th scope="row" className="px-4 py-3 align-middle">
+                <th scope="row" className="px-4 py-2 align-middle">
                   <button
                     type="button"
                     onClick={(event) => {
@@ -133,7 +133,7 @@ export function ActivityIntervals({
                     aria-pressed={selected}
                     aria-label={`${selected ? "Clear highlight for" : "Highlight"} interval ${index + 1}: ${name}`}
                     className={cn(
-                      "tnum relative grid size-7 place-items-center rounded-full border text-xs font-semibold transition-colors after:absolute after:-inset-2 after:content-['']",
+                      "tnum relative grid size-8 place-items-center rounded-full border text-xs font-semibold transition-colors after:absolute after:-inset-2 after:content-['']",
                       selected
                         ? "border-transparent bg-primary text-on-primary"
                         : "border-outline text-muted hover:border-outline-strong hover:text-on-surface",
@@ -142,11 +142,11 @@ export function ActivityIntervals({
                     {index + 1}
                   </button>
                 </th>
-                <td className="px-3 py-3 align-middle">
+                <td className="px-4 py-2 align-middle">
                   <span className="block font-semibold leading-snug text-on-surface">
                     {name}
                   </span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.68rem] text-muted">
+                  <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
                     {showType ? <span>{typeLabel}</span> : null}
                     {selected ? (
                       <span className="font-semibold text-primary">
@@ -156,31 +156,31 @@ export function ActivityIntervals({
                   </span>
                 </td>
                 {hasDuration ? (
-                  <td className="tnum px-3 py-3 text-right align-middle font-medium text-on-surface">
+                  <td className="tnum px-4 py-2 text-right align-middle font-medium text-on-surface">
                     {duration !== null ? formatDuration(duration) : "—"}
                   </td>
                 ) : null}
                 {hasDistance ? (
-                  <td className="tnum px-3 py-3 text-right align-middle font-medium text-on-surface">
+                  <td className="tnum px-4 py-2 text-right align-middle font-medium text-on-surface">
                     {interval.distanceMeters !== null
                       ? formatDistanceShort(interval.distanceMeters, unitSystem)
                       : "—"}
                   </td>
                 ) : null}
                 {hasSpeed ? (
-                  <td className="tnum px-3 py-3 text-right align-middle font-medium text-on-surface">
+                  <td className="tnum px-4 py-2 text-right align-middle font-medium text-on-surface">
                     {speed ?? "—"}
                   </td>
                 ) : null}
                 {hasPower ? (
-                  <td className="tnum px-3 py-3 text-right align-middle font-medium text-on-surface">
+                  <td className="tnum px-4 py-2 text-right align-middle font-medium text-on-surface">
                     {interval.averageWatts !== null
                       ? `${Math.round(interval.averageWatts)} W`
                       : "—"}
                   </td>
                 ) : null}
                 {hasHeartRate ? (
-                  <td className="tnum px-3 py-3 pr-4 text-right align-middle font-medium text-on-surface">
+                  <td className="tnum px-4 py-2 text-right align-middle font-medium text-on-surface">
                     {interval.averageHeartRate !== null
                       ? `${Math.round(interval.averageHeartRate)} bpm`
                       : "—"}

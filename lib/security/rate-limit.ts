@@ -196,6 +196,27 @@ export const billingReadLimiter = new SlidingWindowRateLimiter(30, 60_000);
 /** Checkout and billing portal sessions, per account: 10 per minute. */
 export const billingWriteLimiter = new SlidingWindowRateLimiter(10, 60_000);
 
+/** Public API requests, per token: 120 per minute. */
+export const publicApiRateLimiter = new SlidingWindowRateLimiter(120, 60_000);
+
+/** Public API requests before a token resolves (bad or missing tokens), per IP. */
+export const publicApiAuthLimiter = new SlidingWindowRateLimiter(
+  300,
+  60_000,
+);
+
+/** OAuth app registration, per client IP: 10 per 10 minutes. */
+export const oauthRegisterLimiter = new SlidingWindowRateLimiter(
+  10,
+  10 * 60_000,
+);
+
+/** OAuth authorize, token, and revoke requests, per client IP: 60 per minute. */
+export const oauthFlowLimiter = new SlidingWindowRateLimiter(60, 60_000);
+
+/** API key and connected app changes in Settings, per account: 30 per minute. */
+export const apiKeyManageLimiter = new SlidingWindowRateLimiter(30, 60_000);
+
 /** Update checks, per session: 30 per minute. */
 export const appUpdateCheckLimiter = new SlidingWindowRateLimiter(
   30,

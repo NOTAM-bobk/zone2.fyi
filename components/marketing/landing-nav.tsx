@@ -196,6 +196,9 @@ export function LandingNav() {
           <Link href="/compare" className="lp-nav-link">
             Compare
           </Link>
+          <Link href="/developers" className="lp-nav-link">
+            Developers
+          </Link>
           <a href="#privacy" className="lp-nav-link">
             Privacy
           </a>
@@ -244,6 +247,9 @@ export function LandingNav() {
             </Link>
             <Link href="/compare" onClick={closeMenu} className="lp-mobile-link">
               Compare
+            </Link>
+            <Link href="/developers" onClick={closeMenu} className="lp-mobile-link">
+              Developers
             </Link>
             <a href="#privacy" onClick={closeMenu} className="lp-mobile-link">
               Privacy

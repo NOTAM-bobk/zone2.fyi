@@ -29,7 +29,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 0.8,
     },
-    ...["/features", "/integrations"].map((path) => ({
+    ...["/features", "/integrations", "/developers"].map((path) => ({
       url: `${SITE_URL}${path}`,
       lastModified: CONTENT_UPDATED,
       changeFrequency: "monthly" as const,
