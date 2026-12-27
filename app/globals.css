@@ -781,6 +781,30 @@
     stroke: var(--chart-route-highlight);
   }
 
+  .activity-route-colored-1 {
+    stroke: var(--zone-1);
+  }
+
+  .activity-route-colored-2 {
+    stroke: var(--zone-2);
+  }
+
+  .activity-route-colored-3 {
+    stroke: var(--zone-3);
+  }
+
+  .activity-route-colored-4 {
+    stroke: var(--zone-4);
+  }
+
+  .activity-route-colored-5 {
+    stroke: var(--zone-5);
+  }
+
+  .activity-route-colored-6 {
+    stroke: var(--zone-6);
+  }
+
   .activity-map-cursor {
     fill: var(--primary);
     stroke: var(--surface);

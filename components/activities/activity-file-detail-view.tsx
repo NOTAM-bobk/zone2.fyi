@@ -736,6 +736,7 @@ export function ActivityFileDetailView({ fileId }: { fileId: string }) {
                 streams={chartStreams}
                 cursorIndex={cursorIndex}
                 highlightRange={null}
+                unitSystem={unitSystem}
               />
             </section>
           ) : null}

@@ -22,6 +22,10 @@ import {
   Watch,
 } from "lucide-react";
 import { ActivityAllFields } from "@/components/activities/activity-all-fields";
+import {
+  ActivityClimbs,
+  type ClimbSelection,
+} from "@/components/activities/activity-climbs";
 import { ActivityStatGraphDialog } from "@/components/activities/activity-stat-graph-dialog";
 import type { ActivityChartFocusRequest } from "@/components/activities/activity-chart";
 import { ActivityIntervalStrip } from "@/components/activities/activity-interval-strip";
@@ -475,6 +479,9 @@ export function ActivityDetailView({
   const [selectedIntervalIndex, setSelectedIntervalIndex] = useState<
     number | null
   >(null);
+  const [selectedClimb, setSelectedClimb] = useState<ClimbSelection | null>(
+    null,
+  );
   const [cursorIndex, setCursorIndex] = useState<number | null>(null);
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const copyTimerRef = useRef<number | null>(null);
@@ -739,15 +746,17 @@ export function ActivityDetailView({
   const routePoints = useMemo(() => getRoutePoints(streams), [streams]);
   const hasRoute = routePoints.length >= 2;
   const hasStreams = hasStreamData(streams);
-  const highlightRange = useMemo(
-    () =>
-      selectedInterval && streams
-        ? resolveIntervalRange(selectedInterval, streams)
-        : null,
-    [selectedInterval, streams],
-  );
-  const highlightLabel =
-    selectedInterval && safeSelectedIndex !== null
+  const highlightRange = useMemo<[number, number] | null>(() => {
+    if (selectedClimb) {
+      return [selectedClimb.startIndex, selectedClimb.endIndex];
+    }
+    return selectedInterval && streams
+      ? resolveIntervalRange(selectedInterval, streams)
+      : null;
+  }, [selectedClimb, selectedInterval, streams]);
+  const highlightLabel = selectedClimb
+    ? `climb ${selectedClimb.index + 1}`
+    : selectedInterval && safeSelectedIndex !== null
       ? `interval ${safeSelectedIndex + 1}${
           getIntervalName(selectedInterval, safeSelectedIndex) ===
           `Interval ${safeSelectedIndex + 1}`
@@ -800,18 +809,28 @@ export function ActivityDetailView({
   }
 
   function handleSelectInterval(index: number) {
+    setSelectedClimb(null);
     setSelectedIntervalIndex((previous) =>
       previous === index ? null : index,
+    );
+  }
+
+  function handleSelectClimb(selection: ClimbSelection) {
+    setSelectedIntervalIndex(null);
+    setSelectedClimb((previous) =>
+      previous && previous.index === selection.index ? null : selection,
     );
   }
 
   function handleIntervalSourceChange(next: IntervalSource) {
     setIntervalSource(next);
     setSelectedIntervalIndex(null);
+    setSelectedClimb(null);
   }
 
   function handleClearHighlight() {
     setSelectedIntervalIndex(null);
+    setSelectedClimb(null);
   }
 
   function cancelScheduledEditSave() {
@@ -1996,6 +2015,15 @@ export function ActivityDetailView({
                       unitSystem={unitSystem}
                       streamsLoading={enabled && streamsQuery.isPending}
                     />
+                    {enabled && streams ? (
+                      <ActivityClimbs
+                        streams={streams}
+                        unitSystem={unitSystem}
+                        selectedIndex={selectedClimb?.index ?? null}
+                        onSelectClimb={handleSelectClimb}
+                        onClearHighlight={handleClearHighlight}
+                      />
+                    ) : null}
                     {enabled ? (
                       <ActivityZonesPace
                         zoneSets={detail.zoneSets}
@@ -2027,6 +2055,7 @@ export function ActivityDetailView({
                           streams={streams}
                           cursorIndex={cursorIndex}
                           highlightRange={highlightRange}
+                          unitSystem={unitSystem}
                         />
                       </section>
                     ) : null}

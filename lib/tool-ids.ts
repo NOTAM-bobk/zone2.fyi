@@ -4,7 +4,9 @@ export const TOOL_IDS = [
   "insta",
   "curves",
   "heatmap",
+  "tiles",
   "predictor",
+  "prognosis",
   "splits",
   "gear",
   "convert",
@@ -16,6 +18,7 @@ export const TOOL_IDS = [
   "track",
   "band",
   "calories",
+  "patterns",
 ] as const;
 
 export type ToolId = (typeof TOOL_IDS)[number];

@@ -34,7 +34,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   activities: "workouts sessions history runs rides upload fit tcx gpx manual",
   fitness: "wellness ctl atl tsb load fatigue form volume trends charts",
   recovery: "garmin sleep hrv resting heart rate steps readiness insights",
-  tools: "calculators zones curves predictor splits gear shoes bikes convert stamina age insta paces gap grade track band calories vdot",
+  tools: "calculators zones curves predictor splits gear shoes bikes convert stamina age insta paces gap grade track band calories vdot prognosis tiles patterns vo2max",
   progress: "xp rank badges quests achievements prs streak shop compliance radar",
   messages: "chat chats zone2 group intervals inbox",
   ai: "assistant coach chat plan builder",
@@ -120,6 +120,24 @@ const TOOL_ENTRIES: readonly SiteSearchEntry[] = [
     subtitle: "Route heatmap of your activities on the map.",
     href: "/tools?tool=heatmap",
     keywords: "heatmap map routes gps activity heat",
+    category: "Tool",
+  },
+  {
+    id: "tool-tiles",
+    title: "Tiles",
+    subtitle: "Geohash tiles your GPS routes have explored.",
+    href: "/tools?tool=tiles",
+    keywords: "tiles explorer geohash grid map explored square cluster",
+    category: "Tool",
+  },
+  {
+    id: "tool-prognosis",
+    title: "Prognosis",
+    subtitle:
+      "Effective VO2max, marathon shape, and shape-adjusted race prognosis.",
+    href: "/tools?tool=prognosis",
+    keywords:
+      "prognosis vo2max marathon shape race prediction riegel cameron steffny bock",
     category: "Tool",
   },
   {
@@ -216,6 +234,15 @@ const TOOL_ENTRIES: readonly SiteSearchEntry[] = [
     subtitle: "Estimate running calories from weight, pace, and hills.",
     href: "/tools?tool=calories",
     keywords: "calories kcal running burn energy weight met hills",
+    category: "Tool",
+  },
+  {
+    id: "tool-patterns",
+    title: "Patterns",
+    subtitle: "Compare your training by weekday, month, sport, and distance.",
+    href: "/tools?tool=patterns",
+    keywords:
+      "patterns box plot distribution histogram trend weekday month compare stats",
     category: "Tool",
   },
 ];

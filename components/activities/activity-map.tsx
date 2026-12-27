@@ -4,12 +4,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import "leaflet/dist/leaflet.css";
 import type {
   CircleMarker,
+  LayerGroup,
   Map as LeafletMap,
   Polyline,
 } from "leaflet";
-import { MapPin, RefreshCw, Route } from "lucide-react";
+import { ChevronDown, MapPin, Palette, RefreshCw, Route } from "lucide-react";
 import { getRoutePoints } from "@/lib/activity-analysis";
+import {
+  buildColoredRoute,
+  formatColoredRouteBucket,
+  hasRouteColorData,
+  ROUTE_COLOR_MODE_OPTIONS,
+  routeColorModeLabel,
+  type RouteColorMode,
+} from "@/lib/activity-route";
 import type { ActivityStreams } from "@/lib/intervals/types";
+import type { UnitSystem } from "@/lib/units";
 
 type MapStatus = "loading" | "ready" | "error";
 
@@ -18,25 +28,54 @@ const START_ICON_HTML =
 const FINISH_ICON_HTML =
   '<span class="activity-map-pin activity-map-pin-finish"><span class="activity-map-pin-pip"></span><span class="activity-map-pin-label">Finish</span></span>';
 
+const OVERLAY_SURFACE =
+  "bg-[color-mix(in_oklab,var(--surface)_88%,transparent)] shadow-panel backdrop-blur-md";
+
 export function ActivityMap({
   streams,
   cursorIndex,
   highlightRange,
+  unitSystem,
 }: {
   streams: ActivityStreams;
   cursorIndex: number | null;
   highlightRange: [number, number] | null;
+  unitSystem: UnitSystem;
 }) {
   const route = useMemo(() => getRoutePoints(streams), [streams]);
   const hasRoute = route.length >= 2;
   const [status, setStatus] = useState<MapStatus>("loading");
   const [retryKey, setRetryKey] = useState(0);
+  const [colorMode, setColorMode] = useState<RouteColorMode>("none");
+
+  const colorOptions = useMemo(
+    () =>
+      ROUTE_COLOR_MODE_OPTIONS.filter(
+        (option) =>
+          option.value === "none" ||
+          hasRouteColorData(streams, option.value, unitSystem),
+      ),
+    [streams, unitSystem],
+  );
+  const activeMode: RouteColorMode = colorOptions.some(
+    (option) => option.value === colorMode,
+  )
+    ? colorMode
+    : "none";
+  const colored = useMemo(
+    () =>
+      hasRoute && activeMode !== "none"
+        ? buildColoredRoute(streams, activeMode, unitSystem)
+        : null,
+    [activeMode, hasRoute, streams, unitSystem],
+  );
 
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const leafletRef = useRef<typeof import("leaflet") | null>(null);
   const routeCasingRef = useRef<Polyline | null>(null);
   const routeLineRef = useRef<Polyline | null>(null);
+  const coloredLayerRef = useRef<LayerGroup | null>(null);
   const highlightCasingRef = useRef<Polyline | null>(null);
   const highlightLineRef = useRef<Polyline | null>(null);
   const cursorMarkerRef = useRef<CircleMarker | null>(null);
@@ -78,6 +117,10 @@ export function ActivityMap({
           maxZoom: 19,
           className: "activity-map-tiles",
         }).addTo(map);
+
+        // Colored route segments live in their own layer above the basemap.
+        const coloredLayer = L.layerGroup().addTo(map);
+        coloredLayerRef.current = coloredLayer;
 
         // A soft casing under the route line lifts it off the muted basemap.
         const routeCasing = L.polyline(route, {
@@ -153,11 +196,40 @@ export function ActivityMap({
       leafletRef.current = null;
       routeCasingRef.current = null;
       routeLineRef.current = null;
+      coloredLayerRef.current = null;
       highlightCasingRef.current = null;
       highlightLineRef.current = null;
       cursorMarkerRef.current = null;
     };
   }, [hasRoute, retryKey, route]);
+
+  // Draw the colored track when a color mode is active and hide the plain line.
+  useEffect(() => {
+    if (status !== "ready") return;
+    const map = mapRef.current;
+    const L = leafletRef.current;
+    const layer = coloredLayerRef.current;
+    if (!map || !L || !layer) return;
+    layer.clearLayers();
+    const plain = colored === null;
+    routeCasingRef.current?.setStyle({ opacity: plain ? 0.92 : 0 });
+    routeLineRef.current?.setStyle({ opacity: plain ? 0.96 : 0 });
+    if (colored) {
+      for (const run of colored.runs) {
+        L.polyline(run.points, {
+          className: `activity-route-colored activity-route-colored-${run.bucket + 1}`,
+          weight: 4,
+          opacity: 0.96,
+          lineJoin: "round",
+          lineCap: "round",
+          interactive: false,
+        }).addTo(layer);
+      }
+      highlightCasingRef.current?.bringToFront();
+      highlightLineRef.current?.bringToFront();
+      cursorMarkerRef.current?.bringToFront();
+    }
+  }, [colored, status]);
 
   useEffect(() => {
     if (status !== "ready") return;
@@ -306,25 +378,99 @@ export function ActivityMap({
         className="h-[320px] w-full sm:h-[380px]"
       />
       {status === "ready" ? (
-        <div className="pointer-events-none absolute left-3 top-3 z-[500]">
-          <span className="inline-flex items-center gap-1.5 rounded-full /70 bg-[color-mix(in_oklab,var(--surface)_86%,transparent)] px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface shadow-panel backdrop-blur-md">
-            <Route
-              aria-hidden="true"
-              className="size-3.5 shrink-0 text-muted"
-              strokeWidth={1.8}
-            />
+        <>
+          <div className="pointer-events-none absolute left-3 top-3 z-[500]">
             <span
-              aria-hidden="true"
-              className="h-1 w-3.5 rounded-full"
-              style={{
-                background: hasHighlight
-                  ? "var(--chart-route-highlight)"
-                  : "var(--chart-route)",
-              }}
-            />
-            {hasHighlight ? "Highlighted interval" : "Route"}
-          </span>
-        </div>
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface ${OVERLAY_SURFACE}`}
+            >
+              <Route
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted"
+                strokeWidth={1.8}
+              />
+              <span
+                aria-hidden="true"
+                className="h-1 w-3.5 rounded-full"
+                style={{
+                  background: hasHighlight
+                    ? "var(--chart-route-highlight)"
+                    : colored
+                      ? "linear-gradient(90deg, var(--zone-1), var(--zone-3), var(--zone-6))"
+                      : "var(--chart-route)",
+                }}
+              />
+              {hasHighlight
+                ? "Highlighted segment"
+                : colored
+                  ? `Colored by ${routeColorModeLabel(colored.mode).toLowerCase()}`
+                  : "Route"}
+            </span>
+          </div>
+          <div className="absolute right-3 top-3 z-[500] flex max-w-[calc(100%-1.5rem)] flex-col items-end gap-2">
+            <label
+              className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[0.7rem] font-medium leading-none text-on-surface ${OVERLAY_SURFACE}`}
+            >
+              <Palette
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted"
+                strokeWidth={1.8}
+              />
+              <span className="sr-only">Color route by</span>
+              <span className="relative inline-flex items-center">
+                <select
+                  value={activeMode}
+                  onChange={(event) =>
+                    setColorMode(event.target.value as RouteColorMode)
+                  }
+                  aria-label="Color route by"
+                  className="cursor-pointer appearance-none rounded-sm bg-transparent pr-4 text-[0.7rem] font-medium text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {colorOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-0 size-3 text-muted"
+                />
+              </span>
+            </label>
+            {colored ? (
+              <div
+                className={`pointer-events-none rounded-xl border border-outline p-2.5 ${OVERLAY_SURFACE}`}
+              >
+                <p className="text-[0.65rem] font-semibold text-muted">
+                  {routeColorModeLabel(colored.mode)}
+                </p>
+                <ul className="mt-1.5 space-y-1">
+                  {colored.buckets.map((bucket) => (
+                    <li
+                      key={bucket.bucket}
+                      className="flex items-center gap-2 text-[0.68rem] leading-none text-on-surface"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-4 shrink-0 rounded-full"
+                        style={{
+                          background: `var(--zone-${bucket.bucket + 1})`,
+                        }}
+                      />
+                      <span className="tnum">
+                        {formatColoredRouteBucket(
+                          colored.mode,
+                          bucket,
+                          unitSystem,
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        </>
       ) : null}
       {status === "loading" ? (
         <div
@@ -362,8 +508,10 @@ export function ActivityMap({
         </div>
       ) : null}
       <p className="sr-only">
-        Route map with start and finish markers. The highlighted segment follows
-        the selected interval, and the cursor dot follows the chart cursor.
+        Route map with start and finish markers. Use the color menu to shade the
+        route by pace, heart rate, elevation, gradient, cadence, or power. The
+        highlighted segment follows the selected interval or climb, and the
+        cursor dot follows the chart cursor.
       </p>
     </div>
   );

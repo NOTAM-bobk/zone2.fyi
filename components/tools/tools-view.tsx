@@ -15,7 +15,9 @@ const TOOL_LABELS: Record<ToolId, string> = {
   insta: "Insta",
   curves: "Curves",
   heatmap: "Heatmap",
+  tiles: "Tiles",
   predictor: "Predictor",
+  prognosis: "Prognosis",
   splits: "Splits",
   gear: "Gear",
   convert: "Convert",
@@ -27,6 +29,7 @@ const TOOL_LABELS: Record<ToolId, string> = {
   track: "Track",
   band: "Pace band",
   calories: "Calories",
+  patterns: "Patterns",
 };
 
 const TOOL_OPTIONS = TOOL_IDS.map((value) => ({
@@ -86,8 +89,14 @@ const TOOL_PANELS: Record<ToolId, ComponentType<ToolPanelProps>> = {
   heatmap: lazyTool(() =>
     import("@/components/tools/heatmap-tool").then((mod) => mod.HeatmapTool),
   ),
+  tiles: lazyTool(() =>
+    import("@/components/tools/tiles-tool").then((mod) => mod.TilesTool),
+  ),
   predictor: lazyTool(() =>
     import("@/components/tools/race-predictor").then((mod) => mod.RacePredictor),
+  ),
+  prognosis: lazyTool(() =>
+    import("@/components/tools/prognosis-tool").then((mod) => mod.PrognosisTool),
   ),
   splits: lazyTool(() =>
     import("@/components/tools/splits-calculator").then(
@@ -129,6 +138,9 @@ const TOOL_PANELS: Record<ToolId, ComponentType<ToolPanelProps>> = {
     import("@/components/tools/calorie-calculator").then(
       (mod) => mod.CalorieCalculator,
     ),
+  ),
+  patterns: lazyTool(() =>
+    import("@/components/tools/pattern-tool").then((mod) => mod.PatternTool),
   ),
 };
 

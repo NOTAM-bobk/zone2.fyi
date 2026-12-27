@@ -748,6 +748,21 @@ export function demoActivityStreams(
   const longitude: (number | null)[] = [];
   const baseHr = detail.averageHeartRate ?? 140;
   const baseAlt = 410;
+  // Vary the route centre and loop by day so demo activities explore new
+  // geohash tiles, and add two steady hills so climbs show up in analysis.
+  const parsed = parseActivityId(id);
+  const dayIndex = parsed ? dayIndexOf(parsed.date) : 0;
+  const loopScale =
+    detail.type === "Ride" ? 2.1 : detail.type === "Hike" ? 0.65 : 1;
+  const shiftLat = Math.sin(dayIndex * 1.7) * 0.011;
+  const shiftLng = Math.cos(dayIndex * 1.3) * 0.013;
+  const rotation = ((Math.abs(dayIndex) % 12) / 12) * Math.PI;
+  const cosRotation = Math.cos(rotation);
+  const sinRotation = Math.sin(rotation);
+  const hillHeight = Math.min(
+    170,
+    Math.max(0, ((distance ?? 0) / 1_000) * 12),
+  );
 
   for (let index = 0; index < n; index += 1) {
     const t = index / (n - 1);
@@ -763,14 +778,36 @@ export function demoActivityStreams(
         ? Math.round(detail.averageCadence + Math.sin(t * Math.PI * 4) * 4)
         : null,
     );
+    const firstHill = Math.exp(-((t - 0.3) ** 2) / (2 * 0.075 ** 2));
+    const secondHill =
+      Math.exp(-((t - 0.68) ** 2) / (2 * 0.085 ** 2)) * 0.85;
     altitude.push(
-      Math.round(baseAlt + Math.sin(t * Math.PI * 2) * 14 + t * 6),
+      hasRoute
+        ? Math.round(
+            baseAlt +
+              Math.sin(t * Math.PI * 2) * 8 +
+              t * 6 +
+              hillHeight * (firstHill + secondHill - 0.35),
+          )
+        : null,
     );
     temp.push(12);
     if (hasRoute) {
       const angle = t * Math.PI * 2;
-      latitude.push(Number((47.3769 + Math.sin(angle) * 0.009 + Math.sin(angle * 3) * 0.0015).toFixed(6)));
-      longitude.push(Number((8.5417 + Math.sin(angle * 0.5) * 0.02 + Math.cos(angle) * 0.004).toFixed(6)));
+      const localLat =
+        Math.sin(angle) * 0.009 * loopScale +
+        Math.sin(angle * 3) * 0.0015 * loopScale;
+      const localLng =
+        Math.sin(angle * 0.5) * 0.02 * loopScale +
+        Math.cos(angle) * 0.004 * loopScale;
+      const rotatedLat = localLat * cosRotation - localLng * sinRotation;
+      const rotatedLng = localLat * sinRotation + localLng * cosRotation;
+      latitude.push(
+        Number((47.3769 + shiftLat + rotatedLat).toFixed(6)),
+      );
+      longitude.push(
+        Number((8.5417 + shiftLng + rotatedLng).toFixed(6)),
+      );
     } else {
       latitude.push(null);
       longitude.push(null);

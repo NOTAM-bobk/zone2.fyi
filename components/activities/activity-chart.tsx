@@ -988,7 +988,7 @@ export function ActivityChart({
               <button
                 type="button"
                 onClick={onClearHighlight}
-                aria-label="Clear interval highlight"
+                aria-label="Clear highlight"
                 className="relative grid size-6 place-items-center rounded-full transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-primary/15"
               >
                 <X aria-hidden="true" className="size-3.5" />

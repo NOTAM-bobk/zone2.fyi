@@ -97,6 +97,12 @@ import {
 import { buildPersonalRecords } from "@/lib/fitness-prs";
 import { HEALTH_LOOKBACK_DAYS } from "@/lib/health";
 import { buildLifetimeTotals } from "@/lib/lifetime";
+import {
+  buildMonotonySummary,
+  describeMonotony,
+  monotonyStatusLabel,
+  type MonotonyStatus,
+} from "@/lib/load-balance";
 import { SPORT_GROUPS } from "@/lib/sports";
 import type { UnitSystem } from "@/lib/units";
 import { saveFitnessOfflineSnapshot } from "@/lib/offline-snapshot";
@@ -117,6 +123,13 @@ const RAMP_TONE_CLASS: Record<RampTone, string> = {
   steady: "bg-surface-container text-muted",
   easing: "bg-surface-container text-muted",
   fast: "bg-error-container text-on-error-container",
+};
+
+const MONOTONY_TONE_CLASS: Record<MonotonyStatus, string> = {
+  none: "bg-surface-container text-muted",
+  varied: "bg-secondary-container text-on-secondary-container",
+  watch: "bg-[var(--zone-4)]/18 text-[var(--zone-4)]",
+  high: "bg-[var(--zone-6)]/15 text-[var(--zone-6)]",
 };
 
 const WORKLOAD_TONE_CLASS: Record<"good" | "watch" | "neutral", string> = {
@@ -459,6 +472,11 @@ export function FitnessView({
     () =>
       range ? buildWorkloadRatioSeries(activitiesQuery.data ?? [], range) : [],
     [activitiesQuery.data, range],
+  );
+  const monotony = useMemo(
+    () =>
+      today ? buildMonotonySummary(activitiesQuery.data ?? [], today) : null,
+    [activitiesQuery.data, today],
   );
   const lifetime = useMemo(
     () =>
@@ -871,6 +889,70 @@ export function FitnessView({
                         {summarizeWorkload(workloadPoints, workloadLatest)}
                       </p>
                     </div>
+                    {monotony &&
+                    monotony.monotony !== null &&
+                    monotony.strain !== null ? (
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        <div className="rounded-xl border border-outline bg-surface-muted/40 p-3.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <p className="text-xs font-medium text-muted">
+                                Monotony
+                              </p>
+                              <StatHelp label="Monotony">
+                                Daily training load over the last 7 days, rest
+                                days included as zero, divided by how much those
+                                daily loads vary. A uniform week has high
+                                monotony; mixing hard days with easy or rest
+                                days keeps it low.
+                              </StatHelp>
+                            </div>
+                            <span
+                              className={cn(
+                                "shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-medium leading-none",
+                                MONOTONY_TONE_CLASS[monotony.status],
+                              )}
+                            >
+                              {monotonyStatusLabel(monotony.status)}
+                            </span>
+                          </div>
+                          <p className="tnum display-number mt-2 text-[1.5rem] leading-none text-on-surface">
+                            {monotony.monotony.toFixed(2)}
+                          </p>
+                          <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                            {describeMonotony(monotony)}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-outline bg-surface-muted/40 p-3.5">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <p className="text-xs font-medium text-muted">
+                              Training strain
+                            </p>
+                            <StatHelp label="Training strain">
+                              Weekly training load multiplied by monotony. It
+                              combines how much you trained with how evenly the
+                              load was spread across the week.
+                            </StatHelp>
+                          </div>
+                          <p className="tnum display-number mt-2 text-[1.5rem] leading-none text-on-surface">
+                            {Math.round(monotony.strain).toLocaleString("en-US")}
+                          </p>
+                          <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                            <span className="tnum">
+                              {Math.round(monotony.weeklyLoad).toLocaleString(
+                                "en-US",
+                              )}
+                            </span>{" "}
+                            load over 7 days ×{" "}
+                            <span className="tnum">
+                              {monotony.monotony.toFixed(2)}
+                            </span>{" "}
+                            monotony across {monotony.sessions}{" "}
+                            {monotony.sessions === 1 ? "session" : "sessions"}.
+                          </p>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 )}
               </section>
