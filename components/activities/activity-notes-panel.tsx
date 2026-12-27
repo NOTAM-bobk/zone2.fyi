@@ -217,7 +217,7 @@ export function ActivityNotesPanel({
               rows={8}
               disabled={disabled}
               placeholder="Legs felt strong. Kept the pace easy and steady."
-              className={inputClassName(false, "mt-2 min-h-32 w-full py-2 text-sm")}
+              className={inputClassName(false, "mt-2 h-auto min-h-32 w-full py-2 text-sm")}
             />
             <p className="tnum mt-1 text-right text-xs text-muted">
               {note.length.toLocaleString("en-US")} /{" "}
