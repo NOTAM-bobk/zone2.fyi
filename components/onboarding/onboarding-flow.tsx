@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Bike,
+  CalendarDays,
   Check,
   CheckCircle2,
   CircleHelp,
@@ -15,6 +16,8 @@ import {
   Gauge,
   HeartPulse,
   Layers,
+  Link2,
+  ListChecks,
   LoaderCircle,
   Trophy,
   Users,
@@ -53,6 +56,7 @@ import {
   startOfWeekKey,
 } from "@/lib/date-keys";
 import { getPlanTemplate } from "@/lib/plan-templates";
+import type { GoogleNotice } from "@/lib/google/notices";
 import {
   ACCENT_OPTIONS,
   type AccountMode,
@@ -99,6 +103,7 @@ type StepId =
   | "mode"
   | "athlete"
   | "wearable"
+  | "google"
   | "settings"
   | "finish";
 
@@ -251,6 +256,27 @@ const WEEKLY_MODE_OPTIONS: readonly SegmentedOption<WeeklyTrainingMode>[] = [
   { value: "hours", label: WEEKLY_MODE_LABELS.hours },
 ];
 
+const GOOGLE_APPS: readonly {
+  id: "tasks" | "calendar";
+  name: string;
+  summary: string;
+  icon: typeof Activity;
+}[] = [
+  {
+    id: "tasks",
+    name: "Google Tasks",
+    summary: "Show tasks on your calendar and complete or move them from a day.",
+    icon: ListChecks,
+  },
+  {
+    id: "calendar",
+    name: "Google Calendar",
+    summary:
+      "See Google events on your calendar and copy planned training to Google Calendar.",
+    icon: CalendarDays,
+  },
+];
+
 const UNIT_OPTIONS: readonly SegmentedOption<UnitSystem>[] = [
   { value: "metric", label: "Metric" },
   { value: "imperial", label: "Imperial" },
@@ -280,13 +306,23 @@ function summaryChangeClass(): string {
 export function OnboardingFlow({
   account,
   providers,
+  googleConfigured = false,
+  initialStep,
+  googleTasksNotice = null,
+  googleCalendarNotice = null,
 }: {
   account: AccountInfo;
-  providers: Pick<ProviderStatus, "intervals" | "garmin">;
+  providers: Pick<
+    ProviderStatus,
+    "intervals" | "garmin" | "googleTasks" | "googleCalendar"
+  >;
+  googleConfigured?: boolean;
+  initialStep?: "google";
+  googleTasksNotice?: GoogleNotice | null;
+  googleCalendarNotice?: GoogleNotice | null;
 }) {
   const { preferences, setPreference } = usePreferences();
   const todayKey = useTodayKey();
-  const [stepIndex, setStepIndex] = useState(0);
   const [stepError, setStepError] = useState<string | null>(null);
   const profile = preferences.trainingProfile;
   const nameId = useId();
@@ -320,6 +356,12 @@ export function OnboardingFlow({
   const unitSystem = useUnitSystem(connected.intervals);
   const hasWearable = connected.intervals || connected.garmin;
   const isCoachMode = preferences.accountMode === "coach";
+  const googleConnected = {
+    tasks: providers.googleTasks,
+    calendar: providers.googleCalendar,
+  };
+  const showGoogleStep =
+    googleConfigured || googleConnected.tasks || googleConnected.calendar;
 
   const steps = useMemo<OnboardingStep[]>(() => {
     const list: OnboardingStep[] = [
@@ -341,13 +383,22 @@ export function OnboardingFlow({
     if (preferences.accountMode === "coach") {
       list.push({ id: "athlete", label: "First athlete" });
     }
+    list.push({ id: "wearable", label: "Wearable" });
+    if (showGoogleStep) list.push({ id: "google", label: "Google apps" });
     list.push(
-      { id: "wearable", label: "Wearable" },
       { id: "settings", label: "Basics" },
       { id: "finish", label: "Finish" },
     );
     return list;
-  }, [preferences.accountMode, preferences.trainingProfile?.goal]);
+  }, [
+    preferences.accountMode,
+    preferences.trainingProfile?.goal,
+    showGoogleStep,
+  ]);
+  const [stepIndex, setStepIndex] = useState(() => {
+    const index = steps.findIndex((step) => step.id === initialStep);
+    return index > 0 ? index : 0;
+  });
 
   const safeStepIndex = Math.min(stepIndex, steps.length - 1);
   const currentStep = steps[safeStepIndex]!;
@@ -393,6 +444,14 @@ export function OnboardingFlow({
         ? "intervals.icu"
         : connected.garmin
           ? "Garmin Connect"
+          : "Not connected yet";
+  const googleSummary =
+    googleConnected.tasks && googleConnected.calendar
+      ? "Google Tasks and Google Calendar"
+      : googleConnected.tasks
+        ? "Google Tasks"
+        : googleConnected.calendar
+          ? "Google Calendar"
           : "Not connected yet";
 
   useEffect(() => {
@@ -1599,7 +1658,7 @@ export function OnboardingFlow({
                 <Button
                   size="lg"
                   disabled={!hasWearable}
-                  onClick={() => goTo("settings")}
+                  onClick={() => goToStep(safeStepIndex + 1)}
                 >
                   Continue
                   {nextIcon}
@@ -1608,12 +1667,137 @@ export function OnboardingFlow({
               <p className="mt-3 text-right text-xs text-muted">
                 <button
                   type="button"
-                  onClick={() => goTo("settings")}
+                  onClick={() => goToStep(safeStepIndex + 1)}
                   className="rounded-md font-medium text-muted underline-offset-4 transition-colors hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   I&apos;ll connect later
                 </button>
               </p>
+            </>
+          ) : null}
+
+          {currentStep.id === "google" ? (
+            <>
+              <h1 ref={headingRef} tabIndex={-1} className={headingClass}>
+                Connect Google apps
+              </h1>
+              <p className={introClass}>
+                Add Google Tasks and Google Calendar to your calendar. Connect
+                one or both now, or connect them later in Settings.
+              </p>
+
+              {googleTasksNotice || googleCalendarNotice ? (
+                <div className="mt-6 grid gap-2">
+                  {googleTasksNotice ? (
+                    <InlineAlert tone={googleTasksNotice.tone}>
+                      {googleTasksNotice.message}
+                    </InlineAlert>
+                  ) : null}
+                  {googleCalendarNotice ? (
+                    <InlineAlert tone={googleCalendarNotice.tone}>
+                      {googleCalendarNotice.message}
+                    </InlineAlert>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <div className="mt-6 grid gap-2">
+                {GOOGLE_APPS.map((app) => {
+                  const Icon = app.icon;
+                  const isConnected = googleConnected[app.id];
+                  return (
+                    <div
+                      key={app.id}
+                      className="flex flex-col gap-4 rounded-xl border border-outline bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+                    >
+                      <div className="flex min-w-0 items-start gap-4">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "grid size-10 shrink-0 place-items-center rounded-lg",
+                            isConnected
+                              ? "bg-primary text-on-primary"
+                              : "bg-surface-muted text-muted",
+                          )}
+                        >
+                          <Icon className="size-5" strokeWidth={1.85} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-on-surface">
+                            {app.name}
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-muted">
+                            {app.summary}
+                          </p>
+                        </div>
+                      </div>
+                      {isConnected ? (
+                        <span className="inline-flex shrink-0 items-center gap-2 self-start text-xs font-medium text-secondary sm:self-auto">
+                          <CheckCircle2
+                            aria-hidden="true"
+                            className="size-4"
+                            strokeWidth={2}
+                          />
+                          Connected
+                        </span>
+                      ) : googleConfigured ? (
+                        // OAuth start is a server redirect, so it needs a full page load.
+                        <a
+                          href={`/api/google/oauth/start?kind=${app.id}&returnTo=/onboarding`}
+                          className={buttonClassName({
+                            variant: "outline",
+                            size: "md",
+                            className: "shrink-0 self-start sm:self-auto",
+                          })}
+                        >
+                          <Link2
+                            aria-hidden="true"
+                            className="size-4"
+                            strokeWidth={1.9}
+                          />
+                          Connect Google
+                          <ArrowRight
+                            aria-hidden="true"
+                            className="size-4"
+                            strokeWidth={1.9}
+                          />
+                        </a>
+                      ) : (
+                        <span className="shrink-0 self-start text-xs text-muted sm:self-auto">
+                          Not set up on this server yet
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <p className="mt-4 text-xs leading-relaxed text-muted">
+                Google sign-in opens on accounts.google.com. zone2.fyi asks for
+                permission to read and edit tasks or calendar events. Tokens
+                save in your zone2 account.
+              </p>
+
+              <div className={footerClass}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => goToStep(safeStepIndex - 1)}
+                >
+                  {backIcon}
+                  Back
+                </Button>
+                <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto">
+                  You can connect or remove these later in Settings.
+                </p>
+                <Button
+                  size="lg"
+                  onClick={() => goToStep(safeStepIndex + 1)}
+                >
+                  Continue
+                  {nextIcon}
+                </Button>
+              </div>
             </>
           ) : null}
 
@@ -1749,7 +1933,7 @@ export function OnboardingFlow({
                 <Button
                   variant="outline"
                   size="lg"
-                  onClick={() => goTo("wearable")}
+                  onClick={() => goToStep(safeStepIndex - 1)}
                 >
                   {backIcon}
                   Back
@@ -1960,6 +2144,24 @@ export function OnboardingFlow({
                       Change
                     </button>
                   </div>
+                  {showGoogleStep ? (
+                    <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
+                      <dt className="text-xs font-medium text-muted">
+                        Google apps
+                      </dt>
+                      <dd className="text-sm font-medium text-on-surface">
+                        {googleSummary}
+                      </dd>
+                      <button
+                        type="button"
+                        onClick={() => goTo("google")}
+                        aria-label="Change Google apps"
+                        className={summaryChangeClass()}
+                      >
+                        Change
+                      </button>
+                    </div>
+                  ) : null}
                   <div className="grid gap-1.5 px-4 py-3.5 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4 sm:px-5">
                     <dt className="text-xs font-medium text-muted">Units</dt>
                     <dd className="text-sm font-medium text-on-surface">

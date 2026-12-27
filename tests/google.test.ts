@@ -479,6 +479,13 @@ describe("Google OAuth helpers", () => {
     );
     const read = await readGoogleOAuthStateToken(token, now + 5_000);
     expect(read).toMatchObject({ state, kind: "calendar", returnTo: "/settings" });
+    const onboardingToken = await createGoogleOAuthStateToken(
+      { state, kind: "tasks", returnTo: "/onboarding" },
+      now,
+    );
+    expect(
+      await readGoogleOAuthStateToken(onboardingToken, now + 5_000),
+    ).toMatchObject({ state, kind: "tasks", returnTo: "/onboarding" });
     expect(
       await readGoogleOAuthStateToken(token, now + 601_000),
     ).toBeNull();

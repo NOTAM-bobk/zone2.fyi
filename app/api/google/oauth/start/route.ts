@@ -12,6 +12,7 @@ import {
   createGoogleOAuthStateToken,
   GOOGLE_OAUTH_COOKIE,
   googleOAuthStateCookieOptions,
+  type GoogleReturnTo,
 } from "@/lib/google/oauth-state";
 import { googleNoticeParam } from "@/lib/google/session";
 import { connectRateLimiter } from "@/lib/security/rate-limit";
@@ -19,12 +20,17 @@ import { readSessionFromCookies } from "@/lib/session-server";
 
 export const dynamic = "force-dynamic";
 
+function safeReturnTo(value: string | null): GoogleReturnTo {
+  return value === "/onboarding" ? "/onboarding" : "/settings";
+}
+
 function finish(
   request: NextRequest,
+  returnTo: GoogleReturnTo,
   kind: GoogleConnectionKind,
   params: Record<string, string>,
 ): NextResponse {
-  const url = new URL("/settings", request.nextUrl.origin);
+  const url = new URL(returnTo, request.nextUrl.origin);
   url.search = "";
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
@@ -36,10 +42,11 @@ function finish(
 
 function errorRedirect(
   request: NextRequest,
+  returnTo: GoogleReturnTo,
   kind: GoogleConnectionKind,
   reason: string,
 ): NextResponse {
-  return finish(request, kind, {
+  return finish(request, returnTo, kind, {
     [googleNoticeParam(kind)]: "error",
     reason,
   });
@@ -55,29 +62,30 @@ export async function GET(request: NextRequest) {
     );
   }
   const kind = rawKind;
+  const returnTo = safeReturnTo(request.nextUrl.searchParams.get("returnTo"));
 
   const session = await readSessionFromCookies();
   if (!session) {
     return NextResponse.redirect(new URL("/", request.nextUrl.origin), 303);
   }
-  if (session.demo) return errorRedirect(request, kind, "demo");
-  if (!session.account) return errorRedirect(request, kind, "account");
+  if (session.demo) return errorRedirect(request, returnTo, kind, "demo");
+  if (!session.account) return errorRedirect(request, returnTo, kind, "account");
 
   const config = getGoogleConnectionConfig();
   const redirectUri = config ? resolveGoogleRedirectUri(request, config) : null;
   if (!config || !redirectUri) {
-    return errorRedirect(request, kind, "config");
+    return errorRedirect(request, returnTo, kind, "config");
   }
 
   const limit = connectRateLimiter.check(`googleOAuth:${session.sid}:${kind}`);
-  if (!limit.allowed) return errorRedirect(request, kind, "rate");
+  if (!limit.allowed) return errorRedirect(request, returnTo, kind, "rate");
 
   try {
     const state = createGoogleOAuthState();
     const stateToken = await createGoogleOAuthStateToken({
       state,
       kind,
-      returnTo: "/settings",
+      returnTo,
     });
     const authorizeUrl = buildGoogleAuthorizeUrl({
       clientId: config.clientId,
@@ -94,6 +102,6 @@ export async function GET(request: NextRequest) {
     );
     return response;
   } catch {
-    return errorRedirect(request, kind, "server");
+    return errorRedirect(request, returnTo, kind, "server");
   }
 }
