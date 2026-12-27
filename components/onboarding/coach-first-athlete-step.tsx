@@ -139,14 +139,14 @@ export function CoachFirstAthleteStep({
     return (
       <div
         role="status"
-        className="mx-auto mt-6 w-full max-w-md rounded-2xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-4 py-4 sm:px-5"
+        className="mx-auto mt-6 w-full max-w-md rounded-2xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft p-4"
       >
-        <div className="flex items-start gap-3">
+        <div className="flex items-start gap-4">
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary">
             <Check aria-hidden="true" className="size-4" strokeWidth={2.4} />
           </span>
           <div className="min-w-0">
-            <p className="text-[0.95rem] font-semibold text-on-surface">
+            <p className="text-base font-semibold text-on-surface">
               {requested.status === "accepted"
                 ? `${requested.name} is in your athletes.`
                 : `Request sent to ${requested.name}.`}
@@ -161,7 +161,7 @@ export function CoachFirstAthleteStep({
               className={buttonClassName({
                 variant: "outline",
                 size: "sm",
-                className: "mt-3",
+                className: "mt-4",
               })}
               onClick={() => {
                 onRequested(null);
@@ -191,7 +191,7 @@ export function CoachFirstAthleteStep({
         <div className="relative">
           <Search
             aria-hidden="true"
-            className="pointer-events-none absolute left-4 top-1/2 size-[1.1rem] -translate-y-1/2 text-muted"
+            className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted"
             strokeWidth={1.75}
           />
           <input
@@ -218,7 +218,7 @@ export function CoachFirstAthleteStep({
             aria-invalid={fieldError ? true : undefined}
             aria-describedby={fieldError ? inputErrorId : undefined}
             className={cn(
-              "h-14 w-full rounded-2xl border bg-surface pl-11 pr-4 text-base text-on-surface placeholder:text-faint transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2 disabled:opacity-60",
+              "h-14 w-full rounded-2xl border bg-surface pl-12 pr-4 text-base text-on-surface placeholder:text-faint transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2 disabled:opacity-60",
               fieldError
                 ? "border-error focus:border-error focus:ring-error/20"
                 : "border-outline-strong focus:border-ring focus:ring-ring/50",
@@ -240,7 +240,7 @@ export function CoachFirstAthleteStep({
           className={buttonClassName({
             variant: "outline",
             size: "lg",
-            className: "mt-2.5 h-12 w-full text-sm",
+            className: "mt-2 h-12 w-full text-sm",
           })}
         >
           {pendingSubmit ? (
@@ -256,12 +256,12 @@ export function CoachFirstAthleteStep({
       </form>
 
       {formError ? (
-        <InlineAlert tone="error" className="mt-3">
+        <InlineAlert tone="error" className="mt-4">
           {formError}
         </InlineAlert>
       ) : null}
 
-      <div className="mt-3" aria-live="polite">
+      <div className="mt-4" aria-live="polite">
         {trimmed.length < 2 ? null : searching && results.length === 0 ? (
           <div
             aria-busy="true"
@@ -285,7 +285,7 @@ export function CoachFirstAthleteStep({
                     type="button"
                     onClick={() => void handleAddPerson(person)}
                     disabled={busy}
-                    className="flex w-full items-center gap-3 rounded-2xl border border-outline bg-surface px-3.5 py-3 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                    className="flex w-full items-center gap-4 rounded-2xl border border-outline bg-surface px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
                   >
                     <AthleteAvatar
                       name={person.name}
@@ -293,23 +293,23 @@ export function CoachFirstAthleteStep({
                       size="sm"
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[0.95rem] font-semibold text-on-surface">
+                      <span className="block truncate text-base font-semibold text-on-surface">
                         {person.name}
                       </span>
-                      <code className="mt-0.5 block truncate font-mono text-[0.7rem] tracking-wide text-muted">
+                      <code className="mt-0.5 block truncate font-mono text-xs tracking-wide text-muted">
                         {person.id}
                       </code>
                     </span>
-                    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-secondary">
+                    <span className="inline-flex shrink-0 items-center gap-2 text-xs font-medium text-secondary">
                       {adding ? (
                         <LoaderCircle
                           aria-hidden="true"
-                          className="size-3.5 animate-spin motion-reduce:animate-none"
+                          className="size-4 animate-spin motion-reduce:animate-none"
                         />
                       ) : (
                         <UserPlus
                           aria-hidden="true"
-                          className="size-3.5"
+                          className="size-4"
                           strokeWidth={1.9}
                         />
                       )}

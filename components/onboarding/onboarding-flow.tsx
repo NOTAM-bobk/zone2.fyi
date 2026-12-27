@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -71,6 +70,7 @@ import {
   ACCENT_OPTIONS,
   type AccountMode,
   type CalendarView,
+  type Preferences,
   type ThemePreference,
 } from "@/lib/prefs";
 import type { ProviderStatus } from "@/lib/providers";
@@ -115,6 +115,40 @@ type StepId =
 type OnboardingStep = {
   id: StepId;
   label: string;
+};
+
+// Single source of truth for step order and story labels. Race, first athlete,
+// and Google apps are filtered out below when they do not apply.
+const STEP_ORDER: readonly StepId[] = [
+  "profile",
+  "sport",
+  "goal",
+  "race",
+  "weekly",
+  "experience",
+  "effort",
+  "mode",
+  "athlete",
+  "wearable",
+  "google",
+  "settings",
+  "finish",
+];
+
+const STEP_LABELS: Record<StepId, string> = {
+  profile: "Name",
+  sport: "Sport",
+  goal: "Goal",
+  race: "Race",
+  weekly: "Training time",
+  experience: "Experience",
+  effort: "Effort",
+  mode: "Mode",
+  athlete: "First athlete",
+  wearable: "Wearable",
+  google: "Google apps",
+  settings: "Basics",
+  finish: "Finish",
 };
 
 type IconComponent = typeof Activity;
@@ -265,35 +299,162 @@ const VIEW_OPTIONS: readonly SegmentedOption<CalendarView>[] = [
 ];
 
 const headingClass =
-  "display-title mx-auto max-w-[20ch] text-balance text-center text-[clamp(1.9rem,7.5vw,2.55rem)] leading-[1.08] tracking-[-0.03em] text-on-surface focus:outline-none";
+  "display-title mx-auto max-w-[20ch] text-balance text-center text-[clamp(2rem,7.5vw,2.5rem)] leading-[1.08] tracking-[-0.03em] text-on-surface focus:outline-none";
 
 const ctaClass =
-  "inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-base font-semibold text-on-primary shadow-xs outline-none transition-colors duration-200 hover:bg-primary-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-surface-container disabled:text-muted disabled:shadow-none disabled:hover:bg-surface-container sm:h-[3.75rem] sm:text-[1.05rem]";
+  "inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-base font-semibold text-on-primary shadow-xs outline-none transition-colors duration-200 hover:bg-primary-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:bg-surface-container disabled:text-muted disabled:shadow-none disabled:hover:bg-surface-container sm:h-16 sm:text-lg";
 
 const skipClass =
-  "inline-flex min-h-10 items-center justify-center rounded-full px-5 text-[0.8125rem] font-medium text-muted underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-medium text-muted underline-offset-4 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50";
 
-const optionsGridClass =
-  "mx-auto mt-6 grid w-full max-w-md gap-2.5 sm:mt-7";
+const optionsGridClass = "mx-auto mt-6 grid w-full max-w-md gap-2 sm:mt-8";
 
 const formColumnClass = "mx-auto w-full max-w-md";
+
+function optionLabel<T extends string>(
+  options: readonly { value: T; label: string }[],
+  value: T,
+  fallback: string,
+): string {
+  return options.find((option) => option.value === value)?.label ?? fallback;
+}
+
+type SummaryRow = {
+  key: string;
+  label: string;
+  value: string;
+  empty?: boolean;
+  target: StepId;
+};
+
+type SummaryInput = {
+  displayName: string;
+  namePublic: boolean;
+  profileSummary: ReturnType<typeof trainingProfileSummary>;
+  goalSummary: string;
+  isCoachMode: boolean;
+  firstAthlete: FirstAthleteRequest | null;
+  wearableSummary: string;
+  hasWearable: boolean;
+  showGoogleStep: boolean;
+  googleSummary: string;
+  googleAnyConnected: boolean;
+  unitLabel: string;
+  weekLabel: string;
+  viewLabel: string;
+  themeLabel: string;
+  accentLabel: string;
+};
+
+function buildSummaryRows(input: SummaryInput): SummaryRow[] {
+  const rows: SummaryRow[] = [
+    {
+      key: "name",
+      label: "Name",
+      value: `${input.displayName} · ${
+        input.namePublic ? "Public" : "Private"
+      }`,
+      target: "profile",
+    },
+    {
+      key: "sport",
+      label: "Sport",
+      value: input.profileSummary.sport ?? "Not set",
+      empty: !input.profileSummary.sport,
+      target: "sport",
+    },
+    {
+      key: "goal",
+      label: "Goal",
+      value: input.goalSummary,
+      empty: !input.profileSummary.goal,
+      target: "goal",
+    },
+    {
+      key: "weekly",
+      label: "Weekly training",
+      value: input.profileSummary.weekly ?? "Not set",
+      empty: !input.profileSummary.weekly,
+      target: "weekly",
+    },
+    {
+      key: "experience",
+      label: "Experience",
+      value: input.profileSummary.experience ?? "Not set",
+      empty: !input.profileSummary.experience,
+      target: "experience",
+    },
+    {
+      key: "effort",
+      label: "Effort tracking",
+      value: input.profileSummary.effort ?? "Not set",
+      empty: !input.profileSummary.effort,
+      target: "effort",
+    },
+    {
+      key: "mode",
+      label: "Mode",
+      value: input.isCoachMode ? "Coach" : "Athlete",
+      target: "mode",
+    },
+  ];
+  if (input.isCoachMode) {
+    rows.push({
+      key: "athlete",
+      label: "First athlete",
+      value: input.firstAthlete
+        ? `${input.firstAthlete.name} · ${
+            input.firstAthlete.status === "accepted"
+              ? "Connected"
+              : "Request sent"
+          }`
+        : "Skipped",
+      empty: !input.firstAthlete,
+      target: "athlete",
+    });
+  }
+  rows.push({
+    key: "wearable",
+    label: "Wearable",
+    value: input.wearableSummary,
+    empty: !input.hasWearable,
+    target: "wearable",
+  });
+  if (input.showGoogleStep) {
+    rows.push({
+      key: "google",
+      label: "Google apps",
+      value: input.googleSummary,
+      empty: !input.googleAnyConnected,
+      target: "google",
+    });
+  }
+  rows.push(
+    {
+      key: "basics",
+      label: "Units & calendar",
+      value: `${input.unitLabel} · ${input.weekLabel} start · ${input.viewLabel}`,
+      target: "settings",
+    },
+    {
+      key: "appearance",
+      label: "Appearance",
+      value: `${input.themeLabel} theme · ${input.accentLabel} accent`,
+      target: "settings",
+    },
+  );
+  return rows;
+}
 
 function StepMascot({
   pose,
   sizeClassName = "size-24 sm:size-28",
-  className,
 }: {
   pose: MascotPose;
   sizeClassName?: string;
-  className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "mb-0.5 flex justify-center sm:mb-1.5",
-        className,
-      )}
-    >
+    <div className="mb-1 flex justify-center sm:mb-2">
       <Mascot
         bare
         pose={pose}
@@ -332,6 +493,7 @@ function OptionCard({
   label,
   caption,
   badge,
+  indicator = true,
 }: {
   name: string;
   value: string;
@@ -341,11 +503,12 @@ function OptionCard({
   label: string;
   caption?: string;
   badge?: string;
+  indicator?: boolean;
 }) {
   return (
     <label
       className={cn(
-        "flex min-h-[4rem] cursor-pointer select-none items-center gap-3.5 rounded-2xl border bg-surface px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:min-h-[4.25rem] sm:gap-4 sm:px-4",
+        "flex min-h-16 cursor-pointer select-none items-center gap-3 rounded-2xl border bg-surface px-4 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:min-h-18 sm:gap-4",
         checked
           ? "border-primary shadow-[inset_0_0_0_1px_var(--primary)]"
           : "border-outline hover:border-outline-strong hover:bg-surface-muted active:bg-surface-container",
@@ -362,7 +525,7 @@ function OptionCard({
       <span
         aria-hidden="true"
         className={cn(
-          "grid size-11 shrink-0 place-items-center rounded-xl transition-colors duration-150",
+          "grid size-10 shrink-0 place-items-center rounded-xl transition-colors duration-150",
           checked
             ? "bg-primary text-on-primary"
             : "bg-surface-container text-on-surface",
@@ -371,8 +534,8 @@ function OptionCard({
         <Icon className="size-5" strokeWidth={1.8} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="text-[1.0625rem] font-semibold leading-snug text-on-surface">
+        <span className="flex flex-wrap items-center gap-x-2">
+          <span className="text-base font-semibold leading-6 text-on-surface sm:text-lg">
             {label}
           </span>
           {badge ? (
@@ -380,22 +543,24 @@ function OptionCard({
           ) : null}
         </span>
         {caption ? (
-          <span className="mt-0.5 block text-[0.8125rem] leading-snug text-muted">
+          <span className="mt-0.5 block text-sm leading-5 text-muted">
             {caption}
           </span>
         ) : null}
       </span>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "grid size-6 shrink-0 place-items-center rounded-full border transition-colors duration-150",
-          checked
-            ? "border-primary bg-primary text-on-primary"
-            : "border-outline-strong text-transparent",
-        )}
-      >
-        <Check className="size-3.5" strokeWidth={2.6} />
-      </span>
+      {indicator ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "grid size-6 shrink-0 place-items-center rounded-full border transition-colors duration-150",
+            checked
+              ? "border-primary bg-primary text-on-primary"
+              : "border-outline-strong text-transparent",
+          )}
+        >
+          <Check className="size-3.5" strokeWidth={2.6} />
+        </span>
+      ) : null}
     </label>
   );
 }
@@ -440,6 +605,7 @@ export function OnboardingFlow({
   const [firstAthlete, setFirstAthlete] =
     useState<FirstAthleteRequest | null>(null);
   const [modeChosen, setModeChosen] = useState(false);
+  const [settingsTouched, setSettingsTouched] = useState(false);
   const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [activeWearable, setActiveWearable] = useState<WearableProvider>(
     providers.garmin && !providers.intervals ? "garmin" : "intervals",
@@ -464,44 +630,22 @@ export function OnboardingFlow({
   const showGoogleStep =
     googleConfigured || googleConnected.tasks || googleConnected.calendar;
 
-  const steps = useMemo<OnboardingStep[]>(() => {
-    const list: OnboardingStep[] = [
-      { id: "profile", label: "Name" },
-      { id: "sport", label: "Sport" },
-      { id: "goal", label: "Goal" },
-    ];
-    // The race step only shows when the goal is a race, so the questions
-    // stay short for general fitness.
-    if (preferences.trainingProfile?.goal === "race") {
-      list.push({ id: "race", label: "Race" });
-    }
-    list.push(
-      { id: "weekly", label: "Training time" },
-      { id: "experience", label: "Experience" },
-      { id: "effort", label: "Effort" },
-      { id: "mode", label: "Mode" },
-    );
-    if (preferences.accountMode === "coach") {
-      list.push({ id: "athlete", label: "First athlete" });
-    }
-    list.push({ id: "wearable", label: "Wearable" });
-    if (showGoogleStep) list.push({ id: "google", label: "Google apps" });
-    list.push(
-      { id: "settings", label: "Basics" },
-      { id: "finish", label: "Finish" },
-    );
-    return list;
-  }, [
-    preferences.accountMode,
-    preferences.trainingProfile?.goal,
-    showGoogleStep,
-  ]);
-  const [stepIndex, setStepIndex] = useState(() => {
-    const index = steps.findIndex((step) => step.id === initialStep);
-    return index > 0 ? index : 0;
-  });
+  const isRaceGoal = preferences.trainingProfile?.goal === "race";
+  // The race step only shows when the goal is a race, so the questions
+  // stay short for general fitness.
+  const steps: OnboardingStep[] = STEP_ORDER.filter((id) => {
+    if (id === "race") return isRaceGoal;
+    if (id === "athlete") return isCoachMode;
+    if (id === "google") return showGoogleStep;
+    return true;
+  }).map((id) => ({ id, label: STEP_LABELS[id] }));
 
-  const safeStepIndex = Math.min(stepIndex, steps.length - 1);
+  // Track the current step by id, not array index, so saved answers that add
+  // steps (race, first athlete) never shift the user off the intended screen.
+  // This also keeps Google OAuth returns on ?step=google after preferences load.
+  const [stepId, setStepId] = useState<StepId>(() => initialStep ?? "profile");
+  const activeIndex = steps.findIndex((step) => step.id === stepId);
+  const safeStepIndex = activeIndex >= 0 ? activeIndex : 0;
   const currentStep = steps[safeStepIndex]!;
   const isLastStep = safeStepIndex >= steps.length - 1;
 
@@ -513,24 +657,19 @@ export function OnboardingFlow({
         ? "/fitness"
         : "/calendar";
 
-  const modeLabel = isCoachMode ? "Coach" : "Athlete";
-  const accentLabel =
-    ACCENT_OPTIONS.find((option) => option.value === preferences.accent)
-      ?.label ?? "Neutral";
-  const themeLabel =
-    preferences.theme === "light"
-      ? "Light"
-      : preferences.theme === "dark"
-        ? "Dark"
-        : "System";
-  const weekLabel = preferences.firstDayOfWeek === 1 ? "Monday" : "Sunday";
-  const viewLabel =
-    preferences.defaultCalendarView === "week"
-      ? "Week"
-      : preferences.defaultCalendarView === "month"
-        ? "Month"
-        : "Agenda";
-  const unitLabel = unitSystem === "imperial" ? "Imperial" : "Metric";
+  const accentLabel = optionLabel(ACCENT_OPTIONS, preferences.accent, "Neutral");
+  const themeLabel = optionLabel(THEME_OPTIONS, preferences.theme, "System");
+  const weekLabel = optionLabel(
+    WEEK_START_OPTIONS,
+    preferences.firstDayOfWeek === 1 ? "1" : "0",
+    "Monday",
+  );
+  const viewLabel = optionLabel(
+    VIEW_OPTIONS,
+    preferences.defaultCalendarView,
+    "Month",
+  );
+  const unitLabel = optionLabel(UNIT_OPTIONS, unitSystem, "Metric");
 
   const wearableSummary =
     connected.intervals && connected.garmin
@@ -556,16 +695,17 @@ export function OnboardingFlow({
       return;
     }
     headingRef.current?.focus({ preventScroll: true });
-  }, [safeStepIndex]);
+  }, [currentStep.id]);
 
   function goToStep(next: number) {
     setStepError(null);
     setNameError(undefined);
     setProfileError(null);
     const clamped = Math.max(0, Math.min(next, steps.length - 1));
-    if (clamped === safeStepIndex) return;
+    const target = steps[clamped];
+    if (!target || target.id === currentStep.id) return;
     setDirection(clamped > safeStepIndex ? "forward" : "back");
-    setStepIndex(clamped);
+    setStepId(target.id);
   }
 
   function goTo(id: StepId) {
@@ -586,6 +726,11 @@ export function OnboardingFlow({
         ...patch,
       },
     });
+  }
+
+  function changeSetting(patch: Partial<Preferences>) {
+    setPreference(patch);
+    setSettingsTouched(true);
   }
 
   function selectSport(next: TrainingSport) {
@@ -629,12 +774,7 @@ export function OnboardingFlow({
   }
 
   function handleRaceContinue() {
-    const sport = preferences.trainingProfile?.mainSport ?? "run";
-    const options = RACE_DISTANCE_OPTIONS[sport];
-    const raceTemplateId =
-      preferences.trainingProfile?.raceTemplateId ??
-      options[0]?.templateId ??
-      null;
+    const raceTemplateId = preferences.trainingProfile?.raceTemplateId ?? null;
     const raceDate = preferences.trainingProfile?.raceDate ?? null;
     if (!raceTemplateId) {
       setStepError("Choose a race distance.");
@@ -667,13 +807,6 @@ export function OnboardingFlow({
     goTo("weekly");
   }
 
-  function handleWeeklyContinue() {
-    if (profile?.weeklyValue === null || profile?.weeklyValue === undefined) {
-      return;
-    }
-    goTo("experience");
-  }
-
   function handleNameChange(next: string) {
     setNameInput(next);
     const cleanedNext = cleanDisplayNameInput(next);
@@ -694,10 +827,6 @@ export function OnboardingFlow({
     if (hasTyped) {
       if (typed.length < 2) {
         setNameError("Use at least 2 characters.");
-        return;
-      }
-      if (typed.length > DISPLAY_NAME_MAX) {
-        setNameError("Keep your name to 60 characters or fewer.");
         return;
       }
     }
@@ -820,170 +949,42 @@ export function OnboardingFlow({
     case "google":
       continueDisabled = !googleAnyConnected;
       break;
+    case "settings":
+      continueDisabled = !settingsTouched;
+      break;
     default:
       continueDisabled = false;
   }
 
   function handleContinue() {
-    switch (currentStep.id) {
-      case "profile":
-        void submitProfile();
-        break;
-      case "sport":
-        goTo("goal");
-        break;
-      case "goal":
-        goToStep(safeStepIndex + 1);
-        break;
-      case "race":
-        handleRaceContinue();
-        break;
-      case "weekly":
-        handleWeeklyContinue();
-        break;
-      case "experience":
-        goTo("effort");
-        break;
-      case "effort":
-        goTo("mode");
-        break;
-      case "mode":
-        goToStep(safeStepIndex + 1);
-        break;
-      case "athlete":
-        goTo("wearable");
-        break;
-      case "wearable":
-        goToStep(safeStepIndex + 1);
-        break;
-      case "google":
-        goToStep(safeStepIndex + 1);
-        break;
-      case "settings":
-        goTo("finish");
-        break;
-      default:
-        break;
+    if (currentStep.id === "race") {
+      handleRaceContinue();
+      return;
     }
+    goToStep(safeStepIndex + 1);
   }
 
-  type SummaryRow = {
-    key: string;
-    label: string;
-    value: string;
-    empty?: boolean;
-    target: StepId;
-    ariaLabel: string;
-  };
-  const summaryRows: SummaryRow[] = [
-    {
-      key: "name",
-      label: "Name",
-      value: `${savedProfile.displayName} · ${
-        savedProfile.namePublic ? "Public" : "Private"
-      }`,
-      target: "profile",
-      ariaLabel: "Change name and public account",
-    },
-    {
-      key: "sport",
-      label: "Sport",
-      value: profileSummary.sport ?? "Not set",
-      empty: !profileSummary.sport,
-      target: "sport",
-      ariaLabel: "Change main sport",
-    },
-    {
-      key: "goal",
-      label: "Goal",
-      value: goalSummary,
-      empty: !profileSummary.goal,
-      target: "goal",
-      ariaLabel: "Change training goal",
-    },
-    {
-      key: "weekly",
-      label: "Weekly training",
-      value: profileSummary.weekly ?? "Not set",
-      empty: !profileSummary.weekly,
-      target: "weekly",
-      ariaLabel: "Change weekly training time",
-    },
-    {
-      key: "experience",
-      label: "Experience",
-      value: profileSummary.experience ?? "Not set",
-      empty: !profileSummary.experience,
-      target: "experience",
-      ariaLabel: "Change training experience",
-    },
-    {
-      key: "effort",
-      label: "Effort tracking",
-      value: profileSummary.effort ?? "Not set",
-      empty: !profileSummary.effort,
-      target: "effort",
-      ariaLabel: "Change effort tracking",
-    },
-    {
-      key: "mode",
-      label: "Mode",
-      value: modeLabel,
-      target: "mode",
-      ariaLabel: "Change account mode",
-    },
-  ];
-  if (isCoachMode) {
-    summaryRows.push({
-      key: "athlete",
-      label: "First athlete",
-      value: firstAthlete
-        ? `${firstAthlete.name} · ${
-            firstAthlete.status === "accepted" ? "Connected" : "Request sent"
-          }`
-        : "Skipped",
-      empty: !firstAthlete,
-      target: "athlete",
-      ariaLabel: "Change first athlete",
-    });
-  }
-  summaryRows.push({
-    key: "wearable",
-    label: "Wearable",
-    value: wearableSummary,
-    empty: !hasWearable,
-    target: "wearable",
-    ariaLabel: "Change wearable",
+  const summaryRows = buildSummaryRows({
+    displayName: savedProfile.displayName,
+    namePublic: savedProfile.namePublic,
+    profileSummary,
+    goalSummary,
+    isCoachMode,
+    firstAthlete,
+    wearableSummary,
+    hasWearable,
+    showGoogleStep,
+    googleSummary,
+    googleAnyConnected,
+    unitLabel,
+    weekLabel,
+    viewLabel,
+    themeLabel,
+    accentLabel,
   });
-  if (showGoogleStep) {
-    summaryRows.push({
-      key: "google",
-      label: "Google apps",
-      value: googleSummary,
-      empty: !googleAnyConnected,
-      target: "google",
-      ariaLabel: "Change Google apps",
-    });
-  }
-  summaryRows.push(
-    {
-      key: "basics",
-      label: "Units & calendar",
-      value: `${unitLabel} · ${weekLabel} start · ${viewLabel}`,
-      target: "settings",
-      ariaLabel: "Change units and calendar settings",
-    },
-    {
-      key: "appearance",
-      label: "Appearance",
-      value: `${themeLabel} theme · ${accentLabel} accent`,
-      target: "settings",
-      ariaLabel: "Change appearance",
-    },
-  );
 
   return (
-    <main className="onboarding-page flex min-h-dvh flex-col bg-background">
+    <main className="flex min-h-dvh flex-col bg-background">
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col px-4 sm:px-6">
         <header className="shrink-0 pt-[calc(0.75rem+env(safe-area-inset-top))]">
           <div
@@ -993,7 +994,7 @@ export function OnboardingFlow({
             aria-valuemax={steps.length}
             aria-valuenow={safeStepIndex + 1}
             aria-valuetext={`Step ${safeStepIndex + 1} of ${steps.length}: ${currentStep.label}`}
-            className="flex gap-1 sm:gap-1.5"
+            className="flex gap-1 sm:gap-2"
           >
             {steps.map((item, index) => (
               <span
@@ -1017,7 +1018,7 @@ export function OnboardingFlow({
                 onClick={() => goToStep(safeStepIndex - 1)}
                 disabled={savingProfile}
                 aria-label="Back"
-                className="-ml-2.5 grid size-10 place-items-center rounded-full text-on-surface transition-colors duration-150 hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40"
+                className="-ml-2 grid size-10 place-items-center rounded-full text-on-surface transition-colors duration-150 hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40"
               >
                 <ArrowLeft
                   aria-hidden="true"
@@ -1072,7 +1073,7 @@ export function OnboardingFlow({
                     aria-invalid={nameError ? true : undefined}
                     aria-describedby={nameError ? nameErrorId : undefined}
                     className={cn(
-                      "h-16 w-full rounded-2xl border bg-surface px-5 text-center text-xl font-medium text-on-surface transition-[border-color,box-shadow] duration-150 placeholder:font-normal placeholder:text-faint focus:outline-none focus:ring-2 disabled:opacity-60 sm:h-[4.5rem] sm:text-2xl",
+                      "h-16 w-full rounded-2xl border bg-surface px-5 text-center text-xl font-medium text-on-surface transition-[border-color,box-shadow] duration-150 placeholder:font-normal placeholder:text-faint focus:outline-none focus:ring-2 disabled:opacity-60 sm:text-2xl",
                       nameError
                         ? "border-error focus:border-error focus:ring-error/20"
                         : "border-outline-strong focus:border-ring focus:ring-ring/50",
@@ -1088,15 +1089,15 @@ export function OnboardingFlow({
                     </p>
                   ) : null}
                 </div>
-                <div className="mt-3.5 flex min-h-16 items-center justify-between gap-4 rounded-2xl border border-outline bg-surface px-4 py-3 sm:px-5">
+                <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-outline bg-surface p-4">
                   <div className="min-w-0">
                     <p
                       id={publicLabelId}
-                      className="text-[0.9375rem] font-medium leading-tight text-on-surface"
+                      className="text-base font-medium leading-6 text-on-surface"
                     >
                       Public account
                     </p>
-                    <p className="mt-1 text-xs leading-snug text-muted">
+                    <p className="mt-0.5 text-sm leading-5 text-muted">
                       People can find you in Messages
                     </p>
                   </div>
@@ -1111,7 +1112,7 @@ export function OnboardingFlow({
                   />
                 </div>
                 {profileError ? (
-                  <InlineAlert tone="error" className="mt-3">
+                  <InlineAlert tone="error" className="mt-4">
                     {profileError}
                   </InlineAlert>
                 ) : null}
@@ -1176,18 +1177,18 @@ export function OnboardingFlow({
                 <StepHeading headingRef={headingRef}>
                   Pick your race
                 </StepHeading>
-                <div className={cn(formColumnClass, "mt-6 space-y-5 sm:mt-7")}>
+                <div className={cn(formColumnClass, "mt-6 space-y-6 sm:mt-8")}>
                   <div>
                     <p
                       id="onboarding-race-distance-label"
-                      className="text-center text-[0.8125rem] font-medium text-muted"
+                      className="text-center text-sm font-medium text-muted"
                     >
                       Distance
                     </p>
                     <div
                       role="radiogroup"
                       aria-labelledby="onboarding-race-distance-label"
-                      className="mt-2.5 flex flex-wrap justify-center gap-2"
+                      className="mt-2 flex flex-wrap justify-center gap-2"
                     >
                       {raceOptions.map((option) => {
                         const selected = raceDistance === option.templateId;
@@ -1195,7 +1196,7 @@ export function OnboardingFlow({
                           <label
                             key={option.templateId}
                             className={cn(
-                              "inline-flex min-h-12 cursor-pointer select-none items-center rounded-full border px-5 py-3 text-[0.95rem] font-semibold leading-none transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                              "inline-flex min-h-12 cursor-pointer select-none items-center rounded-full border px-5 py-3 text-base font-semibold leading-none transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                               selected
                                 ? "border-primary bg-primary text-on-primary"
                                 : "border-outline-strong bg-surface text-on-surface hover:bg-surface-muted",
@@ -1223,7 +1224,7 @@ export function OnboardingFlow({
                   <div>
                     <label
                       htmlFor={raceDateId}
-                      className="block text-center text-[0.8125rem] font-medium text-muted"
+                      className="block text-center text-sm font-medium text-muted"
                     >
                       Race date
                     </label>
@@ -1242,7 +1243,7 @@ export function OnboardingFlow({
                         setStepError(null);
                       }}
                       className={cn(
-                        "mt-2.5 h-14 w-full rounded-2xl border bg-surface px-4 text-center text-lg font-medium text-on-surface tnum transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2",
+                        "mt-2 h-14 w-full rounded-2xl border bg-surface px-4 text-center text-lg font-medium text-on-surface tnum transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2",
                         stepError
                           ? "border-error focus:border-error focus:ring-error/20"
                           : "border-outline-strong focus:border-ring focus:ring-ring/50",
@@ -1253,7 +1254,7 @@ export function OnboardingFlow({
                 {stepError ? (
                   <InlineAlert
                     tone="error"
-                    className={cn(formColumnClass, "mt-3")}
+                    className={cn(formColumnClass, "mt-4")}
                   >
                     {stepError}
                   </InlineAlert>
@@ -1266,7 +1267,7 @@ export function OnboardingFlow({
                 <StepHeading headingRef={headingRef}>
                   How much time each week?
                 </StepHeading>
-                <div className={cn(formColumnClass, "mt-6 space-y-4 sm:mt-7")}>
+                <div className={cn(formColumnClass, "mt-6 space-y-4 sm:mt-8")}>
                   <div
                     role="radiogroup"
                     aria-label="Plan by"
@@ -1278,7 +1279,7 @@ export function OnboardingFlow({
                         <label
                           key={option.value}
                           className={cn(
-                            "relative cursor-pointer select-none rounded-full border border-transparent px-8 py-2.5 text-center text-sm font-medium leading-none transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                            "relative flex min-h-11 cursor-pointer select-none items-center justify-center rounded-full border border-transparent px-8 text-center text-sm font-medium leading-none transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
                             active
                               ? "bg-[var(--seg-on)] text-on-surface shadow-sm dark:border-input"
                               : "text-muted hover:text-on-surface",
@@ -1305,7 +1306,7 @@ export function OnboardingFlow({
                         : "Hours per week"
                     }
                     className={cn(
-                      "mx-auto grid w-full gap-2.5",
+                      "mx-auto grid w-full gap-2",
                       weeklyMode === "sessions"
                         ? "max-w-sm grid-cols-4"
                         : "grid-cols-3",
@@ -1334,12 +1335,12 @@ export function OnboardingFlow({
                             }}
                             className="sr-only"
                           />
-                          <span className="figure text-[1.65rem] leading-none">
+                          <span className="figure text-3xl leading-none">
                             {value}
                           </span>
                           <span
                             className={cn(
-                              "mt-1 text-[0.7rem] font-medium leading-none",
+                              "mt-1 text-xs font-medium leading-none",
                               selected ? "text-on-primary/75" : "text-muted",
                             )}
                           >
@@ -1483,6 +1484,7 @@ export function OnboardingFlow({
                             ? "Recommended"
                             : undefined
                       }
+                      indicator={false}
                     />
                   ))}
                 </div>
@@ -1490,10 +1492,10 @@ export function OnboardingFlow({
                   id="wearable-panel"
                   role="region"
                   aria-label={`${activeWearableMeta.name} connection`}
-                  className={cn(formColumnClass, "mt-3")}
+                  className={cn(formColumnClass, "mt-4")}
                 >
                   {connected[activeWearable] ? (
-                    <div className="flex items-center gap-3 rounded-2xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-4 py-4">
+                    <div className="flex items-center gap-4 rounded-2xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft p-4">
                       <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary">
                         <Check
                           aria-hidden="true"
@@ -1523,7 +1525,7 @@ export function OnboardingFlow({
                   Connect Google apps
                 </StepHeading>
                 {googleTasksNotice || googleCalendarNotice ? (
-                  <div className={cn(formColumnClass, "mt-5 grid gap-2")}>
+                  <div className={cn(formColumnClass, "mt-6 grid gap-2")}>
                     {googleTasksNotice ? (
                       <InlineAlert tone={googleTasksNotice.tone}>
                         {googleTasksNotice.message}
@@ -1536,20 +1538,20 @@ export function OnboardingFlow({
                     ) : null}
                   </div>
                 ) : null}
-                <div className={cn(formColumnClass, "mt-6 grid gap-2.5 sm:mt-7")}>
+                <div className={cn(formColumnClass, "mt-6 grid gap-2 sm:mt-8")}>
                   {GOOGLE_APPS.map((app) => {
                     const Icon = app.icon;
                     const isConnected = googleConnected[app.id];
                     return (
                       <div
                         key={app.id}
-                        className="flex flex-col gap-3 rounded-2xl border border-outline bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-5 sm:p-5"
+                        className="flex flex-col gap-4 rounded-2xl border border-outline bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
                       >
-                        <div className="flex min-w-0 items-center gap-3.5">
+                        <div className="flex min-w-0 items-center gap-4">
                           <span
                             aria-hidden="true"
                             className={cn(
-                              "grid size-11 shrink-0 place-items-center rounded-xl",
+                              "grid size-10 shrink-0 place-items-center rounded-xl",
                               isConnected
                                 ? "bg-primary text-on-primary"
                                 : "bg-surface-container text-on-surface",
@@ -1558,7 +1560,7 @@ export function OnboardingFlow({
                             <Icon className="size-5" strokeWidth={1.8} />
                           </span>
                           <div className="min-w-0">
-                            <p className="flex flex-wrap items-center gap-x-2 text-[1.0625rem] font-semibold leading-snug text-on-surface">
+                            <p className="flex flex-wrap items-center gap-x-2 text-base font-semibold leading-6 text-on-surface">
                               {app.name}
                               {isConnected ? (
                                 <span className="text-xs font-medium text-secondary">
@@ -1566,7 +1568,7 @@ export function OnboardingFlow({
                                 </span>
                               ) : null}
                             </p>
-                            <p className="mt-0.5 text-[0.8125rem] leading-snug text-muted">
+                            <p className="mt-0.5 text-sm leading-5 text-muted">
                               {app.summary}
                             </p>
                           </div>
@@ -1600,7 +1602,7 @@ export function OnboardingFlow({
                 <p
                   className={cn(
                     formColumnClass,
-                    "mt-3 text-center text-xs leading-snug text-muted",
+                    "mt-4 text-center text-xs leading-snug text-muted",
                   )}
                 >
                   Tokens save in your zone2 account.
@@ -1616,13 +1618,13 @@ export function OnboardingFlow({
                 <div
                   className={cn(
                     formColumnClass,
-                    "mt-6 divide-y divide-outline overflow-hidden rounded-2xl border border-outline bg-surface sm:mt-7",
+                    "mt-6 divide-y divide-outline overflow-hidden rounded-2xl border border-outline bg-surface sm:mt-8",
                   )}
                 >
-                  <div className="grid gap-2.5 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-5 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-4">
                     <h2
                       id="onboarding-units-label"
-                      className="text-[0.9375rem] font-medium text-on-surface"
+                      className="text-base font-medium text-on-surface"
                     >
                       Units
                     </h2>
@@ -1630,17 +1632,17 @@ export function OnboardingFlow({
                       name="onboarding-units"
                       value={unitSystem}
                       options={UNIT_OPTIONS}
-                      onChange={(value) => setPreference({ units: value })}
+                      onChange={(value) => changeSetting({ units: value })}
                       labelledBy="onboarding-units-label"
                       size="md"
                       fill
                     />
                   </div>
 
-                  <div className="grid gap-2.5 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-5 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-4">
                     <h2
                       id="onboarding-theme-label"
-                      className="text-[0.9375rem] font-medium text-on-surface"
+                      className="text-base font-medium text-on-surface"
                     >
                       Theme
                     </h2>
@@ -1648,17 +1650,17 @@ export function OnboardingFlow({
                       name="onboarding-theme"
                       value={preferences.theme}
                       options={THEME_OPTIONS}
-                      onChange={(value) => setPreference({ theme: value })}
+                      onChange={(value) => changeSetting({ theme: value })}
                       labelledBy="onboarding-theme-label"
                       size="md"
                       fill
                     />
                   </div>
 
-                  <div className="grid gap-2.5 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-5 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-4">
                     <h2
                       id="onboarding-accent-label"
-                      className="text-[0.9375rem] font-medium text-on-surface"
+                      className="text-base font-medium text-on-surface"
                     >
                       Accent color
                     </h2>
@@ -1666,17 +1668,17 @@ export function OnboardingFlow({
                       <AccentPicker
                         name="onboarding-accent"
                         value={preferences.accent}
-                        onChange={(value) => setPreference({ accent: value })}
+                        onChange={(value) => changeSetting({ accent: value })}
                         labelledBy="onboarding-accent-label"
                         className="rounded-full border border-outline bg-surface-muted p-1"
                       />
                     </div>
                   </div>
 
-                  <div className="grid gap-2.5 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-5 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-4">
                     <h2
                       id="onboarding-week-label"
-                      className="text-[0.9375rem] font-medium text-on-surface"
+                      className="text-base font-medium text-on-surface"
                     >
                       Week starts on
                     </h2>
@@ -1685,7 +1687,7 @@ export function OnboardingFlow({
                       value={preferences.firstDayOfWeek === 1 ? "1" : "0"}
                       options={WEEK_START_OPTIONS}
                       onChange={(value) =>
-                        setPreference({
+                        changeSetting({
                           firstDayOfWeek: value === "1" ? 1 : 0,
                         })
                       }
@@ -1695,10 +1697,10 @@ export function OnboardingFlow({
                     />
                   </div>
 
-                  <div className="grid gap-2.5 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-5 sm:px-5">
+                  <div className="grid gap-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-4">
                     <h2
                       id="onboarding-view-label"
-                      className="text-[0.9375rem] font-medium text-on-surface"
+                      className="text-base font-medium text-on-surface"
                     >
                       Calendar opens to
                     </h2>
@@ -1707,7 +1709,7 @@ export function OnboardingFlow({
                       value={preferences.defaultCalendarView}
                       options={VIEW_OPTIONS}
                       onChange={(value) =>
-                        setPreference({ defaultCalendarView: value })
+                        changeSetting({ defaultCalendarView: value })
                       }
                       labelledBy="onboarding-view-label"
                       size="md"
@@ -1724,10 +1726,10 @@ export function OnboardingFlow({
                 <StepHeading headingRef={headingRef}>
                   You&apos;re all set
                 </StepHeading>
-                <p className="mt-2 text-center text-[0.8125rem] leading-snug text-muted">
+                <p className="mt-2 text-center text-sm leading-snug text-muted">
                   Tap any row to change it.
                 </p>
-                <div className="mx-auto mt-5 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-outline bg-surface py-1.5 pl-4 pr-1.5">
+                <div className="mx-auto mt-6 flex w-fit max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-outline bg-surface p-1 pl-4">
                   <span className="text-xs font-medium text-muted">
                     Public ID
                   </span>
@@ -1740,22 +1742,21 @@ export function OnboardingFlow({
                     className="rounded-full"
                   />
                 </div>
-                <div className="mx-auto mt-5 grid w-full max-w-lg gap-2 sm:grid-cols-2">
+                <div className="mx-auto mt-6 grid w-full max-w-lg gap-2 sm:grid-cols-2">
                   {summaryRows.map((row) => (
                     <button
                       key={row.key}
                       type="button"
                       onClick={() => goTo(row.target)}
-                      aria-label={row.ariaLabel}
-                      className="flex min-h-[3.5rem] w-full items-center justify-between gap-3 rounded-2xl border border-outline bg-surface px-4 py-2.5 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-surface-container"
+                      className="flex min-h-14 w-full items-center justify-between gap-4 rounded-2xl border border-outline bg-surface px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-surface-container"
                     >
                       <span className="min-w-0">
-                        <span className="block text-[0.7rem] font-medium leading-tight text-muted">
+                        <span className="block text-xs font-medium leading-4 text-muted">
                           {row.label}
                         </span>
                         <span
                           className={cn(
-                            "mt-0.5 block text-sm font-semibold leading-snug",
+                            "mt-1 block text-sm font-semibold leading-5",
                             row.empty
                               ? "font-medium text-muted"
                               : "text-on-surface",
@@ -1787,7 +1788,7 @@ export function OnboardingFlow({
                   Start the tour
                   <ArrowRight
                     aria-hidden="true"
-                    className="size-[1.15rem]"
+                    className="size-5"
                     strokeWidth={2}
                   />
                 </Link>
@@ -1816,7 +1817,7 @@ export function OnboardingFlow({
                     {savingProfile ? null : (
                       <ArrowRight
                         aria-hidden="true"
-                        className="size-[1.15rem]"
+                        className="size-5"
                         strokeWidth={2}
                       />
                     )}
@@ -1831,7 +1832,7 @@ export function OnboardingFlow({
                     Continue
                     <ArrowRight
                       aria-hidden="true"
-                      className="size-[1.15rem]"
+                      className="size-5"
                       strokeWidth={2}
                     />
                   </button>
