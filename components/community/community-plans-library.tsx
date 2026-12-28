@@ -51,9 +51,14 @@ function hasActiveFilters(query: CommunityPlanQuery): boolean {
 /**
  * Public community plan library: search by title, filter by sport, goal,
  * weeks, and level, and sort by newest, most copied, or recently updated.
- * Works without an account.
+ * Works without an account. Shown inside Planning and at /community/plans.
  */
-export function CommunityPlansLibrary() {
+export function CommunityPlansLibrary({
+  onOpenMyPlans,
+}: {
+  /** When set, the sharing card switches to the My plans tab instead of navigating. */
+  onOpenMyPlans?: () => void;
+} = {}) {
   const [query, setQuery] = useState<CommunityPlanQuery>(
     EMPTY_COMMUNITY_PLAN_QUERY,
   );
@@ -350,16 +355,30 @@ export function CommunityPlansLibrary() {
             Share a plan of your own
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            Publish from Planning to share your weeks with other athletes. You
-            choose what to share and can unpublish at any time.
+            {onOpenMyPlans
+              ? "Publish from My plans to share your weeks with other athletes. You choose what to share and can unpublish at any time."
+              : "Publish from Planning to share your weeks with other athletes. You choose what to share and can unpublish at any time."}
           </p>
         </div>
-        <Link
-          href="/planning?tab=plans"
-          className={cn(buttonClassName({ variant: "outline", size: "md" }), "mt-3 sm:mt-0")}
-        >
-          Open Planning
-        </Link>
+        {onOpenMyPlans ? (
+          <button
+            type="button"
+            onClick={onOpenMyPlans}
+            className={cn(
+              buttonClassName({ variant: "outline", size: "md" }),
+              "mt-3 sm:mt-0",
+            )}
+          >
+            Open My plans
+          </button>
+        ) : (
+          <Link
+            href="/planning?tab=plans"
+            className={cn(buttonClassName({ variant: "outline", size: "md" }), "mt-3 sm:mt-0")}
+          >
+            Open Planning
+          </Link>
+        )}
       </div>
     </div>
   );

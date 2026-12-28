@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import {
   CalendarClock,
   CalendarRange,
@@ -23,7 +22,14 @@ import type { ProviderStatus } from "@/lib/providers";
 import type { WorkoutLibraryEntry } from "@/lib/workout-library";
 import { cn } from "@/lib/utils";
 
-type PlanningMode = "race" | "annual" | "ai" | "workout" | "library" | "plans";
+type PlanningMode =
+  | "race"
+  | "annual"
+  | "ai"
+  | "workout"
+  | "library"
+  | "plans"
+  | "community";
 
 const PLANNING_MODES: readonly {
   id: PlanningMode;
@@ -36,6 +42,7 @@ const PLANNING_MODES: readonly {
   { id: "workout", label: "Workout builder", icon: Dumbbell },
   { id: "library", label: "Workout library", icon: Library },
   { id: "plans", label: "My plans", icon: FolderOpen },
+  { id: "community", label: "Community", icon: Users },
 ];
 
 function PlannerPanelSkeleton() {
@@ -98,12 +105,20 @@ const myPlansPanel = dynamic(
     ),
   { loading: () => <PlannerPanelSkeleton /> },
 );
+const communityPlansLibrary = dynamic(
+  () =>
+    import("@/components/community/community-plans-library").then(
+      (mod) => mod.CommunityPlansLibrary,
+    ),
+  { loading: () => <PlannerPanelSkeleton /> },
+);
 
 /**
- * Planning hub with four clear modes: a race plan template, an AI plan from
- * a prompt, a structured workout for intervals.icu or Garmin, and a library
- * of saved workouts. Each panel loads on first visit and stays mounted after
- * that, so a generated plan survives switching tabs.
+ * Planning hub with clear modes: a race plan template, an AI plan from a
+ * prompt, a structured workout for intervals.icu or Garmin, a library of
+ * saved workouts, your own plans, and community plans shared by athletes.
+ * Each panel loads on first visit and stays mounted after that, so a
+ * generated plan survives switching tabs.
  */
 export function WorkoutPlanner({
   providers,
@@ -131,6 +146,7 @@ export function WorkoutPlanner({
     workout: null,
     library: null,
     plans: null,
+    community: null,
   });
   const {
     ref: tabsScrollerRef,
@@ -177,6 +193,7 @@ export function WorkoutPlanner({
   const WorkoutBuilder = workoutBuilder;
   const WorkoutLibrary = workoutLibrary;
   const MyPlansPanel = myPlansPanel;
+  const CommunityPlansLibrary = communityPlansLibrary;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -231,13 +248,6 @@ export function WorkoutPlanner({
             className="sm:hidden"
           />
         </div>
-        <Link
-          href="/community/plans"
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-2xl surface-3d px-3 text-[0.8125rem] font-medium text-on-surface shadow-panel transition-colors duration-150 hover:bg-surface-muted sm:h-10"
-        >
-          <Users aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.8} />
-          Community plans
-        </Link>
       </div>
 
       {visited.has("race") ? (
@@ -326,6 +336,19 @@ export function WorkoutPlanner({
           className="focus-visible:outline-none"
         >
           <MyPlansPanel accountName={accountName} />
+        </div>
+      ) : null}
+
+      {visited.has("community") ? (
+        <div
+          id="planning-panel-community"
+          role="tabpanel"
+          aria-labelledby="planning-tab-community"
+          tabIndex={0}
+          hidden={mode !== "community"}
+          className="focus-visible:outline-none"
+        >
+          <CommunityPlansLibrary onOpenMyPlans={() => selectMode("plans")} />
         </div>
       ) : null}
     </div>

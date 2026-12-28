@@ -14,7 +14,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Bot,
-  Brain,
   CalendarCheck,
   CalendarDays,
   Check,
@@ -208,15 +207,6 @@ function buildTourSteps(mode: "athlete" | "coach", mobile: boolean): TourStep[] 
       targets: [target("ai", false)],
     },
     {
-      id: "brain",
-      icon: Brain,
-      title: "Athlete Brain",
-      description: where(
-        "Facts and notes you, the site, and the AI keep about your training.",
-      ),
-      targets: [target("brain", false)],
-    },
-    {
       id: "automation",
       icon: Workflow,
       title: "Automation",
@@ -230,7 +220,7 @@ function buildTourSteps(mode: "athlete" | "coach", mobile: boolean): TourStep[] 
       icon: Wrench,
       title: "Tools",
       description: where(
-        "HR zones, pace curves, race predictions, and more calculators.",
+        "HR zones, Athlete Brain, fatigue tests, pace curves, race predictions, and more calculators.",
       ),
       targets: [target("tools", false)],
     },

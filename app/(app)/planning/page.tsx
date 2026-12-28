@@ -18,7 +18,9 @@ export default async function PlanningPage({
   return (
     <WorkoutPlanner
       providers={providersFromSession(session)}
-      initialMode={tab === "plans" ? "plans" : undefined}
+      initialMode={
+        tab === "plans" ? "plans" : tab === "community" ? "community" : undefined
+      }
       accountName={session.account?.displayName ?? null}
     />
   );

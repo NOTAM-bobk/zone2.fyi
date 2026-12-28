@@ -12,6 +12,8 @@ export type { ToolId };
 
 const TOOL_LABELS: Record<ToolId, string> = {
   zones: "Zones",
+  brain: "Athlete Brain",
+  fatigue: "Fatigue tests",
   "stream-zones": "Stream zones",
   insta: "Insta",
   curves: "Curves",
@@ -87,6 +89,14 @@ function lazyTool(
 const TOOL_PANELS: Record<ToolId, ComponentType<ToolPanelProps>> = {
   zones: lazyTool(() =>
     import("@/components/tools/zones-viewer").then((mod) => mod.ZonesViewer),
+  ),
+  brain: lazyTool(() =>
+    import("@/components/tools/brain-tool").then((mod) => mod.BrainTool),
+  ),
+  fatigue: lazyTool(() =>
+    import("@/components/tools/fatigue-tests-tool").then(
+      (mod) => mod.FatigueTestsTool,
+    ),
   ),
   "stream-zones": lazyTool(() =>
     import("@/components/tools/stream-zones-tool").then(

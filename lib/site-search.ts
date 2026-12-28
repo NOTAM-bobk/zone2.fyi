@@ -29,17 +29,16 @@ export type SiteSearchResult =
   | CalendarSearchResult;
 
 const PAGE_KEYWORDS: Record<string, string> = {
-  brain: "athlete brain notes memory facts profile goals health ai remember",
-  calendar: "week month agenda schedule events notes plan training upload",
-  activities: "workouts sessions history runs rides upload fit tcx gpx manual",
+  calendar: "week month agenda schedule events notes plan training upload day insights weather forecast",
+  activities: "workouts sessions history runs rides upload fit tcx gpx manual weather conditions forecast analysis",
   fitness: "wellness ctl atl tsb load fatigue form volume trends charts",
   recovery: "garmin sleep hrv resting heart rate steps readiness insights",
-  tools: "calculators zones curves predictor splits gear shoes bikes convert stamina age insta paces gap grade track band calories vdot prognosis tiles patterns vo2max file converter creator gpx fit tcx ics strava calendar",
+  tools: "calculators zones athlete brain fatigue tests curves predictor splits gear shoes bikes convert stamina age insta paces gap grade track band calories vdot prognosis tiles patterns vo2max file converter creator gpx fit tcx ics strava calendar",
   progress: "xp rank badges quests achievements prs streak shop compliance radar",
   messages: "chat chats zone2 group intervals inbox",
   ai: "assistant coach chat plan builder",
   automation: "rules workflows triggers schedule",
-  planning: "plans workouts race training plan builder calendar",
+  planning: "plans workouts race training plan builder calendar community shared publish browse",
 };
 
 const EXTRA_PAGES: readonly SiteSearchEntry[] = [
@@ -94,6 +93,24 @@ const TOOL_ENTRIES: readonly SiteSearchEntry[] = [
     subtitle: "Heart rate, power, and pace zones by sport.",
     href: "/tools?tool=zones",
     keywords: "hr heart rate power pace ftp lthr threshold training zones",
+    category: "Tool",
+  },
+  {
+    id: "tool-brain",
+    title: "Athlete Brain",
+    subtitle: "Facts and notes about you from activities, the AI, and you.",
+    href: "/tools?tool=brain",
+    keywords:
+      "athlete brain notes memory facts profile goals health ai remember canvas",
+    category: "Tool",
+  },
+  {
+    id: "tool-fatigue",
+    title: "Fatigue tests",
+    subtitle: "Steady effort tests for fitness and fatigue.",
+    href: "/tools?tool=fatigue",
+    keywords:
+      "fatigue tests steady efforts heart rate drift recovery efficiency rpe",
     category: "Tool",
   },
   {

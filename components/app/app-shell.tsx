@@ -6,16 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Bot,
-  Brain,
   CalendarCheck,
   CalendarDays,
   ChevronRight,
   ClipboardList,
-  CloudSun,
   Dumbbell,
   Ellipsis,
   Footprints,
-  Gauge,
   LayoutDashboard,
   MessagesSquare,
   PanelLeft,
@@ -121,13 +118,6 @@ const SHELL_NAV: readonly ShellNavItem[] = [
     phoneBar: true,
   },
   {
-    id: "community",
-    href: "/community/plans",
-    label: "Community",
-    icon: Users,
-    description: "Training plans shared by athletes",
-  },
-  {
     id: "fitness",
     href: "/fitness",
     label: "Fitness & wellness",
@@ -135,21 +125,6 @@ const SHELL_NAV: readonly ShellNavItem[] = [
     icon: TrendingUp,
     requires: "intervals",
     phoneBar: true,
-  },
-  {
-    id: "weather",
-    href: "/weather",
-    label: "Weather",
-    icon: CloudSun,
-    description: "Outdoor forecast and best time windows",
-  },
-  {
-    id: "fatigue",
-    href: "/fatigue-tests",
-    label: "Fatigue tests",
-    icon: Gauge,
-    description: "Steady effort tests for fitness and fatigue",
-    requires: "intervals",
   },
   {
     id: "progress",
@@ -172,14 +147,6 @@ const SHELL_NAV: readonly ShellNavItem[] = [
     href: "/ai",
     label: "AI Coach",
     icon: Bot,
-  },
-  {
-    id: "brain",
-    href: "/brain",
-    label: "Athlete Brain",
-    shortLabel: "Brain",
-    icon: Brain,
-    description: "Facts and notes the site, AI, and you keep about you",
   },
   {
     id: "automation",
