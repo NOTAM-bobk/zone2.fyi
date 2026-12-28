@@ -8,6 +8,12 @@ import {
   type GarminWorkoutTarget,
 } from "@/lib/garmin-mcp/workout-spec";
 import {
+  formatPaceSeconds,
+  formatZoneNumber,
+  formatZoneRange,
+  type CustomZoneTarget,
+} from "@/lib/stream-zones";
+import {
   addDays,
   dateKeyFromDateTime,
   startOfWeekKey,
@@ -128,7 +134,69 @@ function intervalsDistance(meters: number): string {
 function intervalsTarget(target?: GarminWorkoutTarget): string | null {
   if (!target) return null;
   if (target.type === "heart_rate_zone") return `Z${target.zone} HR`;
-  return `${target.fastest}-${target.slowest}/km Pace`;
+  if (target.type === "pace") return `${target.fastest}-${target.slowest}/km Pace`;
+  return null;
+}
+
+type IntervalsCustomPlan = {
+  /** Native target token, when intervals.icu supports the stream. */
+  target: string | null;
+  /** Secondary cadence token. */
+  cadence: string | null;
+  /** Step label text, used when no native target exists for the stream. */
+  label: string;
+};
+
+function intervalsCustomTarget(target: CustomZoneTarget): IntervalsCustomPlan {
+  const range = formatZoneRange(target.stream, target.min, target.max);
+  const label = `Zone ${target.zoneIndex + 1}: ${range}`;
+  if (target.stream === "watts") {
+    if (target.min !== null && target.max !== null) {
+      return {
+        target: `${formatZoneNumber(target.min)}-${formatZoneNumber(target.max)}w`,
+        cadence: null,
+        label,
+      };
+    }
+    const value = target.min ?? target.max;
+    return {
+      target: value !== null ? `${formatZoneNumber(value)}w` : null,
+      cadence: null,
+      label,
+    };
+  }
+  if (target.stream === "pace") {
+    if (target.min !== null && target.max !== null) {
+      return {
+        target: `${formatPaceSeconds(target.min)}-${formatPaceSeconds(target.max)}/km Pace`,
+        cadence: null,
+        label,
+      };
+    }
+    const value = target.min ?? target.max;
+    return {
+      target: value !== null ? `${formatPaceSeconds(value)}/km Pace` : null,
+      cadence: null,
+      label,
+    };
+  }
+  if (target.stream === "cadence") {
+    const rpm = (value: number) => String(Math.round(value));
+    if (target.min !== null && target.max !== null) {
+      return {
+        target: null,
+        cadence: `${rpm(target.min)}-${rpm(target.max)}rpm`,
+        label,
+      };
+    }
+    const value = target.min ?? target.max;
+    return {
+      target: null,
+      cadence: value !== null ? `${rpm(value)}rpm` : null,
+      label,
+    };
+  }
+  return { target: null, cadence: null, label };
 }
 
 const INTERVALS_STEP_CUES: Record<GarminWorkoutSimpleStep["kind"], string> = {
@@ -143,6 +211,12 @@ function intervalsStepLine(step: GarminWorkoutSimpleStep): string {
   const parts = ["-"];
   const cue = INTERVALS_STEP_CUES[step.kind];
   if (cue) parts.push(cue);
+  const custom =
+    step.target?.type === "custom_zone"
+      ? intervalsCustomTarget(step.target)
+      : null;
+  const target = custom ? custom.target : intervalsTarget(step.target);
+  if (custom && !target && !custom.cadence) parts.push(custom.label);
   if (step.duration.type === "time") {
     parts.push(intervalsDuration(step.duration.seconds));
   } else if (step.duration.type === "distance") {
@@ -151,8 +225,8 @@ function intervalsStepLine(step: GarminWorkoutSimpleStep): string {
     // intervals.icu still needs a duration to estimate load for a lap step.
     parts.push("2m");
   }
-  const target = intervalsTarget(step.target);
   if (target) parts.push(target);
+  if (custom?.cadence) parts.push(custom.cadence);
   if (step.duration.type === "lap_button") parts.push("press lap");
   return parts.join(" ");
 }
@@ -222,6 +296,11 @@ function stepPower(step: GarminWorkoutSimpleStep): number {
     return ZONE_POWER[step.target.zone] ?? 0.75;
   }
   if (step.target?.type === "pace") return 0.9;
+  if (step.target?.type === "custom_zone") {
+    const relative =
+      (step.target.zoneIndex + 0.5) / Math.max(1, step.target.zoneCount);
+    return 0.5 + relative * 0.6;
+  }
   switch (step.kind) {
     case "warmup":
       return 0.6;
@@ -255,6 +334,19 @@ function estimateStepSeconds(
       const slowest = parsePace(step.target.slowest);
       if (fastest !== null && slowest !== null) {
         pacePerKm = (fastest + slowest) / 2;
+      }
+    } else if (step.target?.type === "custom_zone") {
+      const low = step.target.min;
+      const high = step.target.max;
+      if (step.target.stream === "pace" && low !== null && high !== null) {
+        pacePerKm = (low + high) / 2;
+      } else if (
+        step.target.stream === "speed" &&
+        low !== null &&
+        high !== null &&
+        (low + high) / 2 > 0
+      ) {
+        pacePerKm = 3_600 / ((low + high) / 2);
       }
     }
     return Math.max(

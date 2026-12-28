@@ -114,6 +114,14 @@ function SessionRow({
         <p className="mt-0.5 text-xs leading-relaxed text-muted">
           {session.description}
         </p>
+        {session.prescription ? (
+          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-[0.7rem]">
+            <span className="text-muted">Target</span>
+            <span className="tnum font-semibold text-on-surface">
+              {session.prescription}
+            </span>
+          </p>
+        ) : null}
         {meta.length > 0 ? (
           <p className="tnum mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.7rem] font-medium text-on-surface">
             {session.distanceMeters !== null && session.distanceMeters > 0 ? (

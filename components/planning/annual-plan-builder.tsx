@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
 import { inputClassName } from "@/components/ui/secret-input";
+import { useStreamZones } from "@/hooks/use-stream-zones";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
@@ -53,10 +54,16 @@ import {
   type AnnualPlan,
   type AnnualPlanInput,
   type AnnualPlanMove,
+  type AnnualPlanSport,
   type EventPriority,
 } from "@/lib/annual-plan";
 import { formatDayLong } from "@/lib/calendar-format";
 import { addDays, dateKeyFromLocalDate, isValidDateKey } from "@/lib/date-keys";
+import {
+  applyPlanZonePrescriptions,
+  sessionZonePrescription,
+  type PlanZoneSport,
+} from "@/lib/plan-zone-targets";
 import { PLAN_LEVEL_OPTIONS, type PlanLevel } from "@/lib/plan-templates";
 import {
   displayDistanceToMeters,
@@ -107,6 +114,14 @@ function createEventId(): string {
 function displayDistance(meters: number, unitSystem: UnitSystem): string {
   const value = metersToDisplayDistance(meters, unitSystem);
   return String(Math.round(value * 10) / 10);
+}
+
+/** Annual plan sports that map directly to a stream zone sport. */
+function annualSessionZoneSport(sport: AnnualPlanSport): PlanZoneSport | null {
+  if (sport === "run" || sport === "ride" || sport === "swim" || sport === "other") {
+    return sport;
+  }
+  return null;
 }
 
 function eventRowFromEvent(
@@ -592,6 +607,7 @@ function AnnualPlanBuilderInner({
 }) {
   const todayKey = useTodayKey();
   const unitSystem = useUnitSystem();
+  const { sets: zoneSets } = useStreamZones();
   const calendar = usePlanCalendar();
   const resetCalendarRef = useRef(calendar.reset);
   useEffect(() => {
@@ -621,9 +637,32 @@ function AnnualPlanBuilderInner({
     [plan, moves],
   );
   const calendarWeeks = useMemo(
-    () => (movedPlan ? annualPlanToCalendarWeeks(movedPlan) : []),
-    [movedPlan],
+    () =>
+      movedPlan
+        ? applyPlanZonePrescriptions(
+            annualPlanToCalendarWeeks(movedPlan),
+            zoneSets,
+            unitSystem,
+          )
+        : [],
+    [movedPlan, zoneSets, unitSystem],
   );
+  const zonePrescriptions = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!movedPlan || zoneSets.length === 0) return map;
+    for (const week of movedPlan.weeks) {
+      for (const session of week.sessions) {
+        const prescription = sessionZonePrescription(
+          zoneSets,
+          annualSessionZoneSport(session.sport),
+          session.type,
+          unitSystem,
+        );
+        if (prescription) map.set(session.id, prescription);
+      }
+    }
+    return map;
+  }, [movedPlan, zoneSets, unitSystem]);
 
   const addingToCalendar = calendar.state.status === "adding";
 
@@ -1108,6 +1147,7 @@ function AnnualPlanBuilderInner({
             unitSystem={unitSystem}
             canEdit={!addingToCalendar}
             onMove={handleMove}
+            zonePrescriptions={zonePrescriptions}
           />
         </>
       ) : null}

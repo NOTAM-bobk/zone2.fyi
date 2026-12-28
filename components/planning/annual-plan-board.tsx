@@ -90,6 +90,7 @@ function SessionCard({
   onMove,
   seasonStart,
   seasonEnd,
+  prescription,
 }: {
   session: AnnualSession;
   unitSystem: UnitSystem;
@@ -97,6 +98,7 @@ function SessionCard({
   onMove: (sessionId: string, date: string) => void;
   seasonStart: string;
   seasonEnd: string;
+  prescription?: string | null;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: session.id,
@@ -156,6 +158,11 @@ function SessionCard({
             {session.durationMinutes} min
             {distance ? ` · ${distance}` : ""}
           </p>
+          {prescription ? (
+            <p className="tnum mt-0.5 text-[0.62rem] font-semibold text-primary">
+              Target {prescription}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -254,6 +261,7 @@ function WeekSection({
   onMove,
   seasonStart,
   seasonEnd,
+  zonePrescriptions,
 }: {
   week: AnnualWeek;
   unitSystem: UnitSystem;
@@ -261,6 +269,7 @@ function WeekSection({
   onMove: (sessionId: string, date: string) => void;
   seasonStart: string;
   seasonEnd: string;
+  zonePrescriptions?: ReadonlyMap<string, string>;
 }) {
   const byDate = useMemo(() => {
     const map = new Map<string, AnnualSession[]>();
@@ -357,6 +366,7 @@ function WeekSection({
                   onMove={onMove}
                   seasonStart={seasonStart}
                   seasonEnd={seasonEnd}
+                  prescription={zonePrescriptions?.get(session.id) ?? null}
                 />
               ))}
             </DayCell>
@@ -403,11 +413,13 @@ export function AnnualPlanBoard({
   unitSystem,
   canEdit,
   onMove,
+  zonePrescriptions,
 }: {
   plan: AnnualPlan;
   unitSystem: UnitSystem;
   canEdit: boolean;
   onMove: (sessionId: string, date: string) => void;
+  zonePrescriptions?: ReadonlyMap<string, string>;
 }) {
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_WEEKS);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -464,6 +476,7 @@ export function AnnualPlanBoard({
             onMove={onMove}
             seasonStart={plan.seasonStart}
             seasonEnd={plan.seasonEnd}
+            zonePrescriptions={zonePrescriptions}
           />
         ))}
         <DragOverlay dropAnimation={null}>

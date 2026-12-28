@@ -23,9 +23,11 @@ import { Button } from "@/components/ui/button";
 import { MascotBadge } from "@/components/ui/mascot";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { inputClassName } from "@/components/ui/secret-input";
+import { useStreamZones } from "@/hooks/use-stream-zones";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { isValidDateKey } from "@/lib/date-keys";
+import { applyPlanZonePrescriptions } from "@/lib/plan-zone-targets";
 import {
   defaultTrainingProfile,
   isRaceTemplateId,
@@ -166,6 +168,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
   const calendar = usePlanCalendar();
   const formRef = useRef<HTMLFormElement>(null);
   const { preferences, setPreference } = usePreferences();
+  const { sets: zoneSets } = useStreamZones();
   const profile = preferences.trainingProfile;
 
   // Null until the athlete picks a card, so onboarding answers keep setting
@@ -276,6 +279,11 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
       });
     }
   }
+
+  const planWeeks = useMemo(
+    () => (plan ? applyPlanZonePrescriptions(plan.weeks, zoneSets, unitSystem) : []),
+    [plan, zoneSets, unitSystem],
+  );
 
   const errorDescribedBy = (field: PlanFormField) =>
     errors[field] ? errorIdFor(field) : undefined;
@@ -635,7 +643,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
             title: plan.title,
             raceDate: plan.raceDate,
             endDateLabel: isYearPlan ? "Goal day" : "Race day",
-            weeks: plan.weeks,
+            weeks: planWeeks,
             notes: plan.notes,
           }}
           unitSystem={unitSystem}
@@ -643,7 +651,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
             <div className="space-y-3">
               <PlanCalendarAction
                 canAdd={canAddToCalendar}
-                weeks={plan.weeks}
+                weeks={planWeeks}
                 planTitle={plan.title}
                 calendar={calendar}
               />

@@ -546,6 +546,8 @@ export type PlanSession = {
   description: string;
   durationMinutes: number | null;
   distanceMeters: number | null;
+  /** Target text from the athlete's saved custom stream zones, when available. */
+  prescription?: string | null;
 };
 
 export type PlanPhase = "base" | "build" | "peak" | "taper" | "race";
@@ -2528,7 +2530,14 @@ export function buildTrainingPlan(
 
 export type PlannableSession = Pick<
   PlanSession,
-  "date" | "sport" | "name" | "description" | "durationMinutes" | "distanceMeters" | "type"
+  "date" |
+    "sport" |
+    "name" |
+    "description" |
+    "durationMinutes" |
+    "distanceMeters" |
+    "type" |
+    "prescription"
 >;
 
 /** Flatten plan weeks into scheduled sessions, skipping rest days. */
@@ -2559,11 +2568,19 @@ export function planSessionToEventInput(session: PlannableSession): PlanEventRes
     session.distanceMeters !== null && session.distanceMeters > 0
       ? Math.round(session.distanceMeters)
       : null;
+  const prescription = session.prescription?.trim();
+  const description = [
+    session.description.trim() || null,
+    prescription ? `Target: ${prescription}` : null,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join("\n")
+    .slice(0, 1_000);
   const parsed = eventWriteSchema.safeParse({
     category: "WORKOUT",
     type: session.sport,
     name: session.name.slice(0, 160),
-    description: session.description.trim().slice(0, 1_000) || null,
+    description: description || null,
     startDateLocal: session.date,
     endDateLocal: null,
     plannedTimeSeconds: durationSeconds,

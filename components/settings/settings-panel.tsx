@@ -1685,7 +1685,9 @@ export function SettingsPanel({
               <ul className="space-y-2 px-5 py-4 text-sm leading-relaxed text-muted sm:px-6">
                 <li>
                   <span className="font-medium text-on-surface">Stream zones.</span>{" "}
-                  Tools → Stream zones, and time in custom zones on activity pages.
+                  Tools → Stream zones, time in custom zones on activity pages,
+                  custom zone targets in the workout builder, and plan session
+                  targets on Planning.
                 </li>
                 <li>
                   <span className="font-medium text-on-surface">CSV stream data.</span>{" "}

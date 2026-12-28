@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/segmented-control";
 import { inputClassName } from "@/components/ui/secret-input";
 import { useEventMutations } from "@/hooks/use-planning";
+import { useStreamZones } from "@/hooks/use-stream-zones";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import { formatDayShort } from "@/lib/calendar-format";
@@ -42,7 +43,19 @@ import {
   type WorkoutTargetMode,
 } from "@/lib/garmin-mcp/workout-spec";
 import type { ProviderStatus } from "@/lib/providers";
-import { distanceUnitLabel } from "@/lib/units";
+import {
+  STREAM_ZONE_META,
+  customZoneTargetFromSet,
+  customZoneTargetLabel,
+  parseCustomZoneTarget,
+  serializeCustomZoneTarget,
+  zoneCount,
+  zoneRangeLabel,
+  zoneSetMatchesSport,
+  type StreamZoneSet,
+  type StreamZoneSport,
+} from "@/lib/stream-zones";
+import { distanceUnitLabel, type UnitSystem } from "@/lib/units";
 import {
   WORKOUT_REPEAT_WEEKDAY_OPTIONS,
   buildIntervalsWorkoutText,
@@ -95,11 +108,16 @@ const INTERVAL_MODE_OPTIONS: readonly SegmentedOption<WorkoutIntervalMode>[] = [
   { value: "distance", label: "Distance" },
 ];
 
-const TARGET_OPTIONS: readonly SegmentedOption<WorkoutTargetMode>[] = [
+const TARGET_MODE_OPTIONS: readonly SegmentedOption<WorkoutTargetMode>[] = [
   { value: "none", label: "None" },
   { value: "zone", label: "Heart rate" },
   { value: "pace", label: "Pace" },
 ];
+
+const CUSTOM_TARGET_OPTION: SegmentedOption<WorkoutTargetMode> = {
+  value: "custom",
+  label: "Custom zone",
+};
 
 const ZONE_OPTIONS: readonly { value: string; label: string }[] = [
   { value: "1", label: "Z1" },
@@ -121,20 +139,165 @@ const FORM_FIELDS = [
   "warmupMinutes",
   "warmupPaceFast",
   "warmupPaceSlow",
+  "warmupCustomTarget",
   "repeats",
   "intervalMinutes",
   "intervalDistance",
   "intervalZone",
   "paceFast",
   "paceSlow",
+  "intervalCustomTarget",
   "recoveryMinutes",
   "recoveryZone",
+  "recoveryCustomTarget",
   "cooldownMinutes",
   "cooldownPaceFast",
   "cooldownPaceSlow",
+  "cooldownCustomTarget",
   "repeatDays",
   "repeatWeeks",
 ] as const satisfies readonly WorkoutFormField[];
+
+const WORKOUT_ZONE_SPORTS: Record<
+  GarminWorkoutSport,
+  Exclude<StreamZoneSport, "all">
+> = {
+  running: "run",
+  cycling: "ride",
+  swimming: "swim",
+  other: "other",
+};
+
+function workoutZoneSport(sport: GarminWorkoutSport): Exclude<StreamZoneSport, "all"> {
+  return WORKOUT_ZONE_SPORTS[sport] ?? "other";
+}
+
+/** Custom target select and zone select for one workout step. */
+function CustomZoneTargetField({
+  name,
+  label,
+  emptyLabel,
+  hint,
+  sets,
+  value,
+  onChange,
+  initialZoneIndex,
+  error,
+  errorId,
+  disabled,
+  unitSystem,
+  optional = true,
+  onClear,
+}: {
+  name: string;
+  label: string;
+  emptyLabel: string;
+  hint?: string;
+  sets: readonly StreamZoneSet[];
+  value: string;
+  onChange: (next: string) => void;
+  initialZoneIndex: number;
+  error?: string;
+  errorId: string;
+  disabled: boolean;
+  unitSystem: UnitSystem;
+  optional?: boolean;
+  onClear?: () => void;
+}) {
+  const target = parseCustomZoneTarget(value);
+  const selectedSet = target
+    ? (sets.find((set) => set.id === target.setId) ?? null)
+    : null;
+  const selectedSetId = selectedSet ? selectedSet.id : (target?.setId ?? "");
+  const knownSet = target
+    ? sets.some((set) => set.id === target.setId)
+    : true;
+
+  return (
+    <>
+      <PlanningField
+        label={label}
+        htmlFor={`workout-${name}`}
+        error={error}
+        errorId={errorId}
+        hint={hint}
+        optional={optional}
+      >
+        <select
+          id={`workout-${name}`}
+          name={name}
+          value={selectedSetId}
+          onChange={(event) => {
+            const nextId = event.target.value;
+            if (!nextId) {
+              if (onClear) onClear();
+              else onChange("");
+              return;
+            }
+            const set = sets.find((item) => item.id === nextId);
+            if (!set) return;
+            const index = Math.min(initialZoneIndex, zoneCount(set) - 1);
+            onChange(
+              serializeCustomZoneTarget(customZoneTargetFromSet(set, index)),
+            );
+          }}
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          className={inputClassName(Boolean(error))}
+        >
+          <option value="">{emptyLabel}</option>
+          {!knownSet && target ? (
+            <option value={target.setId}>
+              {target.setName} (not saved on this device)
+            </option>
+          ) : null}
+          {sets.map((set) => (
+            <option key={set.id} value={set.id}>
+              {set.name} · {STREAM_ZONE_META[set.stream].label} (
+              {STREAM_ZONE_META[set.stream].unit})
+            </option>
+          ))}
+        </select>
+      </PlanningField>
+      {target ? (
+        <PlanningField
+          label="Zone"
+          htmlFor={`workout-${name}-zone`}
+          hint={selectedSet ? undefined : "The saved target is kept if its zone set is deleted."}
+        >
+          {selectedSet ? (
+            <select
+              id={`workout-${name}-zone`}
+              value={String(target.zoneIndex)}
+              onChange={(event) => {
+                const index = Number(event.target.value);
+                onChange(
+                  serializeCustomZoneTarget(
+                    customZoneTargetFromSet(selectedSet, index),
+                  ),
+                );
+              }}
+              disabled={disabled}
+              className={inputClassName(false)}
+            >
+              {Array.from({ length: zoneCount(selectedSet) }, (_, index) => (
+                <option key={index} value={index}>
+                  {selectedSet.zoneNames[index]?.trim() || `Zone ${index + 1}`}{" "}
+                  · {zoneRangeLabel(selectedSet, index, unitSystem)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="tnum flex h-10 items-center rounded-xl border border-outline bg-surface-muted px-3 text-sm text-on-surface">
+              {customZoneTargetLabel(target, unitSystem)}
+            </div>
+          )}
+        </PlanningField>
+      ) : null}
+    </>
+  );
+}
 
 function isWorkoutFormField(value: string): value is WorkoutFormField {
   return (FORM_FIELDS as readonly string[]).includes(value);
@@ -211,6 +374,22 @@ export function WorkoutBuilder({
   const [buildMode, setBuildMode] = useState<BuildMode>("form");
   const [workoutText, setWorkoutText] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
+  const { sets: zoneSets, loaded: zoneSetsLoaded } = useStreamZones();
+  const workoutZone = workoutZoneSport(form.sport);
+  const eligibleZoneSets = useMemo(
+    () => zoneSets.filter((set) => zoneSetMatchesSport(set, workoutZone)),
+    [zoneSets, workoutZone],
+  );
+  const targetModeOptions = useMemo<
+    readonly SegmentedOption<WorkoutTargetMode>[]
+  >(
+    () =>
+      eligibleZoneSets.length > 0 || form.intervalTarget === "custom"
+        ? [...TARGET_MODE_OPTIONS, CUSTOM_TARGET_OPTION]
+        : TARGET_MODE_OPTIONS,
+    [eligibleZoneSets.length, form.intervalTarget],
+  );
+  const hasZoneSetsForSport = eligibleZoneSets.length > 0;
 
   const preview = useMemo<BuiltPreview>(() => {
     if (buildMode === "text") {
@@ -280,6 +459,65 @@ export function WorkoutBuilder({
       }
       return changed ? next : previous;
     });
+    setResult(null);
+    setLastPlan(null);
+  }
+
+  function handleIntervalTargetChange(value: WorkoutTargetMode) {
+    updateField("intervalTarget", value, [
+      "intervalZone",
+      "paceFast",
+      "paceSlow",
+      "intervalCustomTarget",
+    ]);
+    if (value !== "custom") return;
+    setForm((previous) => {
+      const existing = parseCustomZoneTarget(previous.intervalCustomTarget);
+      if (
+        existing &&
+        eligibleZoneSets.some((set) => set.id === existing.setId)
+      ) {
+        return previous;
+      }
+      const set = eligibleZoneSets[0];
+      if (!set) return previous;
+      const index = Math.min(2, zoneCount(set) - 1);
+      return {
+        ...previous,
+        intervalCustomTarget: serializeCustomZoneTarget(
+          customZoneTargetFromSet(set, index),
+        ),
+      };
+    });
+  }
+
+  function handleSportChange(nextSport: GarminWorkoutSport) {
+    const nextZoneSport = workoutZoneSport(nextSport);
+    const allowed = new Set(
+      zoneSets
+        .filter((set) => zoneSetMatchesSport(set, nextZoneSport))
+        .map((set) => set.id),
+    );
+    const keep = (raw: string) => {
+      const target = parseCustomZoneTarget(raw);
+      return target && allowed.has(target.setId) ? raw : "";
+    };
+    setForm((previous) => {
+      const intervalCustom = keep(previous.intervalCustomTarget);
+      return {
+        ...previous,
+        sport: nextSport,
+        warmupCustomTarget: keep(previous.warmupCustomTarget),
+        intervalCustomTarget: intervalCustom,
+        recoveryCustomTarget: keep(previous.recoveryCustomTarget),
+        cooldownCustomTarget: keep(previous.cooldownCustomTarget),
+        intervalTarget:
+          previous.intervalTarget === "custom" && !intervalCustom
+            ? "none"
+            : previous.intervalTarget,
+      };
+    });
+    setErrors({});
     setResult(null);
     setLastPlan(null);
   }
@@ -684,8 +922,7 @@ export function WorkoutBuilder({
                           name="sport"
                           value={form.sport}
                           onChange={(event) =>
-                            updateField(
-                              "sport",
+                            handleSportChange(
                               event.target.value as GarminWorkoutSport,
                             )
                           }
@@ -921,6 +1158,27 @@ export function WorkoutBuilder({
                         </div>
                       </PlanningField>
 
+                      {hasZoneSetsForSport || form.warmupCustomTarget ? (
+                        <CustomZoneTargetField
+                          name="warmupCustomTarget"
+                          label="Custom zone target"
+                          emptyLabel="Heart rate zone or pace"
+                          hint="Optional. A stream zone replaces the heart rate zone or pace."
+                          sets={eligibleZoneSets}
+                          value={form.warmupCustomTarget}
+                          onChange={(next) =>
+                            updateField("warmupCustomTarget", next)
+                          }
+                          initialZoneIndex={1}
+                          error={errors.warmupCustomTarget}
+                          errorId={errorId("warmupCustomTarget")}
+                          disabled={isBusy}
+                          unitSystem={unitSystem}
+                        />
+                      ) : null}
+
+                      {!form.warmupCustomTarget ? (
+                        <>
                       <PlanningField
                         label="Heart rate zone"
                         htmlFor="workout-warmupZone"
@@ -1023,6 +1281,8 @@ export function WorkoutBuilder({
                           </span>
                         </div>
                       </PlanningField>
+                        </>
+                      ) : null}
                     </div>
                   </PlanningStep>
 
@@ -1180,16 +1440,16 @@ export function WorkoutBuilder({
                           name="intervalTarget"
                           labelledBy="workout-intervalTarget-label"
                           value={form.intervalTarget}
-                          options={TARGET_OPTIONS}
-                          onChange={(value) =>
-                            updateField("intervalTarget", value, [
-                              "intervalZone",
-                              "paceFast",
-                              "paceSlow",
-                            ])
-                          }
+                          options={targetModeOptions}
+                          onChange={handleIntervalTargetChange}
                           disabled={isBusy}
                         />
+                        {zoneSetsLoaded && !hasZoneSetsForSport ? (
+                          <p className="mt-1.5 text-[0.68rem] leading-relaxed text-muted">
+                            To target your own stream zones, open Tools →
+                            Stream zones and create a zone set for this sport.
+                          </p>
+                        ) : null}
                       </PlanningControlGroup>
 
                       {form.intervalTarget === "zone" ? (
@@ -1296,6 +1556,27 @@ export function WorkoutBuilder({
                         </>
                       ) : null}
 
+                      {form.intervalTarget === "custom" ? (
+                        <CustomZoneTargetField
+                          name="intervalCustomTarget"
+                          label="Custom zone target"
+                          emptyLabel="No custom zone target"
+                          hint="Pick a saved stream zone and the zone for this step."
+                          sets={eligibleZoneSets}
+                          value={form.intervalCustomTarget}
+                          onChange={(next) =>
+                            updateField("intervalCustomTarget", next)
+                          }
+                          initialZoneIndex={2}
+                          error={errors.intervalCustomTarget}
+                          errorId={errorId("intervalCustomTarget")}
+                          disabled={isBusy}
+                          unitSystem={unitSystem}
+                          optional={false}
+                          onClear={() => handleIntervalTargetChange("none")}
+                        />
+                      ) : null}
+
                       <PlanningField
                         label="Recovery (min)"
                         htmlFor="workout-recoveryMinutes"
@@ -1339,6 +1620,26 @@ export function WorkoutBuilder({
                         </div>
                       </PlanningField>
 
+                      {hasZoneSetsForSport || form.recoveryCustomTarget ? (
+                        <CustomZoneTargetField
+                          name="recoveryCustomTarget"
+                          label="Recovery custom zone"
+                          emptyLabel="Heart rate zone"
+                          hint="Optional. A stream zone replaces the recovery heart rate zone."
+                          sets={eligibleZoneSets}
+                          value={form.recoveryCustomTarget}
+                          onChange={(next) =>
+                            updateField("recoveryCustomTarget", next)
+                          }
+                          initialZoneIndex={0}
+                          error={errors.recoveryCustomTarget}
+                          errorId={errorId("recoveryCustomTarget")}
+                          disabled={isBusy}
+                          unitSystem={unitSystem}
+                        />
+                      ) : null}
+
+                      {!form.recoveryCustomTarget ? (
                       <PlanningField
                         label="Recovery heart rate zone"
                         htmlFor="workout-recoveryZone"
@@ -1366,6 +1667,7 @@ export function WorkoutBuilder({
                           ))}
                         </select>
                       </PlanningField>
+                      ) : null}
                     </div>
                   </PlanningStep>
 
@@ -1415,6 +1717,27 @@ export function WorkoutBuilder({
                         </div>
                       </PlanningField>
 
+                      {hasZoneSetsForSport || form.cooldownCustomTarget ? (
+                        <CustomZoneTargetField
+                          name="cooldownCustomTarget"
+                          label="Custom zone target"
+                          emptyLabel="Heart rate zone or pace"
+                          hint="Optional. A stream zone replaces the heart rate zone or pace."
+                          sets={eligibleZoneSets}
+                          value={form.cooldownCustomTarget}
+                          onChange={(next) =>
+                            updateField("cooldownCustomTarget", next)
+                          }
+                          initialZoneIndex={1}
+                          error={errors.cooldownCustomTarget}
+                          errorId={errorId("cooldownCustomTarget")}
+                          disabled={isBusy}
+                          unitSystem={unitSystem}
+                        />
+                      ) : null}
+
+                      {!form.cooldownCustomTarget ? (
+                        <>
                       <PlanningField
                         label="Heart rate zone"
                         htmlFor="workout-cooldownZone"
@@ -1517,6 +1840,8 @@ export function WorkoutBuilder({
                           </span>
                         </div>
                       </PlanningField>
+                        </>
+                      ) : null}
                     </div>
                   </PlanningStep>
                     </>
@@ -1625,6 +1950,11 @@ export function WorkoutBuilder({
                                 1km 4:30-4:45/km
                               </code>{" "}
                               — heart-rate zone or pace target.
+                            </li>
+                            <li>
+                              Custom stream zone targets (power, heart rate,
+                              pace, gradient, cadence, and more) are set in
+                              Form mode. Pick a stream zone in each step.
                             </li>
                           </ul>
                           <p className="mt-2">
@@ -1785,9 +2115,14 @@ export function WorkoutBuilder({
                         <p className="mt-2 text-[0.68rem] leading-relaxed text-muted">
                           .zwo imports into intervals.icu and Zwift (bike and
                           run; power targets are estimated from heart-rate
-                          zones or sport defaults). Copy steps uses intervals.icu
-                          workout syntax for an event description. Keep one
-                          target type across steps for the cleanest sync.
+                          zones, custom zones, or sport defaults). Copy steps
+                          uses intervals.icu workout syntax for an event
+                          description; custom power, pace, and cadence targets
+                          become structured steps, and other custom streams go
+                          in the step label. Garmin export maps custom heart
+                          rate and pace targets and adds other streams to the
+                          workout notes. Keep one target type across steps for
+                          the cleanest sync.
                         </p>
                       </div>
                     ) : (

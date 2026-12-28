@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GarminWorkoutPlan } from "@/lib/garmin-mcp/workout-spec";
+import { customZoneTargetFromSet } from "@/lib/stream-zones";
 import {
   WORKOUT_REPEAT_WEEKDAY_OPTIONS,
   buildIntervalsWorkoutText,
@@ -276,5 +277,85 @@ describe("workout planning helpers", () => {
     if (!tooMany.ok) {
       expect(tooMany.errors.repeatWeeks).toContain("20");
     }
+  });
+
+  it("exports custom stream zone targets to intervals.icu, ZWO, and notes", () => {
+    const hr = customZoneTargetFromSet(
+      {
+        id: "sz-hr",
+        name: "HR",
+        stream: "heartrate",
+        anchors: [120, 140, 155],
+        zoneNames: [],
+      },
+      1,
+    );
+    const watts = customZoneTargetFromSet(
+      {
+        id: "sz-w",
+        name: "Power",
+        stream: "watts",
+        anchors: [150, 200, 250],
+        zoneNames: [],
+      },
+      2,
+    );
+    const pace = customZoneTargetFromSet(
+      {
+        id: "sz-p",
+        name: "Pace",
+        stream: "pace",
+        anchors: [300, 330, 360],
+        zoneNames: [],
+      },
+      2,
+    );
+    const cadence = customZoneTargetFromSet(
+      {
+        id: "sz-c",
+        name: "Cadence",
+        stream: "cadence",
+        anchors: [80, 90, 100],
+        zoneNames: [],
+      },
+      1,
+    );
+    const plan: GarminWorkoutPlan = {
+      name: "Custom targets",
+      sport: "cycling",
+      scheduleDate: "2026-12-24",
+      steps: [
+        { kind: "warmup", duration: { type: "time", seconds: 600 }, target: hr },
+        {
+          kind: "repeat",
+          times: 3,
+          steps: [
+            { kind: "interval", duration: { type: "time", seconds: 300 }, target: watts },
+            { kind: "recovery", duration: { type: "time", seconds: 120 }, target: cadence },
+          ],
+        },
+        { kind: "interval", duration: { type: "distance", meters: 1000 }, target: pace },
+      ],
+    };
+    expect(buildIntervalsWorkoutText(plan)).toBe(
+      [
+        "- Warm up Zone 2: 120–140 bpm 10m",
+        "",
+        "3x",
+        "- 5m 200-250w",
+        "- Recovery 2m 80-90rpm",
+        "",
+        "- 1km 5:00-5:30/km Pace",
+      ].join("\n"),
+    );
+    expect(describeWorkoutForCalendar(plan, "metric")).toContain(
+      "Warm up · 10 min · Z2 120–140 bpm",
+    );
+
+    const zwo = buildZwoWorkout(plan);
+    expect(zwo).toContain('<Warmup Duration="600"');
+    expect(zwo).toContain(
+      '<IntervalsT Repeat="3" OnDuration="300" OffDuration="120" OnPower="0.88"',
+    );
   });
 });

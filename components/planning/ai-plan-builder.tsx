@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { LoaderCircle, Sparkles, WandSparkles } from "lucide-react";
 import { PlanCalendarAction } from "@/components/planning/plan-calendar-action";
@@ -13,9 +13,11 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { inputClassName } from "@/components/ui/secret-input";
+import { useStreamZones } from "@/hooks/use-stream-zones";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError, apiJson } from "@/lib/api-client";
+import { applyPlanZonePrescriptions } from "@/lib/plan-zone-targets";
 import {
   AI_PLAN_PROMPT_SUGGESTIONS,
   type AiTrainingPlan,
@@ -42,6 +44,7 @@ export function AiPlanBuilder({
   const todayKey = useTodayKey();
   const unitSystem = useUnitSystem();
   const { preferences } = usePreferences();
+  const { sets: zoneSets } = useStreamZones();
   const calendar = usePlanCalendar();
   const promptRef = useRef<HTMLTextAreaElement>(null);
 
@@ -54,6 +57,10 @@ export function AiPlanBuilder({
   const [needsAiKey, setNeedsAiKey] = useState(false);
   const [plan, setPlan] = useState<AiTrainingPlan | null>(null);
   const [demo, setDemo] = useState(false);
+  const planWeeks = useMemo(
+    () => (plan ? applyPlanZonePrescriptions(plan.weeks, zoneSets, unitSystem) : []),
+    [plan, zoneSets, unitSystem],
+  );
 
   function clearResult() {
     setPlan(null);
@@ -322,7 +329,7 @@ export function AiPlanBuilder({
             title: plan.title,
             summary: plan.summary,
             raceDate: plan.raceDate,
-            weeks: plan.weeks,
+            weeks: planWeeks,
             notes: plan.notes,
           }}
           unitSystem={unitSystem}
@@ -336,7 +343,7 @@ export function AiPlanBuilder({
               ) : null}
               <PlanCalendarAction
                 canAdd={canAddToCalendar}
-                weeks={plan.weeks}
+                weeks={planWeeks}
                 planTitle={plan.title}
                 calendar={calendar}
               />
