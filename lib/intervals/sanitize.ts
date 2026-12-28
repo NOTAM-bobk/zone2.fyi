@@ -876,6 +876,16 @@ export function toPublicActivityStreams(raw: unknown): ActivityStreams | null {
   const altitudeStream = streams.get("altitude");
   const fixedAltitudeStream = streams.get("fixed_altitude");
   const latlngStream = streams.get("latlng");
+  // Optional channels, present only when the upstream file recorded them.
+  const torqueStream = streams.get("torque");
+  const coreTempStream =
+    streams.get("core_temperature") ?? streams.get("coretemperature");
+  const skinTempStream =
+    streams.get("skin_temperature") ?? streams.get("skintemperature");
+  const heatStrainStream =
+    streams.get("heat_strain_index") ??
+    streams.get("heatstrainindex") ??
+    streams.get("heat_strain");
 
   const full: Omit<ActivityStreams, "originalLength"> = {
     time: times,
@@ -889,6 +899,16 @@ export function toPublicActivityStreams(raw: unknown): ActivityStreams | null {
     latitude: [],
     longitude: [],
   };
+  const optional: {
+    torque?: (number | null)[];
+    coreTemp?: (number | null)[];
+    skinTemp?: (number | null)[];
+    heatStrain?: (number | null)[];
+  } = {};
+  if (torqueStream) optional.torque = [];
+  if (coreTempStream) optional.coreTemp = [];
+  if (skinTempStream) optional.skinTemp = [];
+  if (heatStrainStream) optional.heatStrain = [];
 
   const fixedAltitude = keep.map((rawIndex) =>
     asNumber(fixedAltitudeStream?.data[rawIndex]),
@@ -931,6 +951,10 @@ export function toPublicActivityStreams(raw: unknown): ActivityStreams | null {
       lng <= 180;
     full.latitude.push(validLatLng ? lat : null);
     full.longitude.push(validLatLng ? lng : null);
+    optional.torque?.push(asNonNegative(torqueStream?.data[rawIndex]));
+    optional.coreTemp?.push(asNumber(coreTempStream?.data[rawIndex]));
+    optional.skinTemp?.push(asNumber(skinTempStream?.data[rawIndex]));
+    optional.heatStrain?.push(asNumber(heatStrainStream?.data[rawIndex]));
   }
 
   const originalLength = times.length;
@@ -940,7 +964,7 @@ export function toPublicActivityStreams(raw: unknown): ActivityStreams | null {
   const pickNumbers = (values: number[]): number[] =>
     indices.map((index) => values[index] ?? 0);
 
-  return {
+  const result: ActivityStreams = {
     originalLength,
     time: pickNumbers(full.time),
     distance: pick(full.distance),
@@ -953,6 +977,20 @@ export function toPublicActivityStreams(raw: unknown): ActivityStreams | null {
     latitude: pick(full.latitude),
     longitude: pick(full.longitude),
   };
+  // Attach optional channels only when they carry at least one real value so
+  // older payload shapes and tests keep their exact keys.
+  for (const key of [
+    "torque",
+    "coreTemp",
+    "skinTemp",
+    "heatStrain",
+  ] as const) {
+    const values = optional[key];
+    if (values && values.some((value) => value !== null)) {
+      result[key] = pick(values);
+    }
+  }
+  return result;
 }
 
 /** Returns null when the upstream payload is not an intervals object. */

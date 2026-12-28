@@ -16,6 +16,7 @@ import {
   Ellipsis,
   Footprints,
   Gauge,
+  LayoutDashboard,
   MessagesSquare,
   PanelLeft,
   TrendingUp,
@@ -103,6 +104,14 @@ const SHELL_NAV: readonly ShellNavItem[] = [
     icon: Footprints,
     requires: "intervals",
     phoneBar: true,
+  },
+  {
+    id: "dashboard",
+    href: "/dashboard",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+    description: "Custom charts for load, zones, profiles, and recovery",
+    requires: "intervals",
   },
   {
     id: "planning",

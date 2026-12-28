@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { ActivityZones } from "@/components/activities/activity-zones";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
+import { FeelRecoveryInsights } from "@/components/fitness/feel-recovery-insights";
 import {
   FitnessTabs,
   type FitnessTabId,
@@ -103,7 +104,11 @@ import {
   buildTrainingSnapshot,
   getTrainingFetchRange,
 } from "@/lib/insights";
-import { buildPersonalRecords } from "@/lib/fitness-prs";
+import {
+  buildPersonalRecords,
+  prSeasonStart,
+  type PrSeasonId,
+} from "@/lib/fitness-prs";
 import { HEALTH_LOOKBACK_DAYS } from "@/lib/health";
 import { buildLifetimeTotals } from "@/lib/lifetime";
 import {
@@ -350,6 +355,7 @@ export function FitnessView({
   const [volumeGranularity, setVolumeGranularity] =
     useState<VolumeGranularity>("week");
   const [projectionRaceId, setProjectionRaceId] = useState<string | null>(null);
+  const [prSeason, setPrSeason] = useState<PrSeasonId>("all");
 
   const range = useMemo(
     () => (today ? getFitnessRange(rangeId, today) : null),
@@ -569,8 +575,14 @@ export function FitnessView({
     ],
   );
   const personalRecords = useMemo(
-    () => buildPersonalRecords(lifetimeActivitiesQuery.data ?? []),
-    [lifetimeActivitiesQuery.data],
+    () =>
+      buildPersonalRecords(
+        lifetimeActivitiesQuery.data ?? [],
+        today
+          ? { from: prSeasonStart(prSeason, today), to: today }
+          : {},
+      ),
+    [lifetimeActivitiesQuery.data, prSeason, today],
   );
   const tips = useMemo(
     () => (snapshot ? buildAdaptiveTips(snapshot) : []),
@@ -1266,6 +1278,14 @@ export function FitnessView({
           {insights.length > 0 ? (
             <FitnessInsights insights={insights} />
           ) : null}
+
+          {!activitiesQuery.isPending ? (
+            <FeelRecoveryInsights
+              activities={activitiesQuery.data ?? []}
+              wellness={wellnessQuery.data ?? []}
+              range={range}
+            />
+          ) : null}
             </>
           ) : null}
 
@@ -1496,6 +1516,8 @@ export function FitnessView({
               <PersonalRecordsSection
                 sports={personalRecords}
                 unitSystem={unitSystem}
+                season={prSeason}
+                onSeasonChange={setPrSeason}
               />
             </>
           ) : null}

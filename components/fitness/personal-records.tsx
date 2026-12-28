@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { ChevronRight, Trophy } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { formatDayShort } from "@/lib/calendar-format";
 import {
   formatPersonalRecordTime,
+  PR_SEASON_OPTIONS,
+  type PrSeasonId,
   type SportPersonalRecords,
 } from "@/lib/fitness-prs";
 import type { UnitSystem } from "@/lib/units";
@@ -19,16 +22,24 @@ const SPORT_COLOR: Record<SportPersonalRecords["group"], string> = {
 
 /**
  * Best times at standard distances for each sport with enough session
- * distance. Each record links to the session that holds the time.
+ * distance, filtered to the chosen season. Each record links to the session
+ * that holds the time.
  */
 export function PersonalRecordsSection({
   sports,
   unitSystem,
+  season,
+  onSeasonChange,
 }: {
   sports: readonly SportPersonalRecords[];
   unitSystem: UnitSystem;
+  season: PrSeasonId;
+  onSeasonChange: (season: PrSeasonId) => void;
 }) {
-  if (sports.length === 0) return null;
+  if (sports.length === 0 && season === "all") return null;
+  const seasonLabel =
+    PR_SEASON_OPTIONS.find((option) => option.value === season)?.label ??
+    "All time";
 
   return (
     <Reveal>
@@ -50,11 +61,33 @@ export function PersonalRecordsSection({
             Activity PRs
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            Best times at standard distances from all your sessions. Times for
-            shorter distances come from longer sessions at the same pace.
+            Best times at standard distances. Times for shorter distances
+            come from longer sessions at the same pace.
           </p>
         </div>
+        <div className="min-w-0 max-w-full">
+          <span id="prs-season-label" className="sr-only">
+            PR season
+          </span>
+          <SegmentedControl<PrSeasonId>
+            name="pr-season"
+            value={season}
+            options={PR_SEASON_OPTIONS.map((option) => ({
+              value: option.value,
+              label: option.label,
+            }))}
+            onChange={onSeasonChange}
+            labelledBy="prs-season-label"
+          />
+        </div>
       </div>
+
+      {sports.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-outline bg-surface-muted/40 px-4 py-3 text-sm text-muted">
+          No sessions in this period for these distances. Pick a longer
+          season.
+        </p>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
         {sports.map((sport) => (
@@ -103,7 +136,7 @@ export function PersonalRecordsSection({
                     <div className="flex shrink-0 items-center gap-1.5">
                       <span
                         className="tnum text-base font-semibold text-on-surface"
-                        title="Best time for this distance"
+                        title={`Best time for this distance · ${seasonLabel}`}
                       >
                         {formatPersonalRecordTime(record.timeSeconds)}
                       </span>

@@ -8,8 +8,11 @@ import { buildDemoAutomationResult, buildDemoChatReply } from "@/lib/demo/ai";
 import {
   buildDemoProxyPayload,
   demoActivities,
+  demoActivityStreams,
   demoEvents,
 } from "@/lib/demo/data";
+import { addDays } from "@/lib/date-keys";
+import { optionalChannelsFor, channelSeriesFor } from "@/lib/activity-channels";
 import { buildDemoGarminInsights } from "@/lib/demo/garmin";
 import { resolveProxyTarget } from "@/lib/intervals/proxy-policy";
 import type {
@@ -42,6 +45,39 @@ function proxyPayload(
   expect(target).not.toBeNull();
   return target ? buildDemoProxyPayload(target, TODAY) : null;
 }
+
+describe("demo activity channels", () => {
+  it("gives rides torque and CORE sensor streams and leaves other sports clean", () => {
+    const activities = demoActivities(addDays(TODAY, -60), addDays(TODAY, 60), TODAY);
+    const ride = activities.find((activity) => activity.type === "Ride");
+    const run = activities.find((activity) => activity.type === "Run");
+    expect(ride).toBeDefined();
+    expect(run).toBeDefined();
+
+    const rideStreams = demoActivityStreams(ride!.id, TODAY)!;
+    expect(rideStreams.torque?.length).toBe(rideStreams.time.length);
+    expect(rideStreams.coreTemp?.some((value) => value !== null)).toBe(true);
+    expect(rideStreams.skinTemp?.some((value) => value !== null)).toBe(true);
+    expect(rideStreams.heatStrain?.some((value) => value !== null)).toBe(true);
+    expect(rideStreams.coreTemp!.every((value) => value! > 36 && value! < 40)).toBe(
+      true,
+    );
+    expect(optionalChannelsFor(rideStreams, "ride").map((item) => item.id)).toEqual([
+      "torque",
+      "coreTemp",
+      "skinTemp",
+      "heatStrain",
+    ]);
+    expect(channelSeriesFor(rideStreams, "torque", "ride")?.estimated).toBe(false);
+
+    const runStreams = demoActivityStreams(run!.id, TODAY)!;
+    expect(runStreams.torque).toBeUndefined();
+    expect(runStreams.coreTemp).toBeUndefined();
+    expect(runStreams.skinTemp).toBeUndefined();
+    expect(runStreams.heatStrain).toBeUndefined();
+    expect(optionalChannelsFor(runStreams, "run")).toEqual([]);
+  });
+});
 
 describe("demo session", () => {
   it("round-trips a demo session with no credentials", async () => {

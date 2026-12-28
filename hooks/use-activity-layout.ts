@@ -4,13 +4,20 @@ import { useCallback, useSyncExternalStore } from "react";
 import {
   ACTIVITY_LAYOUT_STORAGE_KEY,
   createDefaultActivityLayout,
+  moveChartPanelInLayout,
   moveStatInOrder,
   parseActivityLayout,
   removePanelFromLayout,
+  resetSportChartLayout,
   serializeActivityLayout,
+  setChartLayoutHeightInLayout,
+  toggleChartPanelHiddenInLayout,
   toggleStatHiddenInLayout,
   upsertPanelInLayout,
   type ActivityLayout,
+  type ChartLayoutHeight,
+  type ChartLayoutSport,
+  type ChartPanelId,
   type CustomPanel,
   type SummaryLayoutStyle,
 } from "@/lib/activity-layout";
@@ -118,6 +125,33 @@ export function useActivityLayout() {
     write(createDefaultActivityLayout());
   }, []);
 
+  const moveChartPanel = useCallback(
+    (sport: ChartLayoutSport, panelId: ChartPanelId, direction: -1 | 1) => {
+      write(moveChartPanelInLayout(getSnapshot(), sport, panelId, direction));
+    },
+    [],
+  );
+
+  const toggleChartHidden = useCallback(
+    (sport: ChartLayoutSport, panelId: ChartPanelId) => {
+      write(toggleChartPanelHiddenInLayout(getSnapshot(), sport, panelId));
+    },
+    [],
+  );
+
+  const setChartHeight = useCallback(
+    (sport: ChartLayoutSport, height: ChartLayoutHeight) => {
+      write(setChartLayoutHeightInLayout(getSnapshot(), sport, height));
+    },
+    [],
+  );
+
+  const resetCharts = useCallback((sport: ChartLayoutSport) => {
+    const current = getSnapshot();
+    const next = resetSportChartLayout(current, sport);
+    if (next !== current) write(next);
+  }, []);
+
   return {
     layout,
     setSummaryStyle,
@@ -126,5 +160,9 @@ export function useActivityLayout() {
     savePanel,
     removePanel,
     resetLayout,
+    moveChartPanel,
+    toggleChartHidden,
+    setChartHeight,
+    resetCharts,
   };
 }

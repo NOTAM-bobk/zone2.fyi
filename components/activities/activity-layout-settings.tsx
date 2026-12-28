@@ -20,6 +20,9 @@ import { inputClassName } from "@/components/ui/secret-input";
 import { useActivityLayout } from "@/hooks/use-activity-layout";
 import {
   ACTIVITY_PANEL_TAB_OPTIONS,
+  CHART_LAYOUT_HEIGHT_OPTIONS,
+  CHART_LAYOUT_SPORT_OPTIONS,
+  CHART_PANEL_LABELS,
   CUSTOM_PANEL_FIELDS,
   CUSTOM_PANEL_KIND_OPTIONS,
   CUSTOM_PANEL_STREAM_OPTIONS,
@@ -28,14 +31,19 @@ import {
   MAX_PANEL_TEXT_LENGTH,
   MAX_PANEL_TITLE_LENGTH,
   SUMMARY_LAYOUT_OPTIONS,
+  chartSportForGroup,
   createCustomPanelId,
   orderStatLabels,
+  resolveSportChartLayout,
   type ActivityPanelTab,
+  type ChartLayoutHeight,
+  type ChartLayoutSport,
   type CustomPanel,
   type CustomPanelKind,
   type CustomPanelStream,
   type SummaryLayoutStyle,
 } from "@/lib/activity-layout";
+import type { SportGroupId } from "@/lib/sports";
 import { cn } from "@/lib/utils";
 
 const PANEL_TAB_LABEL: Record<ActivityPanelTab, string> = Object.fromEntries(
@@ -83,10 +91,13 @@ export function ActivityLayoutSettings({
   open,
   onClose,
   headerLabels,
+  group = "other",
 }: {
   open: boolean;
   onClose: () => void;
   headerLabels: readonly string[];
+  /** Sport group of the open activity; picks the starting chart layout. */
+  group?: SportGroupId;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { preferences } = usePreferences();
@@ -98,8 +109,13 @@ export function ActivityLayoutSettings({
     savePanel,
     removePanel,
     resetLayout,
+    moveChartPanel,
+    toggleChartHidden,
+    setChartHeight,
+    resetCharts,
   } = useActivityLayout();
 
+  const [chartSport, setChartSport] = useState<ChartLayoutSport | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<PanelDraft>(EMPTY_DRAFT);
   const [formOpen, setFormOpen] = useState(false);
@@ -123,6 +139,11 @@ export function ActivityLayoutSettings({
     () => orderStatLabels(headerLabels, layout.statOrder),
     [headerLabels, layout.statOrder],
   );
+  const activeSport = chartSport ?? chartSportForGroup(group);
+  const chartLayout = useMemo(
+    () => resolveSportChartLayout(layout, activeSport),
+    [activeSport, layout],
+  );
 
   if (!open) return null;
 
@@ -130,6 +151,7 @@ export function ActivityLayoutSettings({
   const canAddPanel = layout.panels.length < MAX_CUSTOM_PANELS;
 
   function closeDialog() {
+    setChartSport(null);
     setFormOpen(false);
     setEditingId(null);
     setError(null);
@@ -222,11 +244,10 @@ export function ActivityLayoutSettings({
                 id="activity-customize-heading"
                 className="display-title text-xl text-on-surface sm:text-2xl"
               >
-                Customize activity summary
+                Customize activity
               </h2>
               <p className="mt-1 text-sm leading-relaxed text-muted">
-                Choose how the summary looks and which fields show. Saved in
-                this browser.
+                Choose how the summary and charts look. Saved in this browser.
               </p>
             </div>
             <button
@@ -334,6 +355,120 @@ export function ActivityLayoutSettings({
                   })}
                 </ul>
               )}
+            </section>
+
+            <section
+              aria-labelledby="charts-heading"
+              className="mt-6 border-t border-outline pt-5"
+            >
+              <h3
+                id="charts-heading"
+                className="text-sm font-semibold text-on-surface"
+              >
+                Charts
+              </h3>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                Reorder, resize, or hide stream charts. Each sport keeps its
+                own layout. Channels the activity did not record stay hidden.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="min-w-0 max-w-full">
+                  <span id="chart-sport-label" className="sr-only">
+                    Sport for chart layout
+                  </span>
+                  <SegmentedControl<ChartLayoutSport>
+                    name="activity-chart-sport"
+                    labelledBy="chart-sport-label"
+                    value={activeSport}
+                    options={CHART_LAYOUT_SPORT_OPTIONS.map((option) => ({
+                      value: option.value,
+                      label: option.label,
+                    }))}
+                    onChange={setChartSport}
+                  />
+                </div>
+                <div className="min-w-0 max-w-full">
+                  <span id="chart-height-label" className="sr-only">
+                    Chart height
+                  </span>
+                  <SegmentedControl<ChartLayoutHeight>
+                    name="activity-chart-height"
+                    labelledBy="chart-height-label"
+                    value={chartLayout.height}
+                    options={CHART_LAYOUT_HEIGHT_OPTIONS.map((option) => ({
+                      value: option.value,
+                      label: option.label,
+                    }))}
+                    onChange={(height) => setChartHeight(activeSport, height)}
+                  />
+                </div>
+              </div>
+              <ul className="mt-3 divide-y divide-outline rounded-xl border border-outline">
+                {chartLayout.order.map((panelId, index) => {
+                  const visible = !chartLayout.hidden.includes(panelId);
+                  const label = CHART_PANEL_LABELS[panelId];
+                  const labelId = `chart-channel-${activeSport}-${panelId}`;
+                  return (
+                    <li
+                      key={panelId}
+                      className="flex flex-wrap items-center gap-2 px-3.5 py-2.5"
+                    >
+                      <span
+                        id={labelId}
+                        className={cn(
+                          "min-w-0 flex-1 basis-32 truncate text-sm",
+                          visible
+                            ? "font-medium text-on-surface"
+                            : "text-muted",
+                        )}
+                      >
+                        {label}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => moveChartPanel(activeSport, panelId, -1)}
+                          disabled={index === 0}
+                          aria-label={`Move ${label} up`}
+                          className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-35"
+                        >
+                          <ArrowUp aria-hidden="true" className="size-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveChartPanel(activeSport, panelId, 1)}
+                          disabled={index === chartLayout.order.length - 1}
+                          aria-label={`Move ${label} down`}
+                          className="grid size-8 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-35"
+                        >
+                          <ArrowDown aria-hidden="true" className="size-4" />
+                        </button>
+                        <ToggleSwitch
+                          labelledBy={labelId}
+                          checked={visible}
+                          onChange={() => toggleChartHidden(activeSport, panelId)}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <p className="text-xs text-muted">
+                  Torque is estimated from power and cadence when a ride has
+                  no torque stream.
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => resetCharts(activeSport)}
+                  disabled={!layout.charts[activeSport]}
+                >
+                  <RotateCcw aria-hidden="true" className="size-3.5" />
+                  Reset
+                </Button>
+              </div>
             </section>
 
             <section

@@ -34,6 +34,7 @@ export const ACCOUNT_MODES = ["athlete", "coach"] as const;
 export const NAV_ITEM_IDS = [
   "calendar",
   "activities",
+  "dashboard",
   "fitness",
   "weather",
   "fatigue",

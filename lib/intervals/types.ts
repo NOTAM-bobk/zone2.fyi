@@ -227,6 +227,18 @@ export type ActivityStreams = {
   temp: (number | null)[];
   latitude: (number | null)[];
   longitude: (number | null)[];
+  /**
+   * Optional extra channels. Each key is present only when the source
+   * recorded the channel (or the chart derives it, such as torque from power
+   * and cadence). Older payloads and stored blobs omit them.
+   */
+  torque?: (number | null)[];
+  /** CORE sensor core body temperature in degrees Celsius. */
+  coreTemp?: (number | null)[];
+  /** CORE sensor skin temperature in degrees Celsius. */
+  skinTemp?: (number | null)[];
+  /** CORE sensor Heat Strain Index (0-10 scale). */
+  heatStrain?: (number | null)[];
 };
 
 export type WellnessDay = {

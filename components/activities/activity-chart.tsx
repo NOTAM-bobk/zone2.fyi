@@ -16,6 +16,12 @@ import {
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
 import {
+  channelSeriesFor,
+  formatChannelValue,
+  OPTIONAL_CHANNEL_IDS,
+  OPTIONAL_CHANNEL_META,
+} from "@/lib/activity-channels";
+import {
   buildDistanceAxis,
   seriesHasValues,
 } from "@/lib/activity-analysis";
@@ -24,6 +30,12 @@ import {
   formatStreamSpeed,
   type ActivityStreamPanel,
 } from "@/lib/activity-detail";
+import {
+  applyChartLayout,
+  chartPanelPixelHeight,
+  type ChartLayoutHeight,
+  type ChartPanelId,
+} from "@/lib/activity-layout";
 import type { ActivityStreams } from "@/lib/intervals/types";
 import type { SportGroupId } from "@/lib/sports";
 import {
@@ -310,6 +322,67 @@ function buildPanels(
     });
   }
 
+  // Optional channels: torque (recorded or estimated on a ride) and the CORE
+  // sensor channels. Each panel appears only when the activity has values.
+  for (const id of OPTIONAL_CHANNEL_IDS) {
+    const series = channelSeriesFor(streams, id, group);
+    if (!series) continue;
+    const meta = OPTIONAL_CHANNEL_META[id];
+    const raw = series.values.slice(0, count);
+    if (id === "torque") {
+      panels.push({
+        id,
+        title: series.estimated ? "Torque (est.)" : "Torque",
+        unit: "N·m",
+        colorVar: meta.colorVar,
+        values: raw,
+        formatAxis: (value) => String(Math.round(value)),
+        formatReadout: (index) =>
+          formatChannelValue(id, raw[index] ?? null, group, unitSystem),
+        scaleDir: 1,
+        summary: summarizeSeries("Torque", raw, (value) => `${Math.round(value)} N·m`),
+      });
+    } else if (id === "heatStrain") {
+      panels.push({
+        id,
+        title: meta.label,
+        unit: "0–10",
+        colorVar: meta.colorVar,
+        values: raw,
+        formatAxis: (value) => value.toFixed(1),
+        formatReadout: (index) =>
+          formatChannelValue(id, raw[index] ?? null, group, unitSystem),
+        scaleDir: 1,
+        summary: summarizeSeries(meta.label, raw, (value) => value.toFixed(1)),
+      });
+    } else {
+      const values = raw.map((temp) =>
+        typeof temp === "number"
+          ? unitSystem === "imperial"
+            ? temp * 1.8 + 32
+            : temp
+          : null,
+      );
+      const unit = unitSystem === "imperial" ? "°F" : "°C";
+      panels.push({
+        id,
+        title: meta.label,
+        unit,
+        colorVar: meta.colorVar,
+        values,
+        formatAxis: (value) => `${Math.round(value)}°`,
+        formatReadout: (index) =>
+          formatChannelValue(id, raw[index] ?? null, group, unitSystem),
+        scaleDir: 1,
+        summary: summarizeSeries(
+          meta.label,
+          values,
+          (value) => `${Math.round(value)}${unit}`,
+        ),
+      });
+    }
+  }
+
   return panels;
 }
 
@@ -324,6 +397,7 @@ export function ActivityChart({
   highlightLabel,
   onClearHighlight,
   focusRequest,
+  chartLayout = null,
 }: {
   streams: ActivityStreams;
   group: SportGroupId;
@@ -336,6 +410,12 @@ export function ActivityChart({
   onClearHighlight?: () => void;
   /** Set by a stat click; scrolls to the panel or changes the X axis. */
   focusRequest?: ActivityChartFocusRequest | null;
+  /** Sport chart layout: channel order, hidden channels, and panel height. */
+  chartLayout?: {
+    order: ChartPanelId[];
+    hidden: ChartPanelId[];
+    height: ChartLayoutHeight;
+  } | null;
 }) {
   const [modeState, setModeState] = useState<{
     focusId: number | null;
@@ -379,10 +459,11 @@ export function ActivityChart({
       effectiveMode === "distance" && xDistance ? xDistance : streams.time,
     [effectiveMode, streams.time, xDistance],
   );
-  const panels = useMemo(
-    () => buildPanels(streams, group, unitSystem),
-    [group, streams, unitSystem],
-  );
+  const panels = useMemo(() => {
+    const all = buildPanels(streams, group, unitSystem);
+    return chartLayout ? applyChartLayout(all, chartLayout) : all;
+  }, [chartLayout, group, streams, unitSystem]);
+  const panelHeightSetting: ChartLayoutHeight = chartLayout?.height ?? "regular";
 
   const fullMin = xValues[0] ?? 0;
   const fullMax = xValues[xValues.length - 1] ?? 1;
@@ -494,7 +575,7 @@ export function ActivityChart({
 
     zoomRef.current = null;
     const width = Math.max(280, Math.floor(container.clientWidth || 640));
-    const height = width < 640 ? 112 : 132;
+    const height = chartPanelPixelHeight(panelHeightSetting, width < 640);
     const span = Math.max(fullMax - fullMin, 1e-6);
     const charts: uPlot[] = [];
     const cleanups: Array<() => void> = [];
@@ -768,7 +849,10 @@ export function ActivityChart({
         280,
         Math.floor(entry.contentRect.width || width),
       );
-      const nextHeight = nextWidth < 640 ? 112 : 132;
+      const nextHeight = chartPanelPixelHeight(
+        panelHeightSetting,
+        nextWidth < 640,
+      );
       if (nextWidth === lastWidth && nextHeight === lastHeight) return;
       lastWidth = nextWidth;
       lastHeight = nextHeight;
@@ -801,6 +885,7 @@ export function ActivityChart({
     handleScaleChange,
     hasEnoughData,
     onCursorIndexChange,
+    panelHeightSetting,
     panels,
     syncKey,
     xValues,

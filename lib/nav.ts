@@ -26,6 +26,13 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     href: "/activities",
   },
   {
+    id: "dashboard",
+    label: "Dashboard",
+    description:
+      "Custom charts for training load, zones, profiles, recovery, and races.",
+    href: "/dashboard",
+  },
+  {
     id: "planning",
     label: "Planning",
     description: "Training plans and race planning.",
@@ -148,6 +155,7 @@ export function getNavUnavailableReason(
   switch (id) {
     case "calendar":
     case "activities":
+    case "dashboard":
     case "fitness":
     case "fatigue":
       return providers.intervals || providers.garmin || providers.fitbit

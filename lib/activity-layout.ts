@@ -1,8 +1,9 @@
 import { z } from "zod";
+import type { SportGroupId } from "@/lib/sports";
 
 /**
- * Athlete changes to the activity summary and their own panels on activity
- * detail tabs. Stored in this browser only.
+ * Athlete changes to the activity summary, chart layout per sport, and their
+ * own panels on activity detail tabs. Stored in this browser only.
  */
 export const ACTIVITY_LAYOUT_STORAGE_KEY = "splitline:activity-layout:v1";
 
@@ -125,6 +126,241 @@ export type CustomPanelFieldId = (typeof CUSTOM_PANEL_FIELDS)[number]["id"];
 
 const FIELD_IDS = new Set<string>(CUSTOM_PANEL_FIELDS.map((field) => field.id));
 
+/**
+ * Stream chart panels. The first six are the classic streams; the last four
+ * are optional channels (torque and CORE sensor metrics) that only show when
+ * the activity recorded them (or torque can be estimated on a ride).
+ */
+export const CHART_PANEL_IDS = [
+  "power",
+  "heartrate",
+  "speed",
+  "cadence",
+  "elevation",
+  "temp",
+  "torque",
+  "coreTemp",
+  "skinTemp",
+  "heatStrain",
+] as const;
+export type ChartPanelId = (typeof CHART_PANEL_IDS)[number];
+
+export const CHART_PANEL_LABELS: Record<ChartPanelId, string> = {
+  power: "Power",
+  heartrate: "Heart rate",
+  speed: "Pace / speed",
+  cadence: "Cadence",
+  elevation: "Elevation",
+  temp: "Temperature",
+  torque: "Torque",
+  coreTemp: "Core temperature",
+  skinTemp: "Skin temperature",
+  heatStrain: "Heat strain index",
+};
+
+export const CHART_LAYOUT_SPORTS = ["run", "ride", "swim", "other"] as const;
+export type ChartLayoutSport = (typeof CHART_LAYOUT_SPORTS)[number];
+
+export const CHART_LAYOUT_SPORT_OPTIONS: readonly {
+  value: ChartLayoutSport;
+  label: string;
+}[] = [
+  { value: "run", label: "Run" },
+  { value: "ride", label: "Ride" },
+  { value: "swim", label: "Swim" },
+  { value: "other", label: "Other" },
+];
+
+export const CHART_LAYOUT_HEIGHTS = ["compact", "regular", "tall"] as const;
+export type ChartLayoutHeight = (typeof CHART_LAYOUT_HEIGHTS)[number];
+
+export const CHART_LAYOUT_HEIGHT_OPTIONS: readonly {
+  value: ChartLayoutHeight;
+  label: string;
+}[] = [
+  { value: "compact", label: "Compact" },
+  { value: "regular", label: "Regular" },
+  { value: "tall", label: "Tall" },
+];
+
+export type SportChartLayout = {
+  /** Full preferred order; missing ids are appended in the default order. */
+  order: ChartPanelId[];
+  hidden: ChartPanelId[];
+  height: ChartLayoutHeight;
+};
+
+export function isChartPanelId(value: unknown): value is ChartPanelId {
+  return (
+    typeof value === "string" &&
+    (CHART_PANEL_IDS as readonly string[]).includes(value)
+  );
+}
+
+/** Unknown and repeated channel ids are dropped, not treated as an error. */
+const chartPanelListSchema = z
+  .array(z.string().max(40))
+  .max(60)
+  .default([])
+  .transform((items) => [...new Set(items.filter(isChartPanelId))]);
+
+export const sportChartLayoutSchema = z
+  .object({
+    order: chartPanelListSchema,
+    hidden: chartPanelListSchema,
+    height: z.enum(CHART_LAYOUT_HEIGHTS).default("regular").catch("regular"),
+  })
+  .strict();
+
+// Each sport is parsed on its own: one bad entry does not reset the rest,
+// and unknown sport keys are dropped.
+const chartsSchema = z
+  .object({
+    run: sportChartLayoutSchema.optional().catch(undefined),
+    ride: sportChartLayoutSchema.optional().catch(undefined),
+    swim: sportChartLayoutSchema.optional().catch(undefined),
+    other: sportChartLayoutSchema.optional().catch(undefined),
+  })
+  .default({})
+  .transform((charts) => {
+    const cleaned: Partial<Record<ChartLayoutSport, SportChartLayout>> = {};
+    for (const sport of CHART_LAYOUT_SPORTS) {
+      const entry = charts[sport];
+      if (entry) cleaned[sport] = entry;
+    }
+    return cleaned;
+  })
+  .catch({});
+
+export type ActivityChartLayouts = Partial<
+  Record<ChartLayoutSport, SportChartLayout>
+>;
+
+/** Map any sport group onto one of the four saved chart layouts. */
+export function chartSportForGroup(group: SportGroupId): ChartLayoutSport {
+  return group === "run" || group === "ride" || group === "swim"
+    ? group
+    : "other";
+}
+
+/** Resolve the saved chart layout for a sport with defaults filled in. */
+export function resolveSportChartLayout(
+  layout: Pick<ActivityLayout, "charts">,
+  sport: ChartLayoutSport,
+): SportChartLayout {
+  const saved = layout.charts[sport];
+  const seen = new Set<ChartPanelId>();
+  const order: ChartPanelId[] = [];
+  for (const id of saved?.order ?? []) {
+    if (CHART_PANEL_IDS.includes(id) && !seen.has(id)) {
+      seen.add(id);
+      order.push(id);
+    }
+  }
+  for (const id of CHART_PANEL_IDS) {
+    if (!seen.has(id)) order.push(id);
+  }
+  const hidden = [
+    ...new Set(
+      (saved?.hidden ?? []).filter((id) => CHART_PANEL_IDS.includes(id)),
+    ),
+  ];
+  return {
+    order,
+    hidden,
+    height: saved?.height ?? "regular",
+  };
+}
+
+/** Apply the sport chart layout: filter hidden panels, then order them. */
+export function applyChartLayout<T extends { id: ChartPanelId }>(
+  panels: readonly T[],
+  chartLayout: Pick<SportChartLayout, "order" | "hidden">,
+): T[] {
+  const rank = new Map<ChartPanelId, number>();
+  chartLayout.order.forEach((id, index) => {
+    if (!rank.has(id)) rank.set(id, index);
+  });
+  const hidden = new Set(chartLayout.hidden);
+  return panels
+    .filter((panel) => !hidden.has(panel.id))
+    .map((panel, index) => ({ panel, index }))
+    .sort(
+      (a, b) =>
+        (rank.get(a.panel.id) ?? 999) - (rank.get(b.panel.id) ?? 999) ||
+        a.index - b.index,
+    )
+    .map((entry) => entry.panel);
+}
+
+function writeSportChartLayout(
+  layout: ActivityLayout,
+  sport: ChartLayoutSport,
+  next: SportChartLayout,
+): ActivityLayout {
+  return { ...layout, charts: { ...layout.charts, [sport]: next } };
+}
+
+/** Move a channel up (-1) or down (1) in one sport's chart order. */
+export function moveChartPanelInLayout(
+  layout: ActivityLayout,
+  sport: ChartLayoutSport,
+  panelId: ChartPanelId,
+  direction: -1 | 1,
+): ActivityLayout {
+  const current = resolveSportChartLayout(layout, sport);
+  const order = [...current.order];
+  const index = order.indexOf(panelId);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= order.length) return layout;
+  [order[index], order[target]] = [order[target]!, order[index]!];
+  return writeSportChartLayout(layout, sport, { ...current, order });
+}
+
+/** Show or hide a chart channel for one sport. */
+export function toggleChartPanelHiddenInLayout(
+  layout: ActivityLayout,
+  sport: ChartLayoutSport,
+  panelId: ChartPanelId,
+): ActivityLayout {
+  const current = resolveSportChartLayout(layout, sport);
+  const hidden = current.hidden.includes(panelId)
+    ? current.hidden.filter((id) => id !== panelId)
+    : [...current.hidden, panelId];
+  return writeSportChartLayout(layout, sport, { ...current, hidden });
+}
+
+/** Set the panel height preset for one sport. */
+export function setChartLayoutHeightInLayout(
+  layout: ActivityLayout,
+  sport: ChartLayoutSport,
+  height: ChartLayoutHeight,
+): ActivityLayout {
+  const current = resolveSportChartLayout(layout, sport);
+  return writeSportChartLayout(layout, sport, { ...current, height });
+}
+
+/** Drop the saved chart layout for one sport, back to defaults. */
+export function resetSportChartLayout(
+  layout: ActivityLayout,
+  sport: ChartLayoutSport,
+): ActivityLayout {
+  if (!(sport in layout.charts)) return layout;
+  const charts = { ...layout.charts };
+  delete charts[sport];
+  return { ...layout, charts };
+}
+
+/** Pixel height for a chart panel at each size preset. */
+export function chartPanelPixelHeight(
+  height: ChartLayoutHeight,
+  phone: boolean,
+): number {
+  if (height === "compact") return phone ? 88 : 104;
+  if (height === "tall") return phone ? 180 : 216;
+  return phone ? 112 : 132;
+}
+
 export const MAX_CUSTOM_PANELS = 8;
 export const MAX_PANEL_FIELDS = 8;
 export const MAX_PANEL_TITLE_LENGTH = 60;
@@ -174,6 +410,8 @@ export const activityLayoutSchema = z
     // Extra saved panels are cleaned and cut to MAX_CUSTOM_PANELS below, so
     // one stale panel never resets the rest of the layout.
     panels: z.array(customPanelSchema).max(40).default([]),
+    // Per-sport chart layout. Bad chart data resets only the charts.
+    charts: chartsSchema,
   })
   .strict();
 
@@ -184,6 +422,7 @@ export const DEFAULT_ACTIVITY_LAYOUT: ActivityLayout = {
   hiddenStats: [],
   statOrder: [],
   panels: [],
+  charts: {},
 };
 
 /** A fresh copy of the default layout so edits never touch the constant. */
@@ -193,6 +432,7 @@ export function createDefaultActivityLayout(): ActivityLayout {
     hiddenStats: [],
     statOrder: [],
     panels: [],
+    charts: {},
   };
 }
 

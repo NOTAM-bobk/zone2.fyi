@@ -28,6 +28,9 @@ import {
   type ClimbSelection,
 } from "@/components/activities/activity-climbs";
 import { ActivityStatGraphDialog } from "@/components/activities/activity-stat-graph-dialog";
+import { ActivityClassicCharts } from "@/components/activities/activity-classic-charts";
+import { ActivityLapsPanel } from "@/components/activities/activity-laps-panel";
+import { ActivityPowerAnalysis } from "@/components/activities/activity-power-analysis";
 import type { ActivityChartFocusRequest } from "@/components/activities/activity-chart";
 import { ActivityIntervalStrip } from "@/components/activities/activity-interval-strip";
 import { ActivityCustomMetricsPanel } from "@/components/activities/activity-custom-metrics-panel";
@@ -74,9 +77,17 @@ import { ApiClientError } from "@/lib/api-client";
 import { computeAerobicDecoupling } from "@/lib/activity-analytics";
 import {
   applyStatLayout,
+  chartSportForGroup,
+  resolveSportChartLayout,
   summaryStatValueClass,
   summaryStatsClass,
 } from "@/lib/activity-layout";
+import {
+  channelSeriesFor,
+  missingCoreChannels,
+} from "@/lib/activity-channels";
+import { analyzeClimbs } from "@/lib/climb-score";
+import type { ResolvedLap } from "@/lib/custom-laps";
 import { firstRoutePoint } from "@/lib/activity-route";
 import {
   buildDistanceAxis,
@@ -521,6 +532,7 @@ export function ActivityDetailView({
   const [selectedClimb, setSelectedClimb] = useState<ClimbSelection | null>(
     null,
   );
+  const [selectedLap, setSelectedLap] = useState<ResolvedLap | null>(null);
   const [cursorIndex, setCursorIndex] = useState<number | null>(null);
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const copyTimerRef = useRef<number | null>(null);
@@ -648,6 +660,15 @@ export function ActivityDetailView({
           })
         : [],
     [detail, streams],
+  );
+  const climbs = useMemo(
+    () => (streams ? (analyzeClimbs(streams)?.climbs ?? []) : []),
+    [streams],
+  );
+  const chartSport = chartSportForGroup(getSportGroup(detail?.type));
+  const sportChartLayout = useMemo(
+    () => resolveSportChartLayout(layout, chartSport),
+    [chartSport, layout],
   );
   // Use auto intervals by default when the watch recorded none.
   const effectiveIntervalSource: IntervalSource =
@@ -801,13 +822,18 @@ export function ActivityDetailView({
     if (selectedClimb) {
       return [selectedClimb.startIndex, selectedClimb.endIndex];
     }
+    if (selectedLap) {
+      return [selectedLap.startIndex, selectedLap.endIndex];
+    }
     return selectedInterval && streams
       ? resolveIntervalRange(selectedInterval, streams)
       : null;
-  }, [selectedClimb, selectedInterval, streams]);
+  }, [selectedClimb, selectedInterval, selectedLap, streams]);
   const highlightLabel = selectedClimb
     ? `climb ${selectedClimb.index + 1}`
-    : selectedInterval && safeSelectedIndex !== null
+    : selectedLap
+      ? `lap ${selectedLap.label}`
+      : selectedInterval && safeSelectedIndex !== null
       ? `interval ${safeSelectedIndex + 1}${
           getIntervalName(selectedInterval, safeSelectedIndex) ===
           `Interval ${safeSelectedIndex + 1}`
@@ -861,6 +887,7 @@ export function ActivityDetailView({
 
   function handleSelectInterval(index: number) {
     setSelectedClimb(null);
+    setSelectedLap(null);
     setSelectedIntervalIndex((previous) =>
       previous === index ? null : index,
     );
@@ -868,6 +895,7 @@ export function ActivityDetailView({
 
   function handleSelectClimb(selection: ClimbSelection) {
     setSelectedIntervalIndex(null);
+    setSelectedLap(null);
     setSelectedClimb((previous) =>
       previous && previous.index === selection.index ? null : selection,
     );
@@ -877,11 +905,13 @@ export function ActivityDetailView({
     setIntervalSource(next);
     setSelectedIntervalIndex(null);
     setSelectedClimb(null);
+    setSelectedLap(null);
   }
 
   function handleClearHighlight() {
     setSelectedIntervalIndex(null);
     setSelectedClimb(null);
+    setSelectedLap(null);
   }
 
   function cancelScheduledEditSave() {
@@ -1143,6 +1173,14 @@ export function ActivityDetailView({
         return seriesHasValues(streams.altitude);
       case "temp":
         return seriesHasValues(streams.temp);
+      case "torque":
+        return channelSeriesFor(streams, "torque", group) !== null;
+      case "coreTemp":
+        return streams.coreTemp ? seriesHasValues(streams.coreTemp) : false;
+      case "skinTemp":
+        return streams.skinTemp ? seriesHasValues(streams.skinTemp) : false;
+      case "heatStrain":
+        return streams.heatStrain ? seriesHasValues(streams.heatStrain) : false;
     }
   }
 
@@ -1994,6 +2032,7 @@ export function ActivityDetailView({
                           highlightLabel={highlightLabel}
                           onClearHighlight={handleClearHighlight}
                           focusRequest={chartFocus}
+                          chartLayout={sportChartLayout}
                         />
                       </section>
                     ) : enabled ? (
@@ -2105,6 +2144,46 @@ export function ActivityDetailView({
                       unitSystem={unitSystem}
                       streamsLoading={enabled && streamsQuery.isPending}
                     />
+                    {enabled && streams ? (
+                      <ActivityPowerAnalysis
+                        streams={streams}
+                        activityDate={dayKey}
+                        ftpWatts={detail.ftpWatts}
+                      />
+                    ) : null}
+                    {enabled && streams && missingCoreChannels(streams).length === 3 ? (
+                      <p className="rounded-xl border border-dashed border-outline bg-surface-muted/40 px-4 py-3 text-sm leading-relaxed text-muted">
+                        CORE sensor metrics (core temperature, skin
+                        temperature, heat strain) are not recorded in this
+                        activity.
+                      </p>
+                    ) : null}
+                    {enabled && streams ? (
+                      <ActivityLapsPanel
+                        activityId={activityId}
+                        streams={streams}
+                        group={group}
+                        unitSystem={unitSystem}
+                        autoIntervals={autoIntervals}
+                        climbs={climbs}
+                        selectedLapId={selectedLap?.id ?? null}
+                        onSelectLap={(lap) => {
+                          if (lap) {
+                            setSelectedIntervalIndex(null);
+                            setSelectedClimb(null);
+                          }
+                          setSelectedLap(lap);
+                        }}
+                      />
+                    ) : null}
+                    {enabled && streams ? (
+                      <ActivityClassicCharts
+                        streams={streams}
+                        group={group}
+                        unitSystem={unitSystem}
+                        weightKg={detail.weightKg}
+                      />
+                    ) : null}
                     {enabled && streams ? (
                       <ActivityClimbs
                         streams={streams}
@@ -2255,6 +2334,7 @@ export function ActivityDetailView({
         open={customizeOpen}
         onClose={() => setCustomizeOpen(false)}
         headerLabels={headerLabels}
+        group={group}
       />
 
       {trendTarget && statsDetail && activityDay ? (
