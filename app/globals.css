@@ -122,6 +122,7 @@
   --chart-rolling: #1d5fbf;
   --chart-form-positive: #0b6b60;
   --chart-form-negative: #b84312;
+  --chart-projection: rgba(11, 31, 36, 0.045);
   --chart-steps: #b07a12;
   --chart-sleep-score: #b23a6b;
 
@@ -259,6 +260,7 @@
   --chart-rolling: #7cb8ff;
   --chart-form-positive: #5fe0cc;
   --chart-form-negative: #ff9a70;
+  --chart-projection: rgba(214, 235, 231, 0.055);
   --chart-steps: #f2c96b;
   --chart-sleep-score: #ff9ec4;
 

@@ -19,6 +19,11 @@ import { HealthSection } from "@/components/fitness/health-view";
 import { LifetimeTotals } from "@/components/fitness/lifetime-totals";
 import { PersonalRecordsSection } from "@/components/fitness/personal-records";
 import { PmcChart } from "@/components/fitness/pmc-chart";
+import {
+  FORM_TONE_CLASS,
+  RAMP_TONE_CLASS,
+} from "@/components/fitness/metric-tones";
+import { RaceProjection } from "@/components/fitness/race-projection";
 import { WorkloadRatioChart } from "@/components/fitness/workload-ratio-chart";
 import { ProgressionSection } from "@/components/fitness/progression-section";
 import { SectionError } from "@/components/fitness/section-error";
@@ -60,6 +65,7 @@ import {
 } from "@/lib/date-keys";
 import {
   aggregateZoneSets,
+  buildPmcProjection,
   buildPmcSeries,
   buildVolumeSeries,
   buildWeeklyLoadProgress,
@@ -74,13 +80,16 @@ import {
   formatVolumeValue,
   getFitnessRange,
   getLatestPmc,
+  getPmcAnchor,
+  getProjectionRaces,
+  PMC_PROJECTION_DEFAULT_DAYS,
+  PMC_RACE_LOOKAHEAD_DAYS,
   shouldDrawPmcFormBars,
   VOLUME_GRANULARITY_OPTIONS,
   VOLUME_METRIC_OPTIONS,
   type FitnessRangeId,
-  type FormTone,
   type PmcPoint,
-  type RampTone,
+  type PmcProjection,
   type VolumeBucket,
   type VolumeGranularity,
   type VolumeMetric,
@@ -110,20 +119,6 @@ import type { GarminRangeId } from "@/lib/garmin/types";
 import { buildWellnessSeries } from "@/lib/wellness";
 import { mainSportGroup } from "@/lib/training-profile";
 import { cn } from "@/lib/utils";
-
-const FORM_TONE_CLASS: Record<FormTone, string> = {
-  fresh: "bg-secondary-container text-on-secondary-container",
-  neutral: "bg-surface-container text-muted",
-  working: "bg-tertiary-container text-on-tertiary-container",
-  overloaded: "bg-error-container text-on-error-container",
-};
-
-const RAMP_TONE_CLASS: Record<RampTone, string> = {
-  building: "bg-secondary-container text-on-secondary-container",
-  steady: "bg-surface-container text-muted",
-  easing: "bg-surface-container text-muted",
-  fast: "bg-error-container text-on-error-container",
-};
 
 const MONOTONY_TONE_CLASS: Record<MonotonyStatus, string> = {
   none: "bg-surface-container text-muted",
@@ -248,6 +243,8 @@ function PageSkeleton() {
 function summarizePmc(
   points: readonly PmcPoint[],
   summary: ReturnType<typeof getLatestPmc>,
+  projection: PmcProjection | null = null,
+  race: { date: string; name: string } | null = null,
 ): string {
   if (points.length === 0) return "No fitness data in this range.";
   const first = points[0];
@@ -265,6 +262,15 @@ function summarizePmc(
   }
   if (last && last.form !== null) {
     parts.push(`Form is ${formatSigned(last.form)}.`);
+  }
+  const lastProjected = projection?.points[projection.points.length - 1];
+  if (lastProjected) {
+    const projected = `fitness ${lastProjected.ctl.toFixed(1)}, fatigue ${lastProjected.atl.toFixed(1)}, form ${formatSigned(lastProjected.form)}`;
+    parts.push(
+      race
+        ? `Projected on ${race.name}, ${formatDayShort(race.date, true)}: ${projected}.`
+        : `Projected for ${formatDayShort(lastProjected.date, true)}: ${projected}.`,
+    );
   }
   if (summary) {
     parts.push(`Latest values are from ${formatDayShort(summary.date, true)}.`);
@@ -343,6 +349,7 @@ export function FitnessView({
   const [volumeMetric, setVolumeMetric] = useState<VolumeMetric>("time");
   const [volumeGranularity, setVolumeGranularity] =
     useState<VolumeGranularity>("week");
+  const [projectionRaceId, setProjectionRaceId] = useState<string | null>(null);
 
   const range = useMemo(
     () => (today ? getFitnessRange(rangeId, today) : null),
@@ -394,7 +401,7 @@ export function FitnessView({
 
   const weekStartsOn = preferences.firstDayOfWeek;
   // Weekly targets need events from the first chart week through the end of
-  // next week, so upcoming plans can set the goal before they happen.
+  // next week. Race projections look up to six months ahead.
   const eventsRange = useMemo<DateRange | null>(() => {
     if (!today || !range) return null;
     const currentWeek = startOfWeekKey(today, weekStartsOn);
@@ -404,7 +411,7 @@ export function FitnessView({
         : startOfWeekKey(range.from, weekStartsOn);
     return {
       from: from > currentWeek ? currentWeek : from,
-      to: addDays(currentWeek, 13),
+      to: addDays(today, PMC_RACE_LOOKAHEAD_DAYS),
     };
   }, [range, today, weekStartsOn]);
   const eventsQuery = useEventsRange(eventsRange, intervalsConnected);
@@ -455,6 +462,51 @@ export function FitnessView({
     () => (today ? getLatestPmc(wellnessQuery.data ?? [], today) : null),
     [today, wellnessQuery.data],
   );
+  const pmcAnchor = useMemo(
+    () => (today ? getPmcAnchor(wellnessQuery.data ?? [], today) : null),
+    [today, wellnessQuery.data],
+  );
+  const projectionRaces = useMemo(
+    () =>
+      today
+        ? getProjectionRaces(
+            eventsQuery.data ?? [],
+            today,
+            PMC_RACE_LOOKAHEAD_DAYS,
+          )
+        : [],
+    [eventsQuery.data, today],
+  );
+  const selectedProjectionRace = useMemo(
+    () =>
+      projectionRaces.find((race) => race.id === projectionRaceId) ??
+      projectionRaces[0] ??
+      null,
+    [projectionRaceId, projectionRaces],
+  );
+  // Projections use planned load from intervals.icu calendar events, so they
+  // stay off when those events are not available.
+  const projection = useMemo(() => {
+    if (!today || !intervalsConnected || !pmcAnchor) return null;
+    if (!eventsQuery.data) return null;
+    const horizonEnd = selectedProjectionRace
+      ? selectedProjectionRace.date
+      : addDays(today, PMC_PROJECTION_DEFAULT_DAYS);
+    return buildPmcProjection({
+      anchor: pmcAnchor,
+      wellness: wellnessQuery.data ?? [],
+      events: eventsQuery.data,
+      horizonEnd,
+      includeHorizonLoad: selectedProjectionRace === null,
+    });
+  }, [
+    eventsQuery.data,
+    intervalsConnected,
+    pmcAnchor,
+    selectedProjectionRace,
+    today,
+    wellnessQuery.data,
+  ]);
 
   useEffect(() => {
     if (!preferences.offlineSnapshot || !today) return;
@@ -566,6 +618,16 @@ export function FitnessView({
     (item) => item.latest !== null,
   );
   const formBars = shouldDrawPmcFormBars(pmcPoints.length);
+  const hasProjection = Boolean(
+    projection && projection.points.length > 0,
+  );
+  const projectionRaceMarker =
+    projection && selectedProjectionRace
+      ? {
+          date: selectedProjectionRace.date,
+          name: selectedProjectionRace.name,
+        }
+      : null;
   const hasVolume = Boolean(volumeSeries && volumeSeries.total > 0);
   const showLoadTargetLine = Boolean(
     volumeSeries &&
@@ -800,6 +862,24 @@ export function FitnessView({
                       )}
                       Form
                     </li>
+                    {hasProjection ? (
+                      <li className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="h-0 w-4 border-t-2 border-dashed border-[var(--chart-axis)]"
+                        />
+                        Projected
+                      </li>
+                    ) : null}
+                    {hasProjection && projectionRaceMarker ? (
+                      <li className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="h-4 w-0 border-l-2 border-dashed border-[var(--chart-ctl)]"
+                        />
+                        Race day
+                      </li>
+                    ) : null}
                   </ul>
                 </div>
 
@@ -809,9 +889,17 @@ export function FitnessView({
                       points={pmcPoints}
                       rangeStartMs={pmcRangeStartMs}
                       todayMs={todayMs}
+                      projection={projection}
+                      race={projectionRaceMarker}
+                      rampChart
                     />
                     <p className="sr-only">
-                      {summarizePmc(pmcPoints, pmcSummary)}
+                      {summarizePmc(
+                        pmcPoints,
+                        pmcSummary,
+                        projection,
+                        projectionRaceMarker,
+                      )}
                     </p>
                   </div>
                 ) : (
@@ -826,6 +914,23 @@ export function FitnessView({
                 )}
               </section>
               </Reveal>
+
+              {intervalsConnected && pmcAnchor ? (
+                <Reveal>
+                  <RaceProjection
+                    races={projectionRaces}
+                    selectedRace={selectedProjectionRace}
+                    onSelectRace={setProjectionRaceId}
+                    projection={projection}
+                    current={pmcSummary}
+                    anchor={pmcAnchor}
+                    pending={eventsQuery.isPending}
+                    error={eventsQuery.isError ? eventsQuery.error : null}
+                    onRetry={() => void eventsQuery.refetch()}
+                    isRetrying={eventsQuery.isFetching}
+                  />
+                </Reveal>
+              ) : null}
 
               <Reveal>
               <section

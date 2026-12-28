@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
   aggregateZoneSets,
+  buildPmcChartRows,
+  buildPmcProjection,
   buildPmcSeries,
   buildVolumeSeries,
   buildWeeklyLoadProgress,
   buildWeeklyLoadTargets,
   buildWorkloadRatioSeries,
+  collectPlannedLoads,
   describeForm,
   describeRampRate,
   describeWorkloadRatio,
   formatSigned,
+  getPmcAnchor,
+  getProjectionRaces,
+  PMC_MAX_PROJECTION_DAYS,
   shouldDrawPmcFormBars,
   formatVolumeAxisTick,
   formatVolumeValue,
@@ -18,7 +24,7 @@ import {
   getWellnessFetchRange,
   toVolumeChartRows,
 } from "@/lib/fitness";
-import { dateKeyToUtcMs } from "@/lib/date-keys";
+import { addDays, dateKeyToUtcMs } from "@/lib/date-keys";
 import type {
   ActivitySummary,
   ActivityZoneSummary,
@@ -832,5 +838,302 @@ describe("weekly load targets", () => {
       actualLoad: 0,
       tone: "on-track",
     });
+  });
+});
+
+describe("ramp rate series", () => {
+  it("keeps stored ramp rates and derives missing ones from CTL history", () => {
+    const points = buildPmcSeries(
+      [
+        wellness("2026-12-10", { ctl: 55, atl: 50 }),
+        wellness("2026-12-11", { ctl: 56, atl: 50 }),
+        wellness("2026-12-17", { ctl: 60, atl: 52, rampRate: 2.4 }),
+        wellness("2026-12-18", { ctl: 61, atl: 53 }),
+      ],
+      { from: "2026-12-10", to: "2026-12-18" },
+    );
+    expect(points.map((point) => point.rampRate)).toEqual([
+      null,
+      null,
+      2.4,
+      5,
+    ]);
+  });
+});
+
+describe("getPmcAnchor", () => {
+  it("uses the latest day with both fitness and fatigue up to today", () => {
+    expect(
+      getPmcAnchor(
+        [
+          wellness("2026-12-17", { ctl: 60, atl: 55 }),
+          wellness("2026-12-18", { ctl: 62, atl: null }),
+          wellness("2026-12-19", { ctl: 99, atl: 99 }),
+          wellness("2026-12-16", { hrv: 70 }),
+        ],
+        "2026-12-18",
+      ),
+    ).toEqual({ date: "2026-12-17", ctl: 60, atl: 55 });
+    expect(
+      getPmcAnchor([wellness("2026-12-18", { ctl: 62 })], "2026-12-18"),
+    ).toBeNull();
+    expect(getPmcAnchor([], "2026-12-18")).toBeNull();
+  });
+});
+
+describe("collectPlannedLoads", () => {
+  it("sums load by start day and counts events without a load target", () => {
+    const collected = collectPlannedLoads(
+      [
+        event("run", "2026-12-20", { plannedLoad: 60 }),
+        event("ride", "2026-12-20", { plannedLoad: 40 }),
+        event("race", "2026-12-22", {
+          category: "RACE_A",
+          endDateLocal: "2026-12-24T00:00:00",
+          plannedLoad: 200,
+        }),
+        event("note", "2026-12-20", { category: "NOTE", plannedLoad: 500 }),
+        event("noload", "2026-12-21", { plannedLoad: null }),
+        event("late", "2026-12-25", { plannedLoad: 80 }),
+        event("early", "2026-12-18", { plannedLoad: 30 }),
+      ],
+      "2026-12-19",
+      "2026-12-24",
+    );
+    expect(collected.sessionsWithLoad).toBe(3);
+    expect(collected.sessionsWithoutLoad).toBe(1);
+    expect(collected.totalLoad).toBe(300);
+    expect(collected.days.get("2026-12-20")).toEqual({
+      date: "2026-12-20",
+      load: 100,
+      count: 2,
+    });
+    expect(collected.days.get("2026-12-22")?.load).toBe(200);
+    expect(collected.days.has("2026-12-23")).toBe(false);
+    expect(collected.days.has("2026-12-24")).toBe(false);
+    expect(collected.days.size).toBe(2);
+  });
+
+  it("returns an empty window for a reversed range", () => {
+    const collected = collectPlannedLoads(
+      [event("run", "2026-12-20", { plannedLoad: 60 })],
+      "2026-12-21",
+      "2026-12-20",
+    );
+    expect(collected.days.size).toBe(0);
+    expect(collected.sessionsWithLoad).toBe(0);
+  });
+});
+
+describe("getProjectionRaces", () => {
+  it("sorts upcoming races by date and priority inside the lookahead", () => {
+    const races = getProjectionRaces(
+      [
+        event("today-b", "2026-12-18", {
+          category: "RACE_B",
+          name: "Club 10K",
+        }),
+        event("today-a", "2026-12-18", {
+          category: "RACE_A",
+          name: "Goal marathon",
+        }),
+        event("soon", "2026-12-22", { category: "RACE_C", name: "Parkrun" }),
+        event("past", "2026-12-17", {
+          category: "RACE_A",
+          name: "Old race",
+        }),
+        event("far", "2027-08-01", {
+          category: "RACE_A",
+          name: "Next year",
+        }),
+        event("workout", "2026-12-20", { category: "WORKOUT" }),
+      ],
+      "2026-12-18",
+    );
+    expect(races.map((race) => race.id)).toEqual([
+      "today-a",
+      "today-b",
+      "soon",
+    ]);
+    expect(races[0]).toMatchObject({
+      category: "RACE_A",
+      date: "2026-12-18",
+      daysAway: 0,
+    });
+    expect(races[2]?.daysAway).toBe(4);
+  });
+});
+
+describe("buildPmcProjection", () => {
+  const wellnessHistory = [
+    wellness("2026-12-12", { ctl: 57, atl: 49 }),
+    wellness("2026-12-18", { ctl: 60, atl: 50 }),
+  ];
+  const events = [
+    event("run", "2026-12-20", { plannedLoad: 100 }),
+    event("ride", "2026-12-21", { plannedLoad: 50 }),
+    event("race", "2026-12-22", { category: "RACE_A", plannedLoad: 200 }),
+    event("noload", "2026-12-19", { plannedLoad: null }),
+    event("after", "2026-12-23", { plannedLoad: 80 }),
+  ];
+  const anchor = { date: "2026-12-18", ctl: 60, atl: 50 };
+
+  it("projects fitness and fatigue and leaves out race-day load", () => {
+    const projection = buildPmcProjection({
+      anchor,
+      wellness: wellnessHistory,
+      events,
+      horizonEnd: "2026-12-22",
+      includeHorizonLoad: false,
+    });
+    expect(projection?.points.map((point) => point.date)).toEqual([
+      "2026-12-19",
+      "2026-12-20",
+      "2026-12-21",
+      "2026-12-22",
+    ]);
+    expect(projection?.points[0]).toMatchObject({
+      ctl: 58.6,
+      atl: 43.3,
+      form: 15.2,
+      rampRate: 1.6,
+      plannedLoad: 0,
+      projected: true,
+    });
+    expect(projection?.points[1]).toMatchObject({
+      ctl: 59.6,
+      atl: 50.9,
+      form: 8.7,
+      rampRate: 2.2,
+      plannedLoad: 100,
+    });
+    expect(projection?.points[2]).toMatchObject({
+      ctl: 59.3,
+      atl: 50.8,
+      form: 8.6,
+      plannedLoad: 50,
+    });
+    expect(projection?.points[3]).toMatchObject({
+      ctl: 57.9,
+      atl: 44,
+      form: 13.9,
+      plannedLoad: 0,
+    });
+    expect(projection).toMatchObject({
+      anchorDate: "2026-12-18",
+      horizonEnd: "2026-12-22",
+      sessionsWithLoad: 2,
+      sessionsWithoutLoad: 1,
+      totalPlannedLoad: 150,
+      includesHorizonLoad: false,
+    });
+  });
+
+  it("adds horizon load when asked so heavy load raises fitness", () => {
+    const withRaceLoad = buildPmcProjection({
+      anchor,
+      wellness: wellnessHistory,
+      events,
+      horizonEnd: "2026-12-22",
+      includeHorizonLoad: true,
+    });
+    const raceDay =
+      withRaceLoad?.points[withRaceLoad.points.length - 1];
+    expect(raceDay?.date).toBe("2026-12-22");
+    expect(raceDay?.plannedLoad).toBe(200);
+    expect(withRaceLoad?.sessionsWithLoad).toBe(3);
+    expect(withRaceLoad?.totalPlannedLoad).toBe(350);
+    expect(raceDay?.ctl).toBeGreaterThan(57.9);
+    expect(raceDay?.atl).toBeGreaterThan(44);
+  });
+
+  it("caps long horizons, handles a race today, and rejects bad anchors", () => {
+    const capped = buildPmcProjection({
+      anchor,
+      wellness: wellnessHistory,
+      events,
+      horizonEnd: "2028-12-31",
+    });
+    expect(capped?.points).toHaveLength(PMC_MAX_PROJECTION_DAYS);
+    expect(capped?.horizonEnd).toBe(
+      addDays("2026-12-18", PMC_MAX_PROJECTION_DAYS),
+    );
+
+    const raceToday = buildPmcProjection({
+      anchor,
+      wellness: wellnessHistory,
+      events,
+      horizonEnd: "2026-12-18",
+      includeHorizonLoad: false,
+    });
+    expect(raceToday?.points).toEqual([]);
+    expect(raceToday?.totalPlannedLoad).toBe(0);
+
+    expect(
+      buildPmcProjection({
+        anchor: null,
+        wellness: wellnessHistory,
+        events,
+        horizonEnd: "2026-12-22",
+      }),
+    ).toBeNull();
+    expect(
+      buildPmcProjection({
+        anchor,
+        wellness: wellnessHistory,
+        events,
+        horizonEnd: "2026-12-17",
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("buildPmcChartRows", () => {
+  const points = buildPmcSeries(
+    [
+      wellness("2026-12-17", { ctl: 59, atl: 52 }),
+      wellness("2026-12-18", { ctl: 60, atl: 50 }),
+    ],
+    { from: "2026-12-17", to: "2026-12-18" },
+  );
+  const projection = buildPmcProjection({
+    anchor: { date: "2026-12-18", ctl: 60, atl: 50 },
+    wellness: [],
+    events: [event("run", "2026-12-19", { plannedLoad: 80 })],
+    horizonEnd: "2026-12-20",
+  });
+
+  it("bridges the projection from the last historical point", () => {
+    const rows = buildPmcChartRows(points, projection);
+    expect(rows.map((row) => row.date)).toEqual([
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-20",
+    ]);
+    expect(rows[1]).toMatchObject({
+      ctl: 60,
+      atl: 50,
+      projected: false,
+      projectedCtl: 60,
+      projectedAtl: 50,
+    });
+    expect(rows[2]).toMatchObject({
+      ctl: null,
+      atl: null,
+      form: null,
+      projected: true,
+      plannedLoad: 80,
+    });
+    expect(rows[2]?.projectedCtl).toBeGreaterThan(60);
+    expect(rows[3]).toMatchObject({ projected: true, plannedLoad: 0 });
+  });
+
+  it("returns plain historical rows without a projection", () => {
+    const rows = buildPmcChartRows(points, null);
+    expect(rows).toHaveLength(2);
+    expect(
+      rows.every((row) => !row.projected && row.projectedCtl === null),
+    ).toBe(true);
   });
 });
