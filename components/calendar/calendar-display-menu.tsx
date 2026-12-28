@@ -184,7 +184,8 @@ export function CalendarDisplayControls({
       key: "calendarShowPlanned",
       label: "Planned events",
       checked: preferences.calendarShowPlanned,
-      onChange: (value: boolean) => setPreference({ calendarShowPlanned: value }),
+      onChange: (value: boolean) =>
+        setPreference({ calendarShowPlanned: value }),
     },
     {
       key: "calendarShowNotes",
@@ -196,7 +197,8 @@ export function CalendarDisplayControls({
       key: "calendarShowMetrics",
       label: "Daily metrics",
       checked: preferences.calendarShowMetrics,
-      onChange: (value: boolean) => setPreference({ calendarShowMetrics: value }),
+      onChange: (value: boolean) =>
+        setPreference({ calendarShowMetrics: value }),
     },
   ];
   const weekStartLabelId = `${idBase}-week-start`;
@@ -227,10 +229,7 @@ export function CalendarDisplayControls({
         {toggles.map((toggle) => {
           const labelId = `${idBase}-${toggle.key}`;
           return (
-            <li
-              key={toggle.key}
-              className={TOGGLE_ROW_CLASS}
-            >
+            <li key={toggle.key} className={TOGGLE_ROW_CLASS}>
               <span
                 id={labelId}
                 className="min-w-0 text-[0.8125rem] font-medium text-on-surface"
@@ -293,6 +292,55 @@ export function CalendarDisplayControls({
             ) : null}
           </li>
         ) : null}
+
+        {[
+          {
+            key: "calendarLargeDayCards",
+            label: "Larger day cards",
+            hint: "Taller days that fit more sessions",
+            checked: preferences.calendarLargeDayCards,
+            onChange: (value: boolean) =>
+              setPreference({ calendarLargeDayCards: value }),
+          },
+          {
+            key: "calendarLargeActivityCards",
+            label: "Larger activity cards",
+            hint: "Bigger cards with more stats",
+            checked: preferences.calendarLargeActivityCards,
+            onChange: (value: boolean) =>
+              setPreference({ calendarLargeActivityCards: value }),
+          },
+          {
+            key: "calendarShowCompliancePercent",
+            label: "Actual vs planned",
+            hint: "Percentage of the plan you did",
+            checked: preferences.calendarShowCompliancePercent,
+            onChange: (value: boolean) =>
+              setPreference({ calendarShowCompliancePercent: value }),
+          },
+        ].map((toggle) => {
+          const labelId = `${idBase}-${toggle.key}`;
+          return (
+            <li key={toggle.key} className={TOGGLE_ROW_CLASS}>
+              <span className="min-w-0">
+                <span
+                  id={labelId}
+                  className="block text-[0.8125rem] font-medium text-on-surface"
+                >
+                  {toggle.label}
+                </span>
+                <span className="mt-0.5 block text-[0.7rem] leading-tight text-muted">
+                  {toggle.hint}
+                </span>
+              </span>
+              <ToggleSwitch
+                labelledBy={labelId}
+                checked={toggle.checked}
+                onChange={toggle.onChange}
+              />
+            </li>
+          );
+        })}
 
         <li className={TOGGLE_ROW_CLASS}>
           <span
