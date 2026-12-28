@@ -19,6 +19,7 @@ export default async function FitnessPage() {
       intervalsConnected={providers.intervals}
       garminConnected={providers.garmin}
       fitbitConnected={providers.fitbit}
+      demo={session.demo === true}
     />
   );
 }

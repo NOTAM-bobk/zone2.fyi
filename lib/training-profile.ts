@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { isValidDateKey } from "@/lib/date-keys";
 import type { ActivityZoneKind } from "@/lib/intervals/types";
+import {
+  PEER_AGE_BANDS,
+  PEER_AGE_BAND_LABELS,
+  PEER_GENDER_ANSWERS,
+  PEER_GENDER_LABELS,
+  type PeerAgeBand,
+  type PeerGenderAnswer,
+} from "@/lib/peer/compare";
 import type { PlanLevel, PlanTemplateFamily, PlanTemplateId } from "@/lib/plan-templates";
 import type { SportGroupId } from "@/lib/sports";
 
@@ -140,6 +148,12 @@ export const trainingProfileSchema = z
       .default(null),
     experience: z.enum(TRAINING_EXPERIENCE_LEVELS).nullable().default(null),
     effortTracking: z.enum(EFFORT_TRACKERS).nullable().default(null),
+    /** Age group for peer comparison. Null when skipped. */
+    ageBand: z.enum(PEER_AGE_BANDS).nullable().default(null),
+    /** Gender group for peer comparison, or "prefer-not-to-say". */
+    gender: z.enum(PEER_GENDER_ANSWERS).nullable().default(null),
+    /** True only when the athlete chose to join peer comparison. */
+    peerComparison: z.boolean().nullable().default(null),
   })
   .strict();
 
@@ -155,6 +169,9 @@ export function defaultTrainingProfile(): TrainingProfile {
     weeklyValue: null,
     experience: null,
     effortTracking: null,
+    ageBand: null,
+    gender: null,
+    peerComparison: null,
   };
 }
 
@@ -337,9 +354,21 @@ export function trainingProfileSummary(
   weekly: string | null;
   experience: string | null;
   effort: string | null;
+  ageBand: string | null;
+  gender: string | null;
+  peerComparison: boolean | null;
 } {
   if (!profile) {
-    return { sport: null, goal: null, weekly: null, experience: null, effort: null };
+    return {
+      sport: null,
+      goal: null,
+      weekly: null,
+      experience: null,
+      effort: null,
+      ageBand: null,
+      gender: null,
+      peerComparison: null,
+    };
   }
   let goal: string | null = null;
   if (profile.goal === "race") {
@@ -365,5 +394,12 @@ export function trainingProfileSummary(
     effort: profile.effortTracking
       ? EFFORT_TRACKER_LABELS[profile.effortTracking]
       : null,
+    ageBand: profile.ageBand
+      ? PEER_AGE_BAND_LABELS[profile.ageBand as PeerAgeBand]
+      : null,
+    gender: profile.gender
+      ? PEER_GENDER_LABELS[profile.gender as PeerGenderAnswer]
+      : null,
+    peerComparison: profile.peerComparison ?? null,
   };
 }

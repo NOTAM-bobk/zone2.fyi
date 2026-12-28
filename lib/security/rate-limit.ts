@@ -190,6 +190,9 @@ export const accountSyncLimiter = new SlidingWindowRateLimiter(
   60_000,
 );
 
+/** Peer comparison group lookups, per account: 60 per minute. */
+export const peerReadRateLimiter = new SlidingWindowRateLimiter(60, 60_000);
+
 /** Billing status and invoice reads, per account: 30 per minute. */
 export const billingReadLimiter = new SlidingWindowRateLimiter(30, 60_000);
 
