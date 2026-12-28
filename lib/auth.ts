@@ -96,8 +96,42 @@ function resolveBaseUrlConfig() {
   return { allowedHosts: [...hosts], protocol: "auto" as const, fallback };
 }
 
+/**
+ * Domain for the shared sign-in cookies. zone2.fyi sets its cookies for
+ * zone2.fyi so subdomains such as forum.zone2.fyi receive the same login (the
+ * forum Worker checks them with /api/auth/get-session). Local hosts keep
+ * host-only cookies, and other hosts (for example preview deployments) scope
+ * cookies to themselves.
+ */
+function resolveCookieDomain(): string | undefined {
+  const configured = process.env.AUTH_COOKIE_DOMAIN?.trim();
+  if (configured) return configured;
+
+  let host = "zone2.fyi";
+  const base = process.env.BETTER_AUTH_URL?.trim();
+  if (base) {
+    try {
+      host = new URL(base).hostname.toLowerCase();
+    } catch {
+      // Keep the zone2.fyi default when BETTER_AUTH_URL is malformed.
+    }
+  }
+
+  if (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host === "[::1]"
+  ) {
+    return undefined;
+  }
+  if (host === "zone2.fyi" || host.endsWith(".zone2.fyi")) return "zone2.fyi";
+  return host;
+}
+
 function createAuth() {
   const google = getGoogleAuthConfig();
+  const cookieDomain = resolveCookieDomain();
 
   return betterAuth({
     appName: "zone2.fyi",
@@ -175,6 +209,11 @@ function createAuth() {
     verification: { modelName: "mytempo_auth_verifications" },
     advanced: {
       cookiePrefix: "zone2",
+      // Share the sign-in cookies with forum.zone2.fyi and www.zone2.fyi.
+      crossSubDomainCookies: {
+        enabled: true,
+        ...(cookieDomain ? { domain: cookieDomain } : {}),
+      },
       trustedProxyHeaders: true,
       database: { generateId: "uuid" },
       ipAddress: {
