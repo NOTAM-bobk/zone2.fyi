@@ -367,7 +367,7 @@ export function ApiSettings({
                     <p className="font-medium text-on-surface">
                       Copy your new key now. It will not be shown again.
                     </p>
-                    <p className="mt-0.5 text-xs text-muted">
+                    <p className="mt-0.5 break-words text-xs text-muted">
                       Key name: {created.name}
                     </p>
                     <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -442,10 +442,10 @@ export function ApiSettings({
                           <p className="flex items-center gap-2 text-sm font-medium text-on-surface">
                             <KeyRound
                               aria-hidden="true"
-                              className="size-3.5 text-muted"
+                              className="size-3.5 shrink-0 text-muted"
                               strokeWidth={1.85}
                             />
-                            {key.name}
+                            <span className="min-w-0 break-words">{key.name}</span>
                           </p>
                           <p className="mt-1 text-xs text-muted">
                             <code className="font-mono text-on-surface">
@@ -536,7 +536,7 @@ export function ApiSettings({
                     className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-on-surface">
+                      <p className="break-words text-sm font-medium text-on-surface">
                         {app.clientName}
                       </p>
                       <p className="mt-1 text-xs text-muted">
