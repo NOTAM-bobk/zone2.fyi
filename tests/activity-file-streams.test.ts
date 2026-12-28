@@ -210,10 +210,33 @@ describe("daily fitness scores", () => {
       ctl: rows[0]!.fitness,
       atl: rows[0]!.fatigue,
       form: rows[0]!.form,
+      rampRate: null,
     });
     expect(series.latest).toEqual(rows[1]);
     expect(series.rangeStartMs).toBe(dateKeyToUtcMs("2026-12-01"));
     expect(series.latestMs).toBe(dateKeyToUtcMs("2026-12-02"));
+  });
+
+  it("adds a weekly ramp rate once a week of history exists", () => {
+    const rows = computeDailyFitness(
+      Array.from({ length: 10 }, (_, index) => ({
+        day: `2026-12-${String(index + 1).padStart(2, "0")}`,
+        load: 50,
+      })),
+      "2026-12-10",
+    );
+    const points = buildDailyFitnessSeries(rows).points;
+    expect(points).toHaveLength(10);
+    expect(points.slice(0, 7).every((point) => point.rampRate === null)).toBe(
+      true,
+    );
+    // Day 8 compares fitness with day 1: the change over the 7 days between.
+    const dayOne = points[0]!;
+    const dayEight = points[7]!;
+    expect(dayEight.rampRate).toBe(
+      Math.round((dayEight.ctl! - dayOne.ctl!) * 10) / 10,
+    );
+    expect(dayEight.rampRate).toBeGreaterThan(0);
   });
 });
 

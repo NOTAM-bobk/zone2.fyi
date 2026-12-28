@@ -127,6 +127,13 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
         "That change conflicted with another update. Try again.",
       );
     }
+    if (/23514|violates check constraint/i.test(text)) {
+      throw new ActivityStoreError(
+        400,
+        "check_constraint",
+        "The database refused a value. Run the latest Supabase migrations, then try again.",
+      );
+    }
     throw new ActivityStoreError(
       502,
       "activity_store_error",
@@ -254,7 +261,10 @@ function toStoredFile(row: ActivityFileRow | null | undefined): StoredActivityFi
   const submittedTitle = text(row.title, 160);
   const sourceRaw = row.training_load_source;
   const trainingLoadSource =
-    sourceRaw === "device" || sourceRaw === "heart_rate" || sourceRaw === "power"
+    sourceRaw === "device" ||
+    sourceRaw === "heart_rate" ||
+    sourceRaw === "power" ||
+    sourceRaw === "pace"
       ? sourceRaw
       : null;
   const duration = numberOrNull(row.duration_seconds);
@@ -369,45 +379,61 @@ export async function completeActivityFileJob(
   fields: ParsedActivityFileFields,
 ): Promise<StoredActivityFile | null> {
   const now = new Date().toISOString();
-  const rows = await rest<ActivityFileRow[]>("mytempo_activity_files", {
-    method: "PATCH",
-    query: {
-      select: FILE_COLUMNS,
-      account_id: `eq.${accountId}`,
-      id: `eq.${fileId}`,
-      status: "eq.processing",
-      ...(expectedProcessingStartedAt
-        ? { processing_started_at: `eq.${expectedProcessingStartedAt}` }
-        : {}),
-    },
-    prefer: "return=representation",
-    body: {
-      status: "ready",
-      error_message: null,
-      processing_started_at: null,
-      updated_at: now,
-      title: fields.title,
-      sport: fields.sport,
-      file_format: fields.format,
-      gzip: fields.gzip,
-      started_at: fields.startedAt,
-      started_at_local: fields.startedAtLocal,
-      duration_seconds: fields.durationSeconds,
-      moving_time_seconds: fields.movingTimeSeconds,
-      distance_meters: fields.distanceMeters,
-      average_heart_rate: fields.averageHeartRate,
-      max_heart_rate: fields.maxHeartRate,
-      average_power_watts: fields.averagePowerWatts,
-      max_power_watts: fields.maxPowerWatts,
-      average_speed_mps: fields.averageSpeedMps,
-      elevation_gain_meters: fields.elevationGainMeters,
-      calories: fields.calories,
-      training_load: fields.trainingLoad,
-      training_load_source: fields.trainingLoadSource,
-      sample_count: fields.sampleCount,
-      stream_bytes: fields.streamBytes,
-    },
-  });
+  const save = (source: ParsedActivityFileFields["trainingLoadSource"]) =>
+    rest<ActivityFileRow[]>("mytempo_activity_files", {
+      method: "PATCH",
+      query: {
+        select: FILE_COLUMNS,
+        account_id: `eq.${accountId}`,
+        id: `eq.${fileId}`,
+        status: "eq.processing",
+        ...(expectedProcessingStartedAt
+          ? { processing_started_at: `eq.${expectedProcessingStartedAt}` }
+          : {}),
+      },
+      prefer: "return=representation",
+      body: {
+        status: "ready",
+        error_message: null,
+        processing_started_at: null,
+        updated_at: now,
+        title: fields.title,
+        sport: fields.sport,
+        file_format: fields.format,
+        gzip: fields.gzip,
+        started_at: fields.startedAt,
+        started_at_local: fields.startedAtLocal,
+        duration_seconds: fields.durationSeconds,
+        moving_time_seconds: fields.movingTimeSeconds,
+        distance_meters: fields.distanceMeters,
+        average_heart_rate: fields.averageHeartRate,
+        max_heart_rate: fields.maxHeartRate,
+        average_power_watts: fields.averagePowerWatts,
+        max_power_watts: fields.maxPowerWatts,
+        average_speed_mps: fields.averageSpeedMps,
+        elevation_gain_meters: fields.elevationGainMeters,
+        calories: fields.calories,
+        training_load: fields.trainingLoad,
+        training_load_source: source,
+        sample_count: fields.sampleCount,
+        stream_bytes: fields.streamBytes,
+      },
+    });
+  let rows: ActivityFileRow[] | null;
+  try {
+    rows = await save(fields.trainingLoadSource);
+  } catch (error) {
+    if (
+      fields.trainingLoadSource !== "pace" ||
+      !(error instanceof ActivityStoreError) ||
+      error.code !== "check_constraint"
+    ) {
+      throw error;
+    }
+    // A database without the pace-source migration keeps the load value and
+    // drops only the source label.
+    rows = await save(null);
+  }
   return toStoredFile(Array.isArray(rows) ? rows[0] : null);
 }
 

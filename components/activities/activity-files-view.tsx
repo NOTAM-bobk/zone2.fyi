@@ -54,7 +54,7 @@ import {
   getLocalTimeLabel,
 } from "@/lib/calendar-format";
 import { PmcChart } from "@/components/fitness/pmc-chart";
-import { describeForm } from "@/lib/fitness";
+import { describeForm, describeRampRate } from "@/lib/fitness";
 import { isValidDateKey } from "@/lib/date-keys";
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import { formatDistanceShort, formatDuration } from "@/lib/units";
@@ -112,6 +112,9 @@ function FitnessCard({ daily }: { daily: readonly DailyFitnessRow[] }) {
   const latest = series.latest;
   if (!latest || series.points.length === 0) return null;
   const formLabel = describeForm(latest.form);
+  const latestRampRate =
+    series.points[series.points.length - 1]?.rampRate ?? null;
+  const rampLabel = describeRampRate(latestRampRate);
 
   return (
     <section
@@ -127,8 +130,9 @@ function FitnessCard({ daily }: { daily: readonly DailyFitnessRow[] }) {
             Daily fitness
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            Fitness (42-day) and fatigue (7-day) from the training load of your
-            uploaded files. Form is fitness minus fatigue.
+            Fitness (42-day), fatigue (7-day), and ramp rate (weekly fitness
+            change) from the training load of your uploaded files. Form is
+            fitness minus fatigue.
           </p>
         </div>
         <dl className="flex flex-wrap gap-2">
@@ -152,6 +156,14 @@ function FitnessCard({ daily }: { daily: readonly DailyFitnessRow[] }) {
               {formatSignedOne(latest.form)}
             </dd>
           </div>
+          <div className="min-w-[5.5rem] rounded-xl bg-surface-container/45 px-3 py-2">
+            <dt className="text-[0.62rem] font-semibold text-muted">
+              Ramp rate{rampLabel ? ` · ${rampLabel.label}` : ""}
+            </dt>
+            <dd className="tnum mt-0.5 text-base font-semibold text-on-surface">
+              {latestRampRate === null ? "—" : formatSignedOne(latestRampRate)}
+            </dd>
+          </div>
         </dl>
       </div>
       <div className="mt-4">
@@ -159,11 +171,14 @@ function FitnessCard({ daily }: { daily: readonly DailyFitnessRow[] }) {
           points={series.points}
           rangeStartMs={series.rangeStartMs}
           todayMs={series.latestMs}
+          rampChart
         />
       </div>
       <p className="mt-2 text-xs leading-relaxed text-muted">
         Training load uses the device value when the file has one. Otherwise it
-        is estimated from moving time with average heart rate or power.
+        is estimated from power (TSS), pace (rTSS for runs and swims, not
+        grade-adjusted), or heart rate (hrTSS). Thresholds come from your
+        intervals.icu sport settings when connected, or standard defaults.
       </p>
     </section>
   );

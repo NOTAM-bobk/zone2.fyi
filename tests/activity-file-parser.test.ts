@@ -4,7 +4,6 @@ import {
   ActivityFileParseError,
   EMPTY_RAW_TOTALS,
   defaultActivityTitle,
-  estimateTrainingLoad,
   haversineMeters,
   normalizeActivity,
   normalizeActivitySport,
@@ -12,6 +11,7 @@ import {
 } from "@/lib/activity-files/normalize";
 import { parseActivityFile } from "@/lib/activity-files/parse";
 import { gzipBytes } from "@/lib/activity-files/streams";
+import { estimateSessionTss } from "@/lib/tss";
 
 const encoder = new TextEncoder();
 
@@ -179,7 +179,7 @@ describe("FIT parsing with Garmin's FIT SDK", () => {
     expect(parsed.streams.latitude[9]).toBeCloseTo(40.5009, 5);
   });
 
-  it("reads gzip-compressed FIT files and estimates load from heart rate", async () => {
+  it("reads gzip-compressed FIT files and estimates rTSS from run pace", async () => {
     const start = new Date("2026-12-20T06:30:00Z");
     const records: FitRecordInput[] = Array.from({ length: 11 }, (_, index) => ({
       time: new Date(start.getTime() + index * 1_000),
@@ -208,10 +208,45 @@ describe("FIT parsing with Garmin's FIT SDK", () => {
     expect(parsed.averageHeartRate).toBe(150);
     expect(parsed.maxHeartRate).toBe(150);
     expect(parsed.averagePowerWatts).toBeNull();
-    expect(parsed.trainingLoadSource).toBe("heart_rate");
-    // 10 s at 150/160 of threshold: (10 / 3600) * (150 / 160)^2 * 100.
-    expect(parsed.trainingLoad).toBeCloseTo(0.2, 1);
+    expect(parsed.trainingLoadSource).toBe("pace");
+    // 10 s at 3.3 m/s against the default 5:00/km threshold:
+    // (10 / 3600) * (33 / 10 / (1000 / 300))^2 * 100.
+    expect(parsed.trainingLoad).toBeCloseTo(0.3, 1);
     expect(parsed.calories).toBeNull();
+  });
+
+  it("uses athlete pace thresholds for rTSS when a run has no power", async () => {
+    const start = new Date("2026-12-20T17:00:00Z");
+    const records: FitRecordInput[] = Array.from({ length: 61 }, (_, index) => ({
+      time: new Date(start.getTime() + index * 1_000),
+      speed: 4,
+      distance: index * 4,
+    }));
+    const bytes = buildFit({
+      start,
+      records,
+      session: {
+        startTime: start,
+        sport: "running",
+        totalElapsedTime: 60,
+        totalTimerTime: 60,
+        totalDistance: 240,
+      },
+    });
+
+    const parsed = await parseActivityFile({
+      bytes,
+      fileName: "track.fit",
+      thresholds: { run: { thresholdPaceMps: 4 } },
+    });
+
+    expect(parsed.sport).toBe("Run");
+    expect(parsed.averageHeartRate).toBeNull();
+    expect(parsed.averagePowerWatts).toBeNull();
+    expect(parsed.movingTimeSeconds).toBe(60);
+    // 60 s at threshold pace: (60 / 3600) * 100.
+    expect(parsed.trainingLoadSource).toBe("pace");
+    expect(parsed.trainingLoad).toBeCloseTo(1.7, 1);
   });
 
   it("rejects files that are not FIT activity recordings", async () => {
@@ -279,7 +314,9 @@ describe("GPX parsing", () => {
     expect(parsed.streams.cadence[0]).toBe(88);
     expect(parsed.streams.latitude[0]).toBe(40);
     expect(parsed.streams.longitude[5]).toBeCloseTo(-105.0005, 5);
-    expect(parsed.trainingLoadSource).toBe("heart_rate");
+    // Power wins over heart rate and pace: 5 s at 262.5 W against 250 W FTP.
+    expect(parsed.trainingLoadSource).toBe("power");
+    expect(parsed.trainingLoad).toBeCloseTo(0.2, 1);
   });
 
   it("accepts gzipped GPX and falls back to a time-of-day title", async () => {
@@ -486,33 +523,51 @@ describe("normalization helpers", () => {
     expect(normalizeActivitySport(null)).toBe("Other");
   });
 
-  it("estimates training load from heart rate or power only", () => {
+  it("estimates TSS from power, pace, or heart rate in that order", () => {
     expect(
-      estimateTrainingLoad({
+      estimateSessionTss({
+        sport: "Ride",
         durationSeconds: 3_600,
+        powerWatts: 300,
+        paceMps: null,
         averageHeartRate: 160,
-        averagePowerWatts: null,
       }),
-    ).toEqual({ load: 100, source: "heart_rate" });
+    ).toMatchObject({ load: 144, source: "power" });
     expect(
-      estimateTrainingLoad({
+      estimateSessionTss({
+        sport: "Run",
         durationSeconds: 3_600,
-        averageHeartRate: 55,
-        averagePowerWatts: 250,
+        powerWatts: null,
+        paceMps: 4,
+        averageHeartRate: 150,
+        thresholds: { run: { thresholdPaceMps: 4 } },
       }),
-    ).toEqual({ load: 100, source: "power" });
+    ).toMatchObject({ load: 100, source: "pace" });
     expect(
-      estimateTrainingLoad({
+      estimateSessionTss({
+        sport: "Run",
         durationSeconds: 3_600,
+        powerWatts: null,
+        paceMps: null,
+        averageHeartRate: 160,
+      }),
+    ).toMatchObject({ load: 100, source: "heart_rate" });
+    expect(
+      estimateSessionTss({
+        sport: "Run",
+        durationSeconds: 3_600,
+        powerWatts: null,
+        paceMps: null,
         averageHeartRate: null,
-        averagePowerWatts: null,
       }),
     ).toBeNull();
     expect(
-      estimateTrainingLoad({
+      estimateSessionTss({
+        sport: "Ride",
         durationSeconds: 0,
+        powerWatts: 300,
+        paceMps: null,
         averageHeartRate: 160,
-        averagePowerWatts: 250,
       }),
     ).toBeNull();
   });

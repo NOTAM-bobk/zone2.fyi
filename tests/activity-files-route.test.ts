@@ -71,6 +71,19 @@ const GPX = `<?xml version="1.0" encoding="UTF-8"?>
   </trkseg></trk>
 </gpx>`;
 
+/** A 40-minute run at about 5 m/s with no power and no heart rate. */
+const PACE_GPX = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="unit-test" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>Pace loop</name><type>running</type><trkseg>
+    ${Array.from({ length: 241 }, (_, index) => {
+      const time = new Date(Date.UTC(2026, 11, 20, 7, 0, index * 10))
+        .toISOString()
+        .replace(".000Z", "Z");
+      return `<trkpt lat="${(40 + index * 0.00036).toFixed(5)}" lon="${(-105 - index * 0.00036).toFixed(5)}"><ele>1600</ele><time>${time}</time></trkpt>`;
+    }).join("\n    ")}
+  </trkseg></trk>
+</gpx>`;
+
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -85,6 +98,8 @@ type FakeState = {
   daily: Record<string, unknown>[];
   tablesMissing: boolean;
   failNextFilePatch: boolean;
+  failReadyPatch: boolean;
+  rejectPaceSource: boolean;
   calls: string[];
 };
 
@@ -147,6 +162,8 @@ function installFakeSupabase() {
     daily: [],
     tablesMissing: false,
     failNextFilePatch: false,
+    failReadyPatch: false,
+    rejectPaceSource: false,
     calls: [],
   };
   const fetchMock = vi.fn(
@@ -283,6 +300,20 @@ function installFakeSupabase() {
               return json({ message: "simulated write failure" }, 500);
             }
             const patch = body as Record<string, unknown>;
+            // Simulate a database without the pace-source migration.
+            if (state.rejectPaceSource && patch.training_load_source === "pace") {
+              return json(
+                {
+                  code: "23514",
+                  message:
+                    'new row for relation "mytempo_activity_files" violates check constraint "mytempo_activity_files_training_load_source_check"',
+                },
+                400,
+              );
+            }
+            if (state.failReadyPatch && patch.status === "ready") {
+              return json({ message: "simulated write failure" }, 500);
+            }
             const updated: Record<string, unknown>[] = [];
             for (const row of state.files.values()) {
               if (!rowMatchesQuery(row, url)) continue;
@@ -585,7 +616,7 @@ describe("activity file library routes", () => {
     });
     expect(Number(readyFile.averageHeartRate)).toBe(145);
     expect(Number(readyFile.averagePowerWatts)).toBe(252.5);
-    expect(readyFile.trainingLoadSource).toBe("heart_rate");
+    expect(readyFile.trainingLoadSource).toBe("power");
     expect(Number(readyFile.streamBytes)).toBeGreaterThan(20);
 
     // Layer 1: the untouched original is in object storage.
@@ -606,10 +637,19 @@ describe("activity file library routes", () => {
     expect(row.samples).toBeUndefined();
     expect(state.daily.length).toBeGreaterThan(0);
     expect(state.daily[0]).toMatchObject({ account_id: ACCOUNT_ID, day: "2026-12-20" });
-    // 50 minutes at 145 bpm: about 68 load, so fitness starts near 1.6.
-    expect(Number(state.daily[0]!.training_load)).toBeCloseTo(68.4, 0);
-    expect(Number(state.daily[0]!.fitness)).toBeCloseTo(1.6, 0);
-    expect(Number(state.daily[0]!.fatigue)).toBeCloseTo(9.4, 0);
+    // 50 minutes at about 250 W normalized power against the default 250 W
+    // FTP: about 83 TSS from power, not the 68 hrTSS from 145 bpm.
+    const dailyLoad = Number(state.daily[0]!.training_load);
+    expect(dailyLoad).toBeCloseTo(83.5, 0);
+    expect(dailyLoad).toBeCloseTo(Number(readyFile.trainingLoad), 1);
+    expect(Number(state.daily[0]!.fitness)).toBeCloseTo(
+      Math.round(dailyLoad * (1 - Math.exp(-1 / 42)) * 10) / 10,
+      1,
+    );
+    expect(Number(state.daily[0]!.fatigue)).toBeCloseTo(
+      Math.round(dailyLoad * (1 - Math.exp(-1 / 7)) * 10) / 10,
+      1,
+    );
 
     // List + daily scores read only Postgres.
     const list = await listFiles();
@@ -1052,6 +1092,54 @@ describe("activity file library routes", () => {
     expect(row.status).toBe("failed");
     expect(String(row.error_message)).toContain("missing from object storage");
     expect(state.objects.has(`${ACCOUNT_ID}/${fileId}/streams.json.gz`)).toBe(false);
+  });
+
+  it("estimates load from pace for a run without power or heart rate", async () => {
+    await signIn();
+    const upload = await uploadFile(
+      uploadRequest(fileForm(PACE_GPX, "pace-loop.gpx", "Pace run")),
+    );
+    expect(upload.status).toBe(202);
+    const created = ((await upload.json()) as { file: { id: string } }).file;
+    await flushBackgroundJobs();
+    const row = state.files.get(created.id)!;
+    expect(row).toMatchObject({ status: "ready", training_load_source: "pace" });
+    const load = Number(row.training_load);
+    expect(load).toBeGreaterThan(10);
+    expect(state.daily.find((day) => day.day === "2026-12-20")).toMatchObject({
+      account_id: ACCOUNT_ID,
+      training_load: load,
+    });
+  });
+
+  it("keeps the pace load when the database has no pace-source migration", async () => {
+    await signIn();
+    state.rejectPaceSource = true;
+    const upload = await uploadFile(
+      uploadRequest(fileForm(PACE_GPX, "pace-old-db.gpx", "Pace run")),
+    );
+    expect(upload.status).toBe(202);
+    const created = ((await upload.json()) as { file: { id: string } }).file;
+    await flushBackgroundJobs();
+    const row = state.files.get(created.id)!;
+    expect(row).toMatchObject({ status: "ready", training_load_source: null });
+    expect(Number(row.training_load)).toBeGreaterThan(10);
+    expect(state.daily.length).toBeGreaterThan(0);
+  });
+
+  it("fails the job instead of dropping the source on other write errors", async () => {
+    await signIn();
+    state.failReadyPatch = true;
+    const upload = await uploadFile(
+      uploadRequest(fileForm(PACE_GPX, "pace-write-error.gpx", "Pace run")),
+    );
+    expect(upload.status).toBe(202);
+    const created = ((await upload.json()) as { file: { id: string } }).file;
+    await flushBackgroundJobs();
+    const row = state.files.get(created.id)!;
+    expect(row.status).toBe("failed");
+    expect(row.training_load_source ?? null).toBeNull();
+    expect(row.training_load ?? null).toBeNull();
   });
 
   it("leaves the row pending when the job cannot start, so cron can run it", async () => {
