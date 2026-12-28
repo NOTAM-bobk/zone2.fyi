@@ -1,3 +1,4 @@
+import { activityStatEditsSchema } from "@/lib/activity-stat-edits";
 import { z } from "zod";
 
 /**
@@ -103,6 +104,8 @@ export const activityEditSchema = z
       .max(ACTIVITY_EFFORT_MAX_GRAMS, "Enter whole grams from 0 to 5,000.")
       .nullable()
       .optional(),
+    /** Full set of hand-edited stats; omitted leaves saved edits alone. */
+    stats: activityStatEditsSchema.optional(),
   })
   .strict();
 

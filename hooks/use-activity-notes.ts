@@ -6,6 +6,7 @@ import type {
   ActivityNotePutInput,
   ActivityNoteResponse,
 } from "@/lib/activity-notes";
+import type { ActivityStatEdits } from "@/lib/activity-stat-edits";
 import type { ActivityDetail } from "@/lib/intervals/types";
 import { apiRetryDelay, shouldRetryApiQuery } from "@/lib/query-retry";
 import {
@@ -45,7 +46,14 @@ export function useSaveActivityNote(activityId: string) {
         },
       ),
     onSuccess: (data) => {
-      queryClient.setQueryData(activityNoteQueryKey(activityId), data);
+      // The save response has no coach notes, so keep the ones on screen.
+      queryClient.setQueryData<ActivityNoteResponse>(
+        activityNoteQueryKey(activityId),
+        (previous) => ({
+          ...data,
+          coachNotes: data.coachNotes ?? previous?.coachNotes,
+        }),
+      );
     },
   });
 }
@@ -58,6 +66,8 @@ export type UpdateActivityInput = {
   feel?: number | null;
   carbsUsedGrams?: number | null;
   carbsIngestedGrams?: number | null;
+  /** Full set of hand-edited stats; omitted leaves saved edits alone. */
+  stats?: ActivityStatEdits;
 };
 
 export type UpdateActivityResponse = {
@@ -68,6 +78,7 @@ export type UpdateActivityResponse = {
   feel?: number | null;
   carbsUsedGrams?: number | null;
   carbsIngestedGrams?: number | null;
+  stats?: ActivityStatEdits | null;
   activity?: ActivityDetail;
 };
 
@@ -115,6 +126,13 @@ export function useUpdateActivity(activityId: string) {
           };
         },
       );
+      // Stat edits change values the detail derives from (speed, pace), so
+      // read the activity again with the edits applied on the server.
+      if (input.stats !== undefined) {
+        void queryClient.invalidateQueries({
+          queryKey: activityDetailQueryKey(activityId),
+        });
+      }
       void queryClient.invalidateQueries({
         queryKey: activitiesAroundQueryKey(activityId),
       });

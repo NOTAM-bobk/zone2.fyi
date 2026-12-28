@@ -1,11 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { ZodError } from "zod";
 import {
+  applyActivityStatEdits,
+  parseActivityStatEdits,
+} from "@/lib/activity-stat-edits";
+import {
   deleteAccountEvent,
   getActivityMeta,
+  getActivityStatEdits,
+  listActivityStatEdits,
   listAccountEvents,
   saveAccountEvent,
   saveActivityMeta,
+  saveActivityStatEdits,
 } from "@/lib/account/supabase";
 import { buildActivityFileCurves } from "@/lib/activity-files/curves";
 import { ActivityStoreError } from "@/lib/activity-files/db";
@@ -257,6 +264,52 @@ function garminUploadResponse(): NextResponse {
   );
 }
 
+/**
+ * Apply the athlete's hand-edited stats to an activity detail or list. Returns
+ * a new payload so cached provider payloads are never changed. A missing
+ * column or table leaves the payload as it is.
+ */
+async function applyStatEditsToPayload(
+  payload: Record<string, unknown>,
+  resource: string,
+  account: { id: string } | undefined | null,
+  activityId: string,
+): Promise<Record<string, unknown>> {
+  if (!account) return payload;
+  if (resource === "activityDetail") {
+    const activity = payload.activity;
+    if (!activity || typeof activity !== "object") return payload;
+    const edits = await getActivityStatEdits(account.id, activityId).catch(
+      () => null,
+    );
+    if (!edits) return payload;
+    return {
+      ...payload,
+      activity: applyActivityStatEdits(
+        activity as Record<string, unknown>,
+        edits,
+      ),
+    };
+  }
+  if (resource === "activities" || resource === "activitiesAround") {
+    const activities = payload.activities;
+    if (!Array.isArray(activities) || activities.length === 0) return payload;
+    const edits = await listActivityStatEdits(account.id).catch(() => null);
+    if (!edits || edits.size === 0) return payload;
+    return {
+      ...payload,
+      activities: activities.map((item) => {
+        const id = (item as { id?: unknown })?.id;
+        const found = typeof id === "string" ? edits.get(id) : undefined;
+        return found
+          ? applyActivityStatEdits(item as Record<string, unknown>, found)
+          : item;
+      }),
+    };
+  }
+  return payload;
+}
+
 /** Apply name, description, and effort edits saved in the zone2 account. */
 async function applyAccountActivityMeta(
   payload: Record<string, unknown>,
@@ -433,7 +486,12 @@ async function garminRead(
     // Uploaded activity files add their best efforts to the Garmin curve.
     // Merge after the cache read so a new upload shows up at once and the
     // cached Garmin payload is never changed in place.
-    let responsePayload: Record<string, unknown> = payload;
+    let responsePayload: Record<string, unknown> = await applyStatEditsToPayload(
+      payload,
+      target.resource,
+      account,
+      path[1] ?? "",
+    );
     const curve = curveRequest(target);
     if (curve && session.account) {
       try {
@@ -520,7 +578,12 @@ async function fitbitRead(
       await applyAccountActivityMeta(payload, account, path[1] ?? "");
     }
     // Uploaded activity files add their best efforts to the curve list.
-    let responsePayload: Record<string, unknown> = payload;
+    let responsePayload: Record<string, unknown> = await applyStatEditsToPayload(
+      payload,
+      target.resource,
+      account,
+      path[1] ?? "",
+    );
     const curve = curveRequest(target);
     if (curve && account) {
       try {
@@ -842,6 +905,13 @@ export async function GET(request: NextRequest, context: RouteContext) {
       }
     }
 
+    payload = await applyStatEditsToPayload(
+      payload,
+      target.resource,
+      session.account,
+      path[1] ?? "",
+    );
+
     const response = NextResponse.json(payload);
     response.headers.set(
       "Cache-Control",
@@ -1099,8 +1169,32 @@ async function handleActivityUpdate(
     feel,
     carbsUsedGrams,
     carbsIngestedGrams,
+    stats,
   } = parsed.data;
   const description = normalizeActivityDescription(rawDescription);
+  // Stat edits live in the zone2 account for every source, because
+  // intervals.icu cannot change most of them and Garmin and Fitbit are
+  // read-only.
+  const statEdits = stats !== undefined ? parseActivityStatEdits(stats) : undefined;
+  if (stats !== undefined) {
+    if (!session.account) {
+      return jsonError(
+        409,
+        "account_required",
+        "Sign in to your zone2 account to edit activity stats.",
+      );
+    }
+    try {
+      await saveActivityStatEdits({
+        accountId: session.account.id,
+        activityId,
+        edits: statEdits ?? {},
+      });
+    } catch (error) {
+      return proxyErrorResponse(error);
+    }
+  }
+  const statFields = stats !== undefined ? { stats: statEdits ?? null } : {};
   // Only keys present in the request are echoed or written.
   const effortFields = {
     ...(rpe !== undefined ? { rpe } : {}),
@@ -1125,7 +1219,13 @@ async function handleActivityUpdate(
         description,
         ...effortFields,
       });
-      return noStoreJson({ ok: true, name, description, ...effortFields });
+      return noStoreJson({
+        ok: true,
+        name,
+        description,
+        ...effortFields,
+        ...statFields,
+      });
     } catch (error) {
       return proxyErrorResponse(error);
     }
@@ -1153,12 +1253,24 @@ async function handleActivityUpdate(
       },
     );
     if (isServerCacheEnabled()) clearIntervalsSessionCache(session.sid);
-    const activity = toPublicActivityDetail(raw, activityId);
+    const upstream = toPublicActivityDetail(raw, activityId);
+    const savedEdits =
+      stats !== undefined
+        ? statEdits
+        : session.account
+          ? await getActivityStatEdits(session.account.id, activityId).catch(
+              () => null,
+            )
+          : null;
+    const activity = upstream
+      ? applyActivityStatEdits(upstream, savedEdits ?? null)
+      : null;
     return noStoreJson({
       ok: true,
       name: activity?.name ?? name,
       description: activity ? activity.description : description,
       ...effortFields,
+      ...statFields,
       ...(activity ? { activity } : {}),
     });
   } catch (error) {
