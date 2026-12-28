@@ -33,6 +33,23 @@ export const readAuthSession = cache(async () => {
 
 const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
+/** Cookie-name fragments that can carry a signed-in, demo, or account session. */
+const SESSION_COOKIE_HINTS = [
+  SESSION_COOKIE_NAME,
+  "zone2.session_token",
+  "zone2.session_data",
+] as const;
+
+/** True when the request may carry a session and needs full session resolution. */
+export function hasSessionCookieHeader(
+  cookieHeader: string | null | undefined,
+): boolean {
+  return (
+    typeof cookieHeader === "string" &&
+    SESSION_COOKIE_HINTS.some((hint) => cookieHeader.includes(hint))
+  );
+}
+
 function toAccountSession(
   authSession: NonNullable<Awaited<ReturnType<typeof readAuthSession>>>,
 ): SessionPayload | null {

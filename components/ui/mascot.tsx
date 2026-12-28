@@ -33,6 +33,8 @@ export function Mascot({
       height={size}
       alt={alt ?? ""}
       aria-hidden={alt ? undefined : "true"}
+      loading="lazy"
+      decoding="async"
       draggable={false}
       data-pose={pose}
       data-bare={bare ? "true" : undefined}

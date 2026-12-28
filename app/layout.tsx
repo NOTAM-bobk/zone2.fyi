@@ -15,6 +15,9 @@ const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const geistMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-geist-mono",
+  // Landing and most pages never render mono text. Load it only when used
+  // instead of preloading a second font on every request.
+  preload: false,
 });
 
 const SITE_NAME = "zone2.fyi";

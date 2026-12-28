@@ -14,7 +14,7 @@
   --control-dark: #262624;
   --ink: #141413;
   --ink-muted: #5e5d59;
-  --ink-subtle: #87867f;
+  --ink-subtle: #6b6a64;
   --ink-faint: #b0aea5;
   --hairline: #dedcd1;
   --hairline-strong: #c2c0b6;
@@ -1046,6 +1046,8 @@
 /* ---------- Footer ---------- */
 
 .lp .footer {
+  /* Light gray text on the near-black footer needs its own token. */
+  --ink-subtle: #a3a29c;
   padding: 72px 0 30px;
   background: var(--surface-dark);
   color: var(--ink-subtle);

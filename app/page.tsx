@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { JsonLd } from "@/components/content/json-ld";
 import {
@@ -13,7 +13,10 @@ import {
   providersFromSession,
   sessionHomePath,
 } from "@/lib/providers";
-import { readSessionFromCookies } from "@/lib/session-server";
+import {
+  hasSessionCookieHeader,
+  readSessionFromCookies,
+} from "@/lib/session-server";
 
 const SITE_TITLE = "zone2.fyi — The better intervals.icu replacement";
 const SITE_DESCRIPTION =
@@ -37,7 +40,12 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const session = await readSessionFromCookies();
+  // Public visitors rarely have a session cookie. Skip Better Auth setup for
+  // them so the landing page document responds faster.
+  const cookieHeader = (await headers()).get("cookie");
+  const session = hasSessionCookieHeader(cookieHeader)
+    ? await readSessionFromCookies()
+    : null;
   if (session) {
     const accountMode = parseAccountModeCookie(
       (await cookies()).get(ACCOUNT_MODE_COOKIE)?.value,
