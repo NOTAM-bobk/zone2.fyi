@@ -589,9 +589,7 @@ describe("coach group storage", () => {
       code: "coach_not_ready",
       message: GROUPS_NOT_READY_MESSAGE,
     });
-    expect(GROUPS_NOT_READY_MESSAGE).toContain(
-      "20270105000000_coach_groups.sql",
-    );
+    expect(GROUPS_NOT_READY_MESSAGE).toBe("Something's not right. Try again.");
   });
 
   it("returns 404 when deleting a group that is not owned", async () => {

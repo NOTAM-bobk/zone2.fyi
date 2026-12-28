@@ -10,6 +10,6 @@ export function billingErrorResponse(error: unknown): NextResponse {
   return jsonError(
     500,
     "billing_error",
-    "Something went wrong with billing. Try again.",
+    "Something's not right. Try again.",
   );
 }

@@ -16,6 +16,7 @@ import {
   buildPeerBests,
   isPeerAgeBand,
   isPeerGender,
+  peerHeightBandForCm,
 } from "@/lib/peer/compare";
 
 /**
@@ -24,7 +25,7 @@ import {
  * all-time activity list has loaded:
  *
  * - Joined with an age group and gender: sends the best times (rounded
- *   seconds only) when anything changed or a new day starts.
+ *   seconds only) and height band when anything changed or a new day starts.
  * - Not joined (or the group is incomplete): deletes saved rows if any were
  *   sent before.
  *
@@ -49,6 +50,7 @@ export function usePeerContribution({
   const optedIn = profile?.peerComparison === true;
   const ageBand = isPeerAgeBand(profile?.ageBand) ? profile.ageBand : null;
   const gender = isPeerGender(profile?.gender) ? profile.gender : null;
+  const heightBand = peerHeightBandForCm(profile?.heightCm);
 
   useEffect(() => {
     if (!enabled || !ready || !today || !sync.enabled) return;
@@ -59,13 +61,14 @@ export function usePeerContribution({
       const digest = peerBestsDigest({
         ageBand,
         gender,
+        heightBand,
         today,
         bestsJson: JSON.stringify(bests),
       });
       if (readPeerDigest() === digest) return;
       void apiJson<{ ok: true; saved: number }>("/api/peer/bests", {
         method: "PUT",
-        body: JSON.stringify({ ageBand, gender, today, bests }),
+        body: JSON.stringify({ ageBand, gender, heightBand, today, bests }),
       })
         .then(() => {
           if (!cancelled) writePeerDigest(digest);
@@ -102,6 +105,7 @@ export function usePeerContribution({
     ageBand,
     enabled,
     gender,
+    heightBand,
     optedIn,
     ready,
     sync.enabled,

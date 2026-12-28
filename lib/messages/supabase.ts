@@ -80,7 +80,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new MytempoStoreError(
       503,
       "mytempo_not_configured",
-      "Zone2 Group storage is not configured on this deployment.",
+      "Something's not right. Try again.",
     );
   }
 
@@ -114,7 +114,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new MytempoStoreError(
       502,
       "storage_unreachable",
-      "Zone2 Group storage could not be reached. Try again.",
+      "Something's not right. Try again.",
     );
   } finally {
     clearTimeout(timer);
@@ -129,14 +129,14 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
       throw new MytempoStoreError(
         503,
         "mytempo_not_ready",
-        "Zone2 Group storage is not ready. Run the chat database migration, then try again.",
+        "Something's not right. Try again.",
       );
     }
     if (response.status === 401 || response.status === 403) {
       throw new MytempoStoreError(
         503,
         "mytempo_not_ready",
-        "Zone2 Group storage rejected the server key. Check the database settings.",
+        "Something's not right. Try again.",
       );
     }
     if (response.status === 409) {
@@ -149,7 +149,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new MytempoStoreError(
       502,
       "storage_error",
-      "Zone2 Group storage returned an error. Try again.",
+      "Something's not right. Try again.",
     );
   }
 
@@ -160,7 +160,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new MytempoStoreError(
       502,
       "storage_error",
-      "Zone2 Group storage returned an unreadable answer. Try again.",
+      "Something's not right. Try again.",
     );
   }
 }
@@ -485,7 +485,7 @@ export async function createMyTempoGroup(input: {
     throw new MytempoStoreError(
       502,
       "storage_error",
-      "Zone2 Group storage returned an unexpected group. Try again.",
+      "Something's not right. Try again.",
     );
   }
   return { ...summary, members: memberRows };
@@ -570,7 +570,7 @@ export async function renameMyTempoGroup(input: {
     throw new MytempoStoreError(
       502,
       "storage_error",
-      "Zone2 Group storage returned an unexpected group. Try again.",
+      "Something's not right. Try again.",
     );
   }
   return summary;

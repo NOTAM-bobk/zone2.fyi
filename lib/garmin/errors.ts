@@ -70,7 +70,7 @@ export function garminConnectFailure(error: unknown): GarminConnectFailure {
   return {
     status: 500,
     code: "internal_error",
-    message: "Something went wrong on the server. Try again.",
+    message: "Something's not right. Try again.",
   };
 }
 
@@ -124,6 +124,6 @@ export function garminProxyFailure(error: unknown): GarminProxyFailure {
   return {
     status: 500,
     code: "internal_error",
-    message: "Something went wrong on the server. Try again.",
+    message: "Something's not right. Try again.",
   };
 }

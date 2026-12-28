@@ -143,7 +143,7 @@ async function restRequest(
   const config = storeConfig();
   if (!config) {
     throw new Error(
-      "Account storage is not set up on this server. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
+      "Something's not right. Try again.",
     );
   }
   const table = tablePath(model);
@@ -170,7 +170,7 @@ async function restRequest(
       signal: controller.signal,
     });
   } catch {
-    throw new Error("Account storage could not be reached. Try again.");
+    throw new Error("Something's not right. Try again.");
   } finally {
     clearTimeout(timer);
   }
@@ -182,18 +182,18 @@ async function restRequest(
       /PGRST205|42P01|does not exist/i.test(text)
     ) {
       throw new Error(
-        "Account storage is not ready. Run the latest Supabase migration, then try again.",
+        "Something's not right. Try again.",
       );
     }
     if (response.status === 401 || response.status === 403) {
       throw new Error(
-        "Account storage rejected the server key. Check SUPABASE_SERVICE_ROLE_KEY.",
+        "Something's not right. Try again.",
       );
     }
     if (response.status === 409) {
       throw new Error("That account record already exists.");
     }
-    throw new Error("Account storage returned an error. Try again.");
+    throw new Error("Something's not right. Try again.");
   }
 
   let rows: Record<string, unknown>[] = [];
@@ -206,7 +206,7 @@ async function restRequest(
           ? [parsed as Record<string, unknown>]
           : [];
     } catch {
-      throw new Error("Account storage returned an unreadable answer.");
+      throw new Error("Something's not right. Try again.");
     }
   }
   return { rows, contentRange: response.headers.get("content-range") };

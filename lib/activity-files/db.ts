@@ -34,10 +34,8 @@ export class ActivityStoreError extends Error {
   }
 }
 
-const NOT_CONFIGURED_MESSAGE =
-  "Activity file storage is not set up on this deployment. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then redeploy.";
-const NOT_READY_MESSAGE =
-  "Activity file tables are not ready. Run supabase/migrations/20261226000000_activity_files.sql and supabase/migrations/20261227000000_activity_file_jobs.sql, then try again.";
+const NOT_CONFIGURED_MESSAGE = "Something's not right. Try again.";
+const NOT_READY_MESSAGE = "Something's not right. Try again.";
 
 type StoreConfig = { url: string; key: string };
 
@@ -99,7 +97,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new ActivityStoreError(
       502,
       "activity_store_unreachable",
-      "Activity storage could not be reached. Try again.",
+      "Something's not right. Try again.",
     );
   } finally {
     clearTimeout(timer);
@@ -117,7 +115,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
       throw new ActivityStoreError(
         503,
         "activity_store_not_ready",
-        "Activity storage rejected the server key. Check the database settings.",
+        "Something's not right. Try again.",
       );
     }
     if (response.status === 409) {
@@ -131,13 +129,13 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
       throw new ActivityStoreError(
         400,
         "check_constraint",
-        "The database refused a value. Run the latest Supabase migrations, then try again.",
+        "Something's not right. Try again.",
       );
     }
     throw new ActivityStoreError(
       502,
       "activity_store_error",
-      "Activity storage returned an error. Try again.",
+      "Something's not right. Try again.",
     );
   }
   if (!text) return null as T;
@@ -147,7 +145,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new ActivityStoreError(
       502,
       "activity_store_error",
-      "Activity storage returned an unreadable answer. Try again.",
+      "Something's not right. Try again.",
     );
   }
 }

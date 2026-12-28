@@ -75,7 +75,7 @@ export function libraryAvailability(session: SessionPayload): LibraryAvailabilit
       available: false,
       reason: "storage_not_configured",
       message:
-        "Activity file storage is not set up on this deployment. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then redeploy.",
+        "Something's not right. Try again.",
     };
   }
   return { available: true, accountId: session.account.id };
@@ -115,6 +115,6 @@ export function activityFileErrorResponse(error: unknown): NextResponse {
   return jsonError(
     500,
     "internal_error",
-    "Something went wrong with activity file storage. Try again.",
+    "Something's not right. Try again.",
   );
 }

@@ -51,7 +51,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       new CommunityPlanStoreError(
         503,
         "community_plans_not_configured",
-        "Community plans need shared storage on this deployment.",
+        "Something's not right. Try again.",
       ),
     );
   }
@@ -108,7 +108,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       new CommunityPlanStoreError(
         503,
         "community_plans_not_configured",
-        "Community plans need shared storage on this deployment.",
+        "Something's not right. Try again.",
       ),
     );
   }

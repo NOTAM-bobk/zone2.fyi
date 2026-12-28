@@ -5,6 +5,7 @@ import { useAccountSync } from "@/components/account/account-sync-provider";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { CollapsibleSection } from "@/components/settings/collapsible-section";
 import { SettingRow } from "@/components/settings/setting-row";
+import { HeightField } from "@/components/ui/height-field";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { ApiClientError, apiJson } from "@/lib/api-client";
@@ -14,8 +15,10 @@ import {
   PEER_AGE_BAND_LABELS,
   PEER_GENDER_ANSWERS,
   PEER_GENDER_LABELS,
+  PEER_HEIGHT_BAND_LABELS,
   isPeerAgeBand,
   isPeerGender,
+  peerHeightBandForCm,
   type PeerAgeBand,
 } from "@/lib/peer/compare";
 import {
@@ -27,9 +30,9 @@ const selectClass =
   "h-10 w-full rounded-lg border border-outline-strong bg-surface px-3 text-sm text-on-surface transition-colors duration-150 focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/50 disabled:opacity-60 sm:max-w-[14rem]";
 
 /**
- * Settings → Account → Peer comparison. Lets the athlete set their age group
- * and gender, join or leave peer comparison, and removes saved best times
- * when they leave or change group.
+ * Settings → Account → Peer comparison. Lets the athlete set their age group,
+ * gender, and height, join or leave peer comparison, and removes saved best
+ * times when they leave or change group.
  */
 export function PeerComparisonSettings({
   disabled = false,
@@ -45,6 +48,8 @@ export function PeerComparisonSettings({
   const profile = preferences.trainingProfile;
   const ageBand = profile?.ageBand ?? null;
   const gender = profile?.gender ?? null;
+  const heightCm = profile?.heightCm ?? null;
+  const heightBand = peerHeightBandForCm(heightCm);
   const participant = isPeerAgeBand(ageBand) && isPeerGender(gender);
   const optedIn = profile?.peerComparison === true;
   const [saving, setSaving] = useState(false);
@@ -52,6 +57,8 @@ export function PeerComparisonSettings({
   const [error, setError] = useState<string | null>(null);
   const ageId = useId();
   const genderId = useId();
+  const heightId = useId();
+  const heightHintId = useId();
   const joinLabelId = useId();
   const controlsDisabled = disabled || saving;
 
@@ -91,11 +98,15 @@ export function PeerComparisonSettings({
   async function applyGroupChange(patch: Partial<TrainingProfile>) {
     const nextAgeBand = patch.ageBand !== undefined ? patch.ageBand : ageBand;
     const nextGender = patch.gender !== undefined ? patch.gender : gender;
+    const nextHeightCm =
+      patch.heightCm !== undefined ? patch.heightCm : heightCm;
     const nextParticipant =
       isPeerAgeBand(nextAgeBand) && isPeerGender(nextGender);
     const wasOptedIn = optedIn;
     const groupChanged =
-      nextAgeBand !== ageBand || nextGender !== gender;
+      nextAgeBand !== ageBand ||
+      nextGender !== gender ||
+      peerHeightBandForCm(nextHeightCm) !== heightBand;
     if (!nextParticipant && wasOptedIn) {
       saveProfile({ ...patch, peerComparison: false });
     } else {
@@ -145,13 +156,13 @@ export function PeerComparisonSettings({
   }
 
   const joinDescription = participant
-    ? "Your best times at standard run, ride, and swim distances are saved with your age group and gender to make group averages. No names, activities, or individual times are shared. Turn it off to remove your times."
+    ? "Your best times at standard run, ride, and swim distances are saved with your age group, gender, and optional height group to make group averages. No names, activities, or individual times are shared. Turn it off to remove your times."
     : "Choose an age group and a gender other than “Prefer not to say” to join.";
 
   return (
     <CollapsibleSection
       title="Peer comparison"
-      description="Compare your best times with other athletes in the same age group and gender. Joining is optional; groups show only totals and medians."
+      description="Compare your best times with other athletes in the same age group, gender, and height group. Joining is optional; groups show only totals and medians."
       headingId="peer-comparison-settings"
     >
       <div className="divide-y divide-outline">
@@ -221,6 +232,32 @@ export function PeerComparisonSettings({
               </option>
             ))}
           </select>
+        </div>
+
+        <div className="grid gap-3 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center sm:gap-8 sm:px-6">
+          <div>
+            <label
+              htmlFor={heightId}
+              className="text-sm font-medium text-on-surface"
+            >
+              Height
+            </label>
+            <p
+              id={heightHintId}
+              className="mt-0.5 max-w-md text-sm leading-relaxed text-muted"
+            >
+              {heightBand
+                ? `Sets your height group for peer comparison (${PEER_HEIGHT_BAND_LABELS[heightBand]}).`
+                : "Optional. Sets your height group for peer comparison."}
+            </p>
+          </div>
+          <HeightField
+            id={heightId}
+            valueCm={heightCm}
+            describedBy={heightHintId}
+            disabled={controlsDisabled}
+            onChange={(next) => void applyGroupChange({ heightCm: next })}
+          />
         </div>
 
         <SettingRow

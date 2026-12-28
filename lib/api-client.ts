@@ -95,7 +95,7 @@ export async function apiJson<T>(
     const message =
       typeof error?.message === "string"
         ? error.message
-        : "The request failed. Try again.";
+        : "Something's not right. Try again.";
     const field = typeof error?.field === "string" ? error.field : undefined;
     throw new ApiClientError(
       response.status,

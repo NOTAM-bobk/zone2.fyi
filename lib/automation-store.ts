@@ -64,7 +64,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new AutomationStoreError(
       503,
       "automation_store_not_configured",
-      "Background automation storage is not configured on this deployment.",
+      "Something's not right. Try again.",
     );
   }
   const params = new URLSearchParams();
@@ -100,7 +100,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new AutomationStoreError(
       502,
       "automation_store_unreachable",
-      "Background automation storage could not be reached.",
+      "Something's not right. Try again.",
     );
   } finally {
     clearTimeout(timer);
@@ -115,13 +115,13 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
       throw new AutomationStoreError(
         503,
         "automation_store_not_ready",
-        "Background automation storage is not ready. Run the automation database migration.",
+        "Something's not right. Try again.",
       );
     }
     throw new AutomationStoreError(
       502,
       "automation_store_error",
-      "Background automation storage returned an error.",
+      "Something's not right. Try again.",
     );
   }
   if (!text) return null as T;
@@ -131,7 +131,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new AutomationStoreError(
       502,
       "automation_store_error",
-      "Background automation storage returned an unreadable answer.",
+      "Something's not right. Try again.",
     );
   }
 }

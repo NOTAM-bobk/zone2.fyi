@@ -3,8 +3,7 @@ export type StravaNotice = { tone: "success" | "error"; message: string };
 const STRAVA_ERROR_MESSAGES: Record<string, string> = {
   denied: "Strava sign-in was cancelled. No Strava connection was saved.",
   state: "The Strava sign-in expired or did not match this browser. Try again.",
-  config:
-    "Strava is not set up on this server yet. Add STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET, then try again.",
+  config: "Something's not right. Try again.",
   scope:
     "Strava did not grant permission to update activities. Connect again and allow all permissions.",
   auth: "Strava did not accept the sign-in. Try again.",

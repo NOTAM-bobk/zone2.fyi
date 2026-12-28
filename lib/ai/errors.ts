@@ -30,13 +30,6 @@ export type AiConnectFailure = {
   retryAfterSeconds?: number;
 };
 
-function providerHint(detail: string | undefined, maxLength = 100): string {
-  if (!detail) return "";
-  const cleaned = detail.replace(/\s+/g, " ").trim();
-  if (!cleaned) return "";
-  return ` Provider said: ${cleaned.slice(0, maxLength)}`;
-}
-
 export function aiConnectFailure(error: unknown): AiConnectFailure {
   if (error instanceof AiRequestError) {
     switch (error.kind) {
@@ -53,14 +46,16 @@ export function aiConnectFailure(error: unknown): AiConnectFailure {
           status: 401,
           code: "invalid_ai_key",
           field: "apiKey",
-          message: `The AI provider did not accept this API key. Check that it matches the chosen provider.${providerHint(error.detail)}`,
+                      message:
+              "The AI provider did not accept this API key. Check that it matches the chosen provider.",
         };
       case "not_found":
         return {
           status: 404,
           code: "invalid_ai_base_url",
           field: "baseUrl",
-          message: `The AI provider has no API at this base URL. Use an OpenAI-compatible URL like https://api.openai.com/v1.${providerHint(error.detail)}`,
+                      message:
+              "The AI provider has no API at this base URL. Use an OpenAI-compatible URL like https://api.openai.com/v1.",
         };
       case "rate_limited":
         return {
@@ -88,13 +83,15 @@ export function aiConnectFailure(error: unknown): AiConnectFailure {
             status: 400,
             code: "invalid_ai_model",
             field: "model",
-            message: `The AI provider did not accept this model. Try another model name, like the default for this provider.${providerHint(error.detail)}`,
+            message:
+              "The AI provider did not accept this model. Try another model name, like the default for this provider.",
           };
         }
         return {
           status: 502,
           code: "ai_provider_error",
-          message: `The AI provider returned an error. Check the base URL and try again.${providerHint(error.detail)}`,
+          message:
+            "The AI provider returned an error. Check the base URL and try again.",
         };
       }
       case "invalid_response":
@@ -109,7 +106,7 @@ export function aiConnectFailure(error: unknown): AiConnectFailure {
   return {
     status: 500,
     code: "internal_error",
-    message: "Something went wrong on the server. Try again.",
+    message:     "Something's not right. Try again.",
   };
 }
 
@@ -162,14 +159,12 @@ export function aiChatFailure(error: unknown): AiChatFailure {
           code: "network",
           message: "Could not reach the AI provider. Try again.",
         };
-      case "upstream": {
-        const detail = error.detail ? ` ${error.detail}` : "";
+      case "upstream":
         return {
           status: 502,
           code: "ai_provider_error",
-          message: `The AI provider returned an error.${detail}`.trim(),
+          message: "The AI provider returned an error. Try again.",
         };
-      }
       case "invalid_response":
         return {
           status: 502,
@@ -181,6 +176,6 @@ export function aiChatFailure(error: unknown): AiChatFailure {
   return {
     status: 500,
     code: "internal_error",
-    message: "Something went wrong on the server. Try again.",
+    message:     "Something's not right. Try again.",
   };
 }

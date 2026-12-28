@@ -79,7 +79,7 @@ export function mapOAuthError(code: string | null | undefined): string | null {
     case "provider_not_found":
     case "invalid_oauth_config":
     case "google_client_id_missing":
-      return "Gmail sign-in is not set up on this server yet.";
+      return "Gmail sign-in isn't available right now. Something's not right. Try again.";
     default:
       return "Gmail sign-in could not be completed. Try again, or use email and password.";
   }
@@ -130,13 +130,13 @@ export function mapEmailError(
 
 export function mapGoogleError(code: string | undefined, status: number | undefined) {
   if (status === 404) {
-    return "Gmail sign-in is not set up on this server yet.";
+    return "Gmail sign-in isn't available right now. Something's not right. Try again.";
   }
   switch (code) {
     case "PROVIDER_NOT_FOUND":
     case "INVALID_OAUTH_CONFIG":
     case "GOOGLE_CLIENT_ID_MISSING":
-      return "Gmail sign-in is not set up on this server yet.";
+      return "Gmail sign-in isn't available right now. Something's not right. Try again.";
     case "TOO_MANY_REQUESTS":
       return "Too many attempts. Wait a few minutes, then try again.";
     default:
@@ -276,7 +276,8 @@ export function AuthScreen({
   if (!googleEnabled) {
     googleNote = (
       <p className="auth-google-note">
-        Gmail sign-in is not set up on this server yet.
+        Gmail sign-in isn&apos;t available right now. Something&apos;s not right.
+        Try again.
       </p>
     );
   }
@@ -322,8 +323,8 @@ export function AuthScreen({
             <p className="auth-notice" role="status">
               <Info aria-hidden="true" strokeWidth={1.9} />
               <span>
-                Sign-in is not set up on this server yet. Add the Supabase
-                settings, then try again.
+                Sign-in isn&apos;t available right now. Something&apos;s not
+                right. Try again in a moment.
               </span>
             </p>
           ) : null}

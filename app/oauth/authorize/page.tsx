@@ -50,7 +50,7 @@ export default async function AuthorizePage({ searchParams }: PageProps) {
       return (
         <AuthorizeErrorCard
           title="Sign-in is not available"
-          message="App sign-in is not ready on this server yet. Try again in a moment."
+          message="Something's not right. Try again."
         />
       );
     }

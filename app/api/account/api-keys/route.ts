@@ -61,7 +61,7 @@ export async function GET() {
       return jsonError(
         503,
         "api_keys_not_ready",
-        "API keys need the public API database migration. Run the latest Supabase migration, then try again.",
+        "Something's not right. Try again.",
       );
     }
     return accountErrorResponse(error);
@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
       return jsonError(
         503,
         "api_keys_not_ready",
-        "API keys need the public API database migration. Run the latest Supabase migration, then try again.",
+        "Something's not right. Try again.",
       );
     }
     return accountErrorResponse(error);

@@ -78,7 +78,7 @@ export function coachErrorResponse(error: unknown): NextResponse {
   return jsonError(
     500,
     "internal_error",
-    "Something went wrong on the server. Try again.",
+    "Something's not right. Try again.",
   );
 }
 
@@ -94,5 +94,4 @@ export function coachValidationFailure(error: ZodError): NextResponse {
   );
 }
 
-export const COACH_NOT_CONFIGURED_MESSAGE =
-  "Coaching needs shared storage on this deployment. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then run the coaching database migration.";
+export const COACH_NOT_CONFIGURED_MESSAGE = "Something's not right. Try again.";

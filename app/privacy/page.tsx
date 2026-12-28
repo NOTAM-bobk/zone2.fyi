@@ -253,10 +253,11 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Peer comparison.</strong> Joining is optional; onboarding
-            and Settings ask for an age group and gender, and you join only
-            when you turn on peer comparison. When joined, your best times at
-            standard run, ride, and swim distances, your age group, and your
-            gender are stored with your account ID in{" "}
+            and Settings ask for an age group, gender, and optionally your
+            height, and you join only when you turn on peer comparison. When
+            joined, your best times at standard run, ride, and swim distances,
+            your age group, your gender, and your height band (when you enter a
+            height) are stored with your account ID in{" "}
             <code className="font-mono text-[0.9em]">
               mytempo_peer_bests
             </code>
@@ -264,9 +265,9 @@ export default function PrivacyPage() {
             more athletes: the group size, the group median, and the share of
             athletes slower than you. Names, activities, account IDs, and
             individual times of other athletes are never shown or sent to the
-            browser. Turning peer comparison off, clearing your age group or
-            gender, or resetting settings removes your rows; deleting your
-            account removes them too.
+            browser. Turning peer comparison off, clearing your age group,
+            gender, or height, or resetting settings removes your rows;
+            deleting your account removes them too.
           </li>
           <li>
             <strong>Community plans and private training plans.</strong> Your

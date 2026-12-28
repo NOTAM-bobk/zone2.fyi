@@ -10,9 +10,10 @@ import type { ActivitySummary } from "@/lib/intervals/types";
 
 /**
  * Peer comparison groups and pure helpers shared by the browser and the
- * server. Athletes are grouped by age band and gender. The server returns
- * only aggregate numbers for groups with at least PEER_MIN_GROUP_SIZE
- * athletes, never names, account ids, or individual times.
+ * server. Athletes are grouped by age band, gender, and an optional height
+ * band. The server returns only aggregate numbers for groups with at least
+ * PEER_MIN_GROUP_SIZE athletes, never names, account ids, or individual
+ * times.
  */
 
 export const PEER_AGE_BANDS = [
@@ -35,6 +36,27 @@ export const PEER_AGE_BAND_LABELS: Record<PeerAgeBand, string> = {
   "60-69": "60–69",
   "70plus": "70 and over",
 };
+
+/** Height bands for peer groups. Entered heights are stored in centimetres. */
+export const PEER_HEIGHT_BANDS = [
+  "under160",
+  "160-169",
+  "170-179",
+  "180-189",
+  "190plus",
+] as const;
+export type PeerHeightBand = (typeof PEER_HEIGHT_BANDS)[number];
+
+export const PEER_HEIGHT_BAND_LABELS: Record<PeerHeightBand, string> = {
+  under160: "Under 160 cm",
+  "160-169": "160–169 cm",
+  "170-179": "170–179 cm",
+  "180-189": "180–189 cm",
+  "190plus": "190 cm and over",
+};
+
+export const PEER_HEIGHT_MIN_CM = 100;
+export const PEER_HEIGHT_MAX_CM = 250;
 
 /** Groups that athletes can join and be compared in. */
 export const PEER_GENDERS = ["woman", "man", "nonbinary"] as const;
@@ -96,6 +118,32 @@ export function isPeerAgeBand(value: unknown): value is PeerAgeBand {
     typeof value === "string" &&
     (PEER_AGE_BANDS as readonly string[]).includes(value)
   );
+}
+
+export function isPeerHeightBand(value: unknown): value is PeerHeightBand {
+  return (
+    typeof value === "string" &&
+    (PEER_HEIGHT_BANDS as readonly string[]).includes(value)
+  );
+}
+
+/** Height band for one height in centimetres, or null when unusable. */
+export function peerHeightBandForCm(
+  heightCm: number | null | undefined,
+): PeerHeightBand | null {
+  if (
+    typeof heightCm !== "number" ||
+    !Number.isFinite(heightCm) ||
+    heightCm < PEER_HEIGHT_MIN_CM ||
+    heightCm > PEER_HEIGHT_MAX_CM
+  ) {
+    return null;
+  }
+  if (heightCm < 160) return "under160";
+  if (heightCm < 170) return "160-169";
+  if (heightCm < 180) return "170-179";
+  if (heightCm < 190) return "180-189";
+  return "190plus";
 }
 
 export function isPeerGender(value: unknown): value is PeerGender {

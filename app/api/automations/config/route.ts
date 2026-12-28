@@ -67,7 +67,7 @@ function storeFailure(error: unknown): NextResponse {
   return jsonError(
     500,
     "internal_error",
-    "Something went wrong on the server. Try again.",
+    "Something's not right. Try again.",
   );
 }
 

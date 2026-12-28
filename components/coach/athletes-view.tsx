@@ -27,8 +27,6 @@ import { ApiClientError } from "@/lib/api-client";
 import type { CoachAthlete } from "@/lib/coach/types";
 import { cn } from "@/lib/utils";
 
-const COACHING_MIGRATION = "supabase/migrations/20261224000000_zone2_coaching.sql";
-
 function pageError(caught: unknown, fallback: string): string {
   return caught instanceof Error ? caught.message : fallback;
 }
@@ -38,36 +36,10 @@ export function CoachSetupPanel() {
     <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/40 p-5 sm:p-6">
       <MascotBadge pose="plan" size={52} />
       <h2 className="display-title mt-3 text-xl text-on-surface">
-        Coaching storage is not set up yet
+        Coaching isn&apos;t available right now
       </h2>
       <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
-        Athletes, planned activities, and coach workouts are saved on the
-        server so your athletes see them on their own calendars. Add shared
-        storage once, then add your first athlete.
-      </p>
-      <ol className="mt-4 space-y-2 text-sm text-on-surface">
-        <li className="rounded-2xl surface-3d px-3.5 py-2.5">
-          1. Run{" "}
-          <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem]">
-            {COACHING_MIGRATION}
-          </code>{" "}
-          in the Supabase SQL editor.
-        </li>
-        <li className="rounded-2xl surface-3d px-3.5 py-2.5">
-          2. Set{" "}
-          <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem]">
-            SUPABASE_URL
-          </code>{" "}
-          and{" "}
-          <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem]">
-            SUPABASE_SERVICE_ROLE_KEY
-          </code>{" "}
-          for this deployment. Keep the key on the server.
-        </li>
-      </ol>
-      <p className="mt-3 text-xs text-muted">
-        Reload this page after the migration runs and the environment variables
-        are set.
+        Something&apos;s not right. Try again in a moment.
       </p>
     </div>
   );

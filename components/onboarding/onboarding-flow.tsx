@@ -47,6 +47,7 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { AddConnectionForm } from "@/components/settings/connection-forms";
 import { AccentPicker } from "@/components/ui/accent-picker";
 import { buttonClassName } from "@/components/ui/button";
+import { HeightField } from "@/components/ui/height-field";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { Mascot } from "@/components/ui/mascot";
 import {
@@ -75,8 +76,10 @@ import {
   PEER_AGE_BANDS,
   PEER_AGE_BAND_LABELS,
   PEER_GENDER_LABELS,
+  PEER_HEIGHT_BAND_LABELS,
   isPeerAgeBand,
   isPeerGender,
+  peerHeightBandForCm,
   type PeerGenderAnswer,
 } from "@/lib/peer/compare";
 import { getPlanTemplate } from "@/lib/plan-templates";
@@ -462,6 +465,13 @@ function buildSummaryRows(input: SummaryInput): SummaryRow[] {
       value: input.profileSummary.gender ?? "Not set",
       empty: !input.profileSummary.gender,
       target: "gender",
+    },
+    {
+      key: "height",
+      label: "Height",
+      value: input.profileSummary.heightBand ?? "Not set",
+      empty: !input.profileSummary.heightBand,
+      target: "peers",
     },
     {
       key: "peers",
@@ -1010,10 +1020,13 @@ export function OnboardingFlow({
   const profileSummary = trainingProfileSummary(profile);
   const peerAgeBand = isPeerAgeBand(profile?.ageBand) ? profile.ageBand : null;
   const peerGender = isPeerGender(profile?.gender) ? profile.gender : null;
+  const peerHeightBand = peerHeightBandForCm(profile?.heightCm);
   const canJoinPeers = peerAgeBand !== null && peerGender !== null;
   const peerJoinCaption =
     canJoinPeers && peerAgeBand && peerGender
-      ? `Group: ${PEER_AGE_BAND_LABELS[peerAgeBand]} · ${PEER_GENDER_LABELS[peerGender]}`
+      ? `Group: ${PEER_AGE_BAND_LABELS[peerAgeBand]} · ${PEER_GENDER_LABELS[peerGender]}${
+          peerHeightBand ? ` · ${PEER_HEIGHT_BAND_LABELS[peerHeightBand]}` : ""
+        }`
       : peerAgeBand && profile?.gender === "prefer-not-to-say"
         ? "Peer comparison needs a gender group other than Prefer not to say."
         : "Go back to add an age group and gender first.";
@@ -1627,9 +1640,30 @@ export function OnboardingFlow({
                   )}
                 >
                   Join to add your best times to anonymous group averages by
-                  age group and gender. Other athletes never see your name,
-                  activities, or individual times.
+                  age group, gender, and height group. Other athletes never see
+                  your name, activities, or individual times.
                 </p>
+                <div className={cn(formColumnClass, "mt-5")}>
+                  <label
+                    htmlFor="onboarding-height"
+                    className="mb-1.5 block text-sm font-medium text-on-surface"
+                  >
+                    Height <span className="font-normal text-muted">(optional)</span>
+                  </label>
+                  <HeightField
+                    id="onboarding-height"
+                    valueCm={profile?.heightCm ?? null}
+                    onChange={(heightCm) => {
+                      saveProfile({ heightCm });
+                      setStepError(null);
+                    }}
+                  />
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                    {peerHeightBand
+                      ? `Height group: ${PEER_HEIGHT_BAND_LABELS[peerHeightBand]}${canJoinPeers ? ` · ${peerAgeBand ? PEER_AGE_BAND_LABELS[peerAgeBand] : ""}${peerGender ? ` · ${PEER_GENDER_LABELS[peerGender]}` : ""}` : ""}`
+                      : "Sets your height group for peer comparison. You can change it in Settings."}
+                  </p>
+                </div>
                 <div
                   role="radiogroup"
                   aria-label="Peer comparison"

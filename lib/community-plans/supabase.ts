@@ -33,9 +33,9 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export const COMMUNITY_PLAN_NOT_CONFIGURED_MESSAGE =
-  "Community plans need shared storage on this deployment. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then run the community plans database migration.";
+  "Something's not right. Try again.";
 export const COMMUNITY_PLAN_NOT_READY_MESSAGE =
-  "Community plans storage is not ready. Run supabase/migrations/20270105000000_community_plans.sql, then try again.";
+  "Something's not right. Try again.";
 
 export class CommunityPlanStoreError extends Error {
   constructor(
@@ -115,7 +115,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new CommunityPlanStoreError(
       502,
       "community_plans_store_unreachable",
-      "Community plans storage could not be reached. Try again.",
+      "Something's not right. Try again.",
     );
   } finally {
     clearTimeout(timer);
@@ -137,7 +137,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
       throw new CommunityPlanStoreError(
         503,
         "community_plans_not_ready",
-        "Community plans storage rejected the server key. Check the database settings.",
+        "Something's not right. Try again.",
       );
     }
     if (response.status === 409) {
@@ -150,7 +150,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new CommunityPlanStoreError(
       502,
       "community_plans_store_error",
-      "Community plans storage returned an error. Try again.",
+      "Something's not right. Try again.",
     );
   }
   if (!text) return null as T;
@@ -160,7 +160,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new CommunityPlanStoreError(
       502,
       "community_plans_store_error",
-      "Community plans storage returned an unreadable answer. Try again.",
+      "Something's not right. Try again.",
     );
   }
 }

@@ -25,6 +25,10 @@ export function SectionError({
       error.code === "reauth_required" ||
       error.code === "fitbit_reauth_required");
   const isFitbit = error instanceof ApiClientError && error.code === "fitbit_reauth_required";
+  const message =
+    error instanceof ApiClientError
+      ? error.message
+      : "Something's not right. Try again.";
 
   return (
     <div
@@ -32,7 +36,7 @@ export function SectionError({
       className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_oklab,var(--error)_35%,transparent)] bg-error-surface px-4 py-3 text-sm text-on-error-container"
     >
       <span>
-        <span className="font-semibold">{title}.</span> {error.message}
+        <span className="font-semibold">{title}.</span> {message}
       </span>
       {needsReconnect ? (
         <Link

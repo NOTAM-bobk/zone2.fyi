@@ -25,6 +25,10 @@ export function DataError({
       error.code === "reauth_required" ||
       error.code === "fitbit_reauth_required");
   const isFitbit = error instanceof ApiClientError && error.code === "fitbit_reauth_required";
+  const message =
+    error instanceof ApiClientError
+      ? error.message
+      : "Something's not right. Try again.";
 
   return (
     <section
@@ -47,7 +51,7 @@ export function DataError({
               : title}
           </h2>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-            {error.message}
+            {message}
           </p>
           <div className="mt-5 flex flex-wrap items-start gap-3">
             {needsReconnect ? (

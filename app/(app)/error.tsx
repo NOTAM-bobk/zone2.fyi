@@ -14,7 +14,7 @@ export default function AppError({
 }) {
   return (
     <div className="space-y-6">
-      <PageHeading title="Something went wrong" icon={TriangleAlert}>
+      <PageHeading title="Something&apos;s not right" icon={TriangleAlert}>
         <MascotBadge pose="oops" size={48} />
       </PageHeading>
       <section className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6">
@@ -26,7 +26,7 @@ export default function AppError({
           />
           <div className="min-w-0">
             <h2 className="text-lg font-semibold leading-snug text-on-surface">
-              The page hit an unexpected error
+              Something&apos;s not right
             </h2>
             <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
               Try this screen again. If it keeps failing, reload the page or go

@@ -3,13 +3,16 @@ import type { ActivitySummary } from "@/lib/intervals/types";
 import {
   PEER_AGE_BANDS,
   PEER_DEFAULT_DISTANCE,
+  PEER_HEIGHT_BANDS,
   PEER_MIN_GROUP_SIZE,
   buildPeerBests,
   isPeerAgeBand,
   isPeerDistanceId,
   isPeerGender,
   isPeerGenderAnswer,
+  isPeerHeightBand,
   peerDistancesForSport,
+  peerHeightBandForCm,
   peerSeasonKey,
   peerSeasonKeyFloor,
   summarizePeerTimes,
@@ -46,6 +49,7 @@ describe("peer comparison groups", () => {
       "60-69",
       "70plus",
     ]);
+    expect(PEER_AGE_BANDS).toHaveLength(7);
     expect(isPeerAgeBand("40-49")).toBe(true);
     expect(isPeerAgeBand("41")).toBe(false);
     expect(isPeerGender("woman")).toBe(true);
@@ -174,6 +178,30 @@ describe("peer comparison groups", () => {
     ).toBe(5);
   });
 
+  it("groups heights into bands and rejects heights outside the range", () => {
+    expect(PEER_HEIGHT_BANDS).toEqual([
+      "under160",
+      "160-169",
+      "170-179",
+      "180-189",
+      "190plus",
+    ]);
+    expect(peerHeightBandForCm(159.9)).toBe("under160");
+    expect(peerHeightBandForCm(160)).toBe("160-169");
+    expect(peerHeightBandForCm(169.9)).toBe("160-169");
+    expect(peerHeightBandForCm(170)).toBe("170-179");
+    expect(peerHeightBandForCm(180)).toBe("180-189");
+    expect(peerHeightBandForCm(189.9)).toBe("180-189");
+    expect(peerHeightBandForCm(190)).toBe("190plus");
+    expect(peerHeightBandForCm(250)).toBe("190plus");
+    expect(peerHeightBandForCm(99)).toBeNull();
+    expect(peerHeightBandForCm(251)).toBeNull();
+    expect(peerHeightBandForCm(null)).toBeNull();
+    expect(peerHeightBandForCm(Number.NaN)).toBeNull();
+    expect(isPeerHeightBand("170-179")).toBe(true);
+    expect(isPeerHeightBand("170")).toBe(false);
+  });
+
   it("builds deterministic sample peers for demo mode", () => {
     const first = demoPeerSummary({
       sport: "run",
@@ -212,5 +240,31 @@ describe("peer comparison groups", () => {
         ownSeconds: null,
       }).count,
     ).toBe(16);
+    // A height band shifts the sample group, and no height is the middle.
+    const base = demoPeerSummary({
+      sport: "run",
+      distanceId: "run-5k",
+      ageBand: "40-49",
+      gender: "woman",
+      ownSeconds: 1300,
+    });
+    const shorter = demoPeerSummary({
+      sport: "run",
+      distanceId: "run-5k",
+      ageBand: "40-49",
+      gender: "woman",
+      heightBand: "under160",
+      ownSeconds: 1300,
+    });
+    const taller = demoPeerSummary({
+      sport: "run",
+      distanceId: "run-5k",
+      ageBand: "40-49",
+      gender: "woman",
+      heightBand: "190plus",
+      ownSeconds: 1300,
+    });
+    expect(shorter.medianSeconds!).toBeGreaterThan(base.medianSeconds!);
+    expect(taller.medianSeconds!).toBeLessThan(base.medianSeconds!);
   });
 });

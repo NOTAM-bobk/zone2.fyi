@@ -6,6 +6,10 @@ import {
   PEER_AGE_BAND_LABELS,
   PEER_GENDER_ANSWERS,
   PEER_GENDER_LABELS,
+  PEER_HEIGHT_BAND_LABELS,
+  PEER_HEIGHT_MAX_CM,
+  PEER_HEIGHT_MIN_CM,
+  peerHeightBandForCm,
   type PeerAgeBand,
   type PeerGenderAnswer,
 } from "@/lib/peer/compare";
@@ -152,6 +156,13 @@ export const trainingProfileSchema = z
     ageBand: z.enum(PEER_AGE_BANDS).nullable().default(null),
     /** Gender group for peer comparison, or "prefer-not-to-say". */
     gender: z.enum(PEER_GENDER_ANSWERS).nullable().default(null),
+    /** Height in centimetres, used for the peer comparison height band. */
+    heightCm: z
+      .number()
+      .min(PEER_HEIGHT_MIN_CM, "Enter a height from 100 to 250 cm.")
+      .max(PEER_HEIGHT_MAX_CM, "Enter a height from 100 to 250 cm.")
+      .nullable()
+      .default(null),
     /** True only when the athlete chose to join peer comparison. */
     peerComparison: z.boolean().nullable().default(null),
   })
@@ -171,6 +182,7 @@ export function defaultTrainingProfile(): TrainingProfile {
     effortTracking: null,
     ageBand: null,
     gender: null,
+    heightCm: null,
     peerComparison: null,
   };
 }
@@ -356,6 +368,7 @@ export function trainingProfileSummary(
   effort: string | null;
   ageBand: string | null;
   gender: string | null;
+  heightBand: string | null;
   peerComparison: boolean | null;
 } {
   if (!profile) {
@@ -367,9 +380,11 @@ export function trainingProfileSummary(
       effort: null,
       ageBand: null,
       gender: null,
+      heightBand: null,
       peerComparison: null,
     };
   }
+  const heightBand = peerHeightBandForCm(profile.heightCm);
   let goal: string | null = null;
   if (profile.goal === "race") {
     const distance = raceDistanceLabel(profile.raceTemplateId);
@@ -400,6 +415,7 @@ export function trainingProfileSummary(
     gender: profile.gender
       ? PEER_GENDER_LABELS[profile.gender as PeerGenderAnswer]
       : null,
+    heightBand: heightBand ? PEER_HEIGHT_BAND_LABELS[heightBand] : null,
     peerComparison: profile.peerComparison ?? null,
   };
 }

@@ -208,8 +208,8 @@ export function SignupScreen({
               <p className="auth-notice auth-rise" role="status" style={rise(2)}>
                 <Info aria-hidden="true" strokeWidth={1.9} />
                 <span>
-                  Sign-up is not set up on this server yet. Add the Supabase
-                  settings, then try again.
+                  Sign-up isn&apos;t available right now. Something&apos;s not
+                  right. Try again in a moment.
                 </span>
               </p>
             ) : null}
@@ -238,7 +238,8 @@ export function SignupScreen({
               </button>
               {!googleEnabled ? (
                 <p id="su-google-note" className="auth-google-note">
-                  Gmail sign-up is not set up on this server yet.
+                  Gmail sign-up isn&apos;t available right now. Something&apos;s
+                  not right. Try again.
                 </p>
               ) : null}
             </div>

@@ -119,6 +119,10 @@ import {
   prSeasonStart,
   type PrSeasonId,
 } from "@/lib/fitness-prs";
+import {
+  RACE_RECENT_WINDOW_DAYS,
+  raceProjectionDefaults,
+} from "@/lib/race-projection";
 import { HEALTH_LOOKBACK_DAYS } from "@/lib/health";
 import { buildLifetimeTotals } from "@/lib/lifetime";
 import {
@@ -410,6 +414,10 @@ export function FitnessView({
   const showActivityQueries =
     !filesOnly && (tab === "fitness" || tab === "volume");
   const showVolumeQueries = !filesOnly && tab === "volume";
+  // Race time projection on the Fitness tab needs the athlete's best
+  // sessions, which come from the all-time activity list.
+  const showProjectionQueries =
+    !filesOnly && tab === "fitness" && intervalsConnected;
   const wellnessQuery = useWellnessRange(trainingFetchRange, !filesOnly);
   const activitiesQuery = useFitnessActivities(
     activityFetchRange,
@@ -418,7 +426,7 @@ export function FitnessView({
   const zonesQuery = useActivityZones(activityFetchRange, showVolumeQueries);
   const lifetimeActivitiesQuery = useFitnessActivities(
     allTimeRange,
-    showVolumeQueries,
+    showVolumeQueries || showProjectionQueries,
   );
   const lifetimeWellnessQuery = useWellnessRange(allTimeRange, showVolumeQueries);
   // Keep the athlete's peer comparison rows in step with their answers and
@@ -655,6 +663,30 @@ export function FitnessView({
           : {},
       ),
     [lifetimeActivitiesQuery.data, prSeason, today],
+  );
+  // Best sessions for the race time projection: recent first, all time as a
+  // fallback. Both ignore the PR season picker above.
+  const projectionAllTimeRecords = useMemo(
+    () =>
+      buildPersonalRecords(
+        lifetimeActivitiesQuery.data ?? [],
+        today ? { to: today } : {},
+      ),
+    [lifetimeActivitiesQuery.data, today],
+  );
+  const projectionRecentRecords = useMemo(
+    () =>
+      buildPersonalRecords(
+        lifetimeActivitiesQuery.data ?? [],
+        today
+          ? { from: addDays(today, -(RACE_RECENT_WINDOW_DAYS - 1)), to: today }
+          : {},
+      ),
+    [lifetimeActivitiesQuery.data, today],
+  );
+  const projectionDefaults = useMemo(
+    () => raceProjectionDefaults(preferences.trainingProfile),
+    [preferences.trainingProfile],
   );
   const tips = useMemo(
     () => (snapshot ? buildAdaptiveTips(snapshot) : []),
@@ -1058,6 +1090,13 @@ export function FitnessView({
                     error={eventsQuery.isError ? eventsQuery.error : null}
                     onRetry={() => void eventsQuery.refetch()}
                     isRetrying={eventsQuery.isFetching}
+                    recentRecords={projectionRecentRecords}
+                    allTimeRecords={projectionAllTimeRecords}
+                    recordsPending={lifetimeActivitiesQuery.isPending}
+                    recordsError={lifetimeActivitiesQuery.isError}
+                    unitSystem={unitSystem}
+                    defaultSport={projectionDefaults.sport}
+                    defaultDistanceId={projectionDefaults.distanceId}
                   />
                 </Reveal>
               ) : null}
