@@ -60,7 +60,7 @@ export function AuthorizeConsent({
     <main className="grid min-h-dvh place-items-center bg-surface px-5 py-10 text-on-surface">
       <section
         aria-labelledby="authorize-title"
-        className="w-full max-w-lg rounded-2xl border border-outline bg-surface p-6 sm:p-8"
+        className="w-full min-w-0 max-w-lg rounded-2xl border border-outline bg-surface p-6 sm:p-8"
       >
         <div className="flex items-start gap-3">
           <span
@@ -75,7 +75,7 @@ export function AuthorizeConsent({
             </p>
             <h1
               id="authorize-title"
-              className="mt-1 text-xl font-semibold tracking-tight text-on-surface"
+              className="mt-1 break-words text-xl font-semibold tracking-tight text-on-surface"
             >
               Allow {clientName} to read your training data?
             </h1>
@@ -83,12 +83,12 @@ export function AuthorizeConsent({
         </div>
 
         {clientDescription ? (
-          <p className="mt-4 text-sm leading-relaxed text-muted">
+          <p className="mt-4 break-words text-sm leading-relaxed text-muted">
             {clientDescription}
           </p>
         ) : null}
 
-        <p className="mt-3 text-sm leading-relaxed text-muted">
+        <p className="mt-3 break-words text-sm leading-relaxed text-muted">
           Signed in as <span className="font-medium text-on-surface">{accountLabel}</span>.
           {" "}
           {clientName} will be able to:
@@ -115,7 +115,7 @@ export function AuthorizeConsent({
           })}
         </ul>
 
-        <p className="mt-4 text-xs leading-relaxed text-muted">
+        <p className="mt-4 break-words text-xs leading-relaxed text-muted">
           {clientName} cannot change your data, see your provider keys, or act
           as you in the zone2.fyi app. After you allow access, you return to{" "}
           <span className="font-medium text-on-surface">{redirectHost}</span>. You
@@ -151,7 +151,7 @@ export function AuthorizeConsent({
         </form>
 
         {clientHomepageUrl ? (
-          <p className="mt-4 text-center text-xs text-muted">
+          <p className="mt-4 break-words text-center text-xs text-muted">
             <a
               href={clientHomepageUrl}
               target="_blank"
