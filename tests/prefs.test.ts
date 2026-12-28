@@ -225,6 +225,7 @@ describe("preferences", () => {
       "brain",
       "automation",
       "planning",
+      "community",
     ]);
     const parsed = preferencesPatchSchema.safeParse({
       theme: "dark",
@@ -338,6 +339,9 @@ describe("preferences", () => {
     expect(getNavUnavailableReason("ai", providers, preferences)).toBeNull();
     // Tools work without a connection (calculators and uploaded activity files).
     expect(getNavUnavailableReason("tools", providers, preferences)).toBeNull();
+    expect(
+      getNavUnavailableReason("community", providers, preferences),
+    ).toBeNull();
     expect(
       getNavUnavailableReason(
         "progress",

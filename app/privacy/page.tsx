@@ -247,6 +247,31 @@ export default function PrivacyPage() {
             these rows.
           </li>
           <li>
+            <strong>Community plans and private training plans.</strong> Your
+            own plans, copied plans, and their sessions (including the
+            &quot;Copied from&quot; credit) are stored in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_training_plans
+            </code>{" "}
+            and are readable only by your account. When you publish a plan, the
+            title, description, structure, optional tags, an optional public
+            display name (or &quot;Zone2 athlete&quot;), copy count, and publish
+            dates are stored in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_community_plans
+            </code>{" "}
+            and shown on the public library and its plan page. Email, private
+            notes, health data, and account ids are never shown there.
+            Unpublishing removes the public page and keeps your private plan
+            unchanged. Plan reports (reason, optional details, and the plan
+            reference) are stored in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_community_plan_reports
+            </code>{" "}
+            for review. Deleting a plan removes its stored sessions; deleting
+            your account removes your private plans and your published plans.
+          </li>
+          <li>
             All of these account tables have row-level security enabled with no
             public policies. Only the server&apos;s service role key can read
             or write them, and that key never reaches the browser.

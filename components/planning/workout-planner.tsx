@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import {
   CalendarClock,
   Dumbbell,
+  FolderOpen,
   Library,
   Users,
   WandSparkles,
@@ -20,7 +22,7 @@ import type { ProviderStatus } from "@/lib/providers";
 import type { WorkoutLibraryEntry } from "@/lib/workout-library";
 import { cn } from "@/lib/utils";
 
-type PlanningMode = "race" | "ai" | "workout" | "library";
+type PlanningMode = "race" | "ai" | "workout" | "library" | "plans";
 
 const PLANNING_MODES: readonly {
   id: PlanningMode;
@@ -31,6 +33,7 @@ const PLANNING_MODES: readonly {
   { id: "ai", label: "Plan with AI", icon: WandSparkles },
   { id: "workout", label: "Workout builder", icon: Dumbbell },
   { id: "library", label: "Workout library", icon: Library },
+  { id: "plans", label: "My plans", icon: FolderOpen },
 ];
 
 function PlannerPanelSkeleton() {
@@ -79,6 +82,13 @@ const workoutLibrary = dynamic(
     ),
   { loading: () => <PlannerPanelSkeleton /> },
 );
+const myPlansPanel = dynamic(
+  () =>
+    import("@/components/community/my-plans-panel").then(
+      (mod) => mod.MyPlansPanel,
+    ),
+  { loading: () => <PlannerPanelSkeleton /> },
+);
 
 /**
  * Planning hub with four clear modes: a race plan template, an AI plan from
@@ -86,11 +96,20 @@ const workoutLibrary = dynamic(
  * of saved workouts. Each panel loads on first visit and stays mounted after
  * that, so a generated plan survives switching tabs.
  */
-export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
+export function WorkoutPlanner({
+  providers,
+  initialMode,
+  accountName = null,
+}: {
+  providers: ProviderStatus;
+  initialMode?: PlanningMode;
+  accountName?: string | null;
+}) {
   const canUseCalendar = providers.intervals;
-  const [mode, setMode] = useState<PlanningMode>("race");
+  const startMode: PlanningMode = initialMode ?? "race";
+  const [mode, setMode] = useState<PlanningMode>(startMode);
   const [visited, setVisited] = useState<ReadonlySet<PlanningMode>>(
-    () => new Set(["race"]),
+    () => new Set([startMode]),
   );
   const { entries, saveWorkout, removeWorkout } = useWorkoutLibrary();
   const [loadedWorkout, setLoadedWorkout] =
@@ -101,6 +120,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
     ai: null,
     workout: null,
     library: null,
+    plans: null,
   });
   const {
     ref: tabsScrollerRef,
@@ -145,6 +165,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
   const AiPlanBuilder = aiPlanBuilder;
   const WorkoutBuilder = workoutBuilder;
   const WorkoutLibrary = workoutLibrary;
+  const MyPlansPanel = myPlansPanel;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -199,18 +220,13 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
             className="sm:hidden"
           />
         </div>
-        <button
-          type="button"
-          aria-disabled="true"
-          title="Community plans are coming soon"
-          className="inline-flex h-9 shrink-0 cursor-default items-center gap-1.5 rounded-2xl border border-dashed border-outline bg-surface/60 px-3 text-[0.8125rem] font-medium text-muted sm:h-10"
+        <Link
+          href="/community/plans"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-2xl surface-3d px-3 text-[0.8125rem] font-medium text-on-surface shadow-panel transition-colors duration-150 hover:bg-surface-muted sm:h-10"
         >
           <Users aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.8} />
           Community plans
-          <span className="rounded-full bg-secondary-container/70 px-2 py-0.5 text-[0.65rem] font-semibold text-on-secondary-container">
-            Coming soon
-          </span>
-        </button>
+        </Link>
       </div>
 
       {visited.has("race") ? (
@@ -273,6 +289,19 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
             onDelete={removeWorkout}
             onOpenBuilder={() => selectMode("workout")}
           />
+        </div>
+      ) : null}
+
+      {visited.has("plans") ? (
+        <div
+          id="planning-panel-plans"
+          role="tabpanel"
+          aria-labelledby="planning-tab-plans"
+          tabIndex={0}
+          hidden={mode !== "plans"}
+          className="focus-visible:outline-none"
+        >
+          <MyPlansPanel accountName={accountName} />
         </div>
       ) : null}
     </div>

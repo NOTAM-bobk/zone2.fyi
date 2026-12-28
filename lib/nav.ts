@@ -32,6 +32,12 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     href: "/planning",
   },
   {
+    id: "community",
+    label: "Community",
+    description: "Community training plans shared by athletes.",
+    href: "/community/plans",
+  },
+  {
     id: "fitness",
     label: "Fitness & wellness",
     description: "Fitness trends, wellness, recovery, and training load.",
@@ -156,6 +162,7 @@ export function getNavUnavailableReason(
     case "brain":
     case "automation":
     case "planning":
+    case "community":
       return null;
   }
 }

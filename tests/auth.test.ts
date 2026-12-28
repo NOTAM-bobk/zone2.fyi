@@ -546,10 +546,15 @@ describe("Better Auth email and password over the Supabase REST adapter", () => 
     expect(user.namePublic).toBe(false);
     expect(typeof user.id).toBe("string");
 
-    // Cookies: signed session token plus compact session data cache.
-    expect(jar.has("zone2.session_token")).toBe(true);
-    expect(jar.has("zone2.session_data")).toBe(true);
-    expect(jar.has("zone2.account_data")).toBe(false);
+    // Cookies: secure-prefixed signed session token plus compact session data
+    // cache, both scoped to zone2.fyi so subdomains receive them.
+    expect(jar.has("__Secure-zone2.session_token")).toBe(true);
+    expect(jar.has("__Secure-zone2.session_data")).toBe(true);
+    expect(jar.has("__Secure-zone2.account_data")).toBe(false);
+    // Sign-in cookies are shared with forum.zone2.fyi.
+    expect(result.headers.getSetCookie().join(" ; ")).toContain(
+      "Domain=zone2.fyi",
+    );
 
     // Stored rows: Better Auth user, credential account, session, app rows.
     const users = supabase.tables.get("mytempo_auth_users")!;
@@ -668,7 +673,7 @@ describe("Better Auth email and password over the Supabase REST adapter", () => 
     });
     applySetCookies(signInJar, good.headers);
     expect(good.response.user.email).toBe("sam@example.com");
-    expect(signInJar.has("zone2.session_token")).toBe(true);
+    expect(signInJar.has("__Secure-zone2.session_token")).toBe(true);
     expect(supabase.tables.get("mytempo_auth_sessions")!.length).toBe(2);
   });
 
