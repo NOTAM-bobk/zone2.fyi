@@ -46,6 +46,7 @@ import {
   resolveProxyTarget,
   type ProxyTarget,
 } from "@/lib/intervals/proxy-policy";
+import { fetchIntervalsActivityStreams } from "@/lib/intervals/streams";
 import {
   toPublicActivities,
   toPublicActivityDetail,
@@ -696,9 +697,11 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
   try {
     const loadUpstream = () =>
-      intervalsGet(target.upstreamPath, session.apiKey, {
-        query: target.query,
-      });
+      target.resource === "activityStreams"
+        ? fetchIntervalsActivityStreams(target.upstreamPath, session.apiKey)
+        : intervalsGet(target.upstreamPath, session.apiKey, {
+            query: target.query,
+          });
     let upstreamError: unknown = null;
     let raw: unknown = null;
     try {

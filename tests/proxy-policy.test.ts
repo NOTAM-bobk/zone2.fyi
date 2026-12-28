@@ -329,6 +329,10 @@ describe("resolveProxyTarget", () => {
     });
     expect(streams?.query?.types).toContain("time");
     expect(streams?.query?.types).toContain("latlng");
+    expect(streams?.query?.types).toContain("torque");
+    expect(streams?.query?.types).toContain("core_temperature");
+    expect(streams?.query?.types).toContain("skin_temperature");
+    expect(streams?.query?.types).toContain("heat_strain_index");
     expect(streams?.query?.types).not.toContain("secret");
 
     expect(

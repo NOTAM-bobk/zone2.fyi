@@ -15,12 +15,19 @@ export type IntervalsFailureKind =
 export class IntervalsRequestError extends Error {
   readonly kind: IntervalsFailureKind;
   readonly status?: number;
+  /** Short message from an upstream error body, when one could be read. */
+  readonly upstreamMessage?: string;
 
-  constructor(kind: IntervalsFailureKind, status?: number) {
+  constructor(
+    kind: IntervalsFailureKind,
+    status?: number,
+    upstreamMessage?: string,
+  ) {
     super(`intervals.icu request failed: ${kind}`);
     this.name = "IntervalsRequestError";
     this.kind = kind;
     this.status = status;
+    if (upstreamMessage) this.upstreamMessage = upstreamMessage;
   }
 }
 
@@ -60,6 +67,35 @@ function buildQueryString(query: Record<string, string> | undefined): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) params.set(key, value);
   return params.toString();
+}
+
+/** Error text from an intervals.icu error response, such as "Invalid stream type [x]". */
+async function readUpstreamMessage(
+  response: Response,
+): Promise<string | undefined> {
+  let text: string;
+  try {
+    text = await response.text();
+  } catch {
+    return undefined;
+  }
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const record = parsed as Record<string, unknown>;
+      for (const key of ["error", "message", "detail"]) {
+        const value = record[key];
+        if (typeof value === "string" && value.trim()) {
+          return value.trim().slice(0, 300);
+        }
+      }
+    }
+  } catch {
+    // Not JSON: keep the plain text body.
+  }
+  return trimmed.slice(0, 300);
 }
 
 function assertSafePath(path: string): void {
@@ -140,6 +176,15 @@ async function intervalsRequest(
   }
   if (response.type === "opaqueredirect" || (response.status >= 300 && response.status < 400)) {
     throw new IntervalsRequestError("upstream", response.status);
+  }
+  // Validation failures (such as an unknown stream type) explain themselves in
+  // the body, which callers use to retry with the rejected field removed.
+  if (response.status === 422) {
+    throw new IntervalsRequestError(
+      "upstream",
+      422,
+      await readUpstreamMessage(response),
+    );
   }
   if (!response.ok) {
     throw new IntervalsRequestError("upstream", response.status);
