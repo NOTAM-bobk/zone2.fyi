@@ -217,6 +217,27 @@ export const oauthFlowLimiter = new SlidingWindowRateLimiter(60, 60_000);
 /** API key and connected app changes in Settings, per account: 30 per minute. */
 export const apiKeyManageLimiter = new SlidingWindowRateLimiter(30, 60_000);
 
+/** Private plan saves and deletes, per account: 60 per minute. */
+export const planningPlanWriteLimiter = new SlidingWindowRateLimiter(60, 60_000);
+
+/** Publishing or republishing a community plan, per account: 10 per 10 minutes. */
+export const communityPlanPublishLimiter = new SlidingWindowRateLimiter(
+  10,
+  10 * 60_000,
+);
+
+/** Copying a community plan to My plans, per account: 30 per 10 minutes. */
+export const communityPlanCopyLimiter = new SlidingWindowRateLimiter(
+  30,
+  10 * 60_000,
+);
+
+/** Reporting a community plan, per client IP: 10 per 10 minutes. */
+export const communityPlanReportLimiter = new SlidingWindowRateLimiter(
+  10,
+  10 * 60_000,
+);
+
 /** Update checks, per session: 30 per minute. */
 export const appUpdateCheckLimiter = new SlidingWindowRateLimiter(
   30,

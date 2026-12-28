@@ -106,11 +106,15 @@ export class WeatherRequestError extends Error {
 const DAY_MS = 86_400_000;
 const NWS_BASE_URL = "https://api.weather.gov";
 const NWS_USER_AGENT = "zone2.fyi weather (https://zone2.fyi)";
-const NWS_TIMEOUT_MS = 7_000;
+const NWS_TIMEOUT_MS = 5_000;
+/** Total time one lookup may spend on NWS before Open-Meteo takes over. */
+const NWS_LOOKUP_BUDGET_MS = 6_000;
+/** Time to skip NWS after a failure so Open-Meteo answers right away. */
+const NWS_FAILURE_COOLDOWN_MS = 5 * 60 * 1_000;
 const OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const OPEN_METEO_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive";
 const OPEN_METEO_USER_AGENT = "zone2.fyi weather (https://zone2.fyi)";
-const OPEN_METEO_TIMEOUT_MS = 7_000;
+const OPEN_METEO_TIMEOUT_MS = 6_000;
 export const FORECAST_PAST_WINDOW_MS = 90 * DAY_MS;
 export const FORECAST_FUTURE_WINDOW_MS = 15 * DAY_MS;
 const MAX_HOURLY_GAP_MS = 90 * 60 * 1_000;
@@ -124,6 +128,23 @@ const CACHE_MAPPING_TTL_MS = 24 * 60 * 60 * 1_000;
 const CACHE_FORECAST_TTL_MS = 5 * 60 * 1_000;
 const CACHE_OBSERVATION_TTL_MS = 10 * 60 * 1_000;
 const HOURLY_FORECAST_DAYS = 7;
+
+// After an NWS failure, skip NWS for a short while. Every request then goes
+// straight to Open-Meteo instead of waiting for NWS to fail again.
+let nwsDownUntilMs = 0;
+
+/** Clear the NWS failure cooldown. Tests call this between cases. */
+export function resetNwsFailureState(): void {
+  nwsDownUntilMs = 0;
+}
+
+function nwsIsDown(nowMs: number): boolean {
+  return nowMs < nwsDownUntilMs;
+}
+
+function markNwsDown(nowMs: number): void {
+  nwsDownUntilMs = Math.max(nwsDownUntilMs, nowMs + NWS_FAILURE_COOLDOWN_MS);
+}
 const HOURLY_FIELDS = [
   "temperature_2m",
   "apparent_temperature",
@@ -913,16 +934,22 @@ async function fetchOpenMeteoJson(
 async function fetchNwsJson(
   fetchImpl: FetchLike,
   url: string,
+  deadlineAt?: number,
 ): Promise<JsonFetchResult> {
   if (!isNwsApiUrl(url)) {
     throw new WeatherRequestError("invalid_response", 502);
+  }
+  let timeoutMs = NWS_TIMEOUT_MS;
+  if (deadlineAt !== undefined) {
+    timeoutMs = Math.min(NWS_TIMEOUT_MS, deadlineAt - Date.now());
+    if (timeoutMs <= 0) throw new WeatherRequestError("network", 502);
   }
   return fetchJson(
     fetchImpl,
     url,
     "application/geo+json",
     NWS_USER_AGENT,
-    NWS_TIMEOUT_MS,
+    timeoutMs,
   );
 }
 
@@ -959,12 +986,14 @@ async function loadNwsPoints(
   longitude: number,
   fetchImpl: FetchLike,
   useCache: boolean,
+  deadlineAt?: number,
 ): Promise<NwsPoints> {
   const key = `${latitude.toFixed(3)},${longitude.toFixed(3)}`;
   const load = async (): Promise<NwsPoints> => {
     const result = await fetchNwsJson(
       fetchImpl,
       `${NWS_BASE_URL}/points/${key}`,
+      deadlineAt,
     );
     if (!result.ok) {
       // NWS answers 404 for points outside the United States and territories.
@@ -1008,13 +1037,14 @@ async function loadNwsPeriods(
   kind: "hourly" | "daily",
   fetchImpl: FetchLike,
   useCache: boolean,
+  deadlineAt?: number,
 ): Promise<unknown[]> {
   const cache = kind === "hourly" ? nwsHourlyCache : nwsDailyCache;
   const load = async (): Promise<unknown[]> => {
     if (!isAllowedNwsForecastUrl(forecastUrl)) {
       throw new WeatherRequestError("invalid_response", 502);
     }
-    const result = await fetchNwsJson(fetchImpl, forecastUrl);
+    const result = await fetchNwsJson(fetchImpl, forecastUrl, deadlineAt);
     if (!result.ok) throw new WeatherRequestError("upstream", 502);
     const periods = nwsPeriods(result.body);
     if (!periods) throw new WeatherRequestError("invalid_response", 502);
@@ -1029,12 +1059,13 @@ async function loadNwsStations(
   stationsUrl: string,
   fetchImpl: FetchLike,
   useCache: boolean,
+  deadlineAt?: number,
 ): Promise<string[]> {
   const load = async (): Promise<string[]> => {
     if (!isAllowedNwsStationsUrl(stationsUrl)) {
       throw new WeatherRequestError("invalid_response", 502);
     }
-    const result = await fetchNwsJson(fetchImpl, stationsUrl);
+    const result = await fetchNwsJson(fetchImpl, stationsUrl, deadlineAt);
     if (!result.ok) throw new WeatherRequestError("upstream", 502);
     if (!isRecord(result.body) || !Array.isArray(result.body.features)) {
       throw new WeatherRequestError("invalid_response", 502);
@@ -1076,8 +1107,9 @@ function utcSecondsIso(ms: number): string {
 async function loadObservationBody(
   fetchImpl: FetchLike,
   url: string,
+  deadlineAt?: number,
 ): Promise<unknown | null> {
-  const result = await fetchNwsJson(fetchImpl, url);
+  const result = await fetchNwsJson(fetchImpl, url, deadlineAt);
   if (!result.ok) return null;
   if (!isRecord(result.body) || !Array.isArray(result.body.features)) {
     return null;
@@ -1090,11 +1122,13 @@ async function loadNwsObservationWeather(
   atMs: number,
   fetchImpl: FetchLike,
   useCache: boolean,
+  deadlineAt?: number,
 ): Promise<ActivityWeather | null> {
   const stationIds = await loadNwsStations(
     points.stationsUrl,
     fetchImpl,
     useCache,
+    deadlineAt,
   );
   const start = utcSecondsIso(atMs - NWS_OBSERVATION_RANGE_MS);
   const end = utcSecondsIso(atMs + NWS_OBSERVATION_RANGE_MS);
@@ -1112,9 +1146,9 @@ async function loadNwsObservationWeather(
       ? await nwsObservationsCache.getOrLoad(
           requestUrl,
           CACHE_OBSERVATION_TTL_MS,
-          () => loadObservationBody(fetchImpl, requestUrl),
+          () => loadObservationBody(fetchImpl, requestUrl, deadlineAt),
         )
-      : await loadObservationBody(fetchImpl, requestUrl);
+      : await loadObservationBody(fetchImpl, requestUrl, deadlineAt);
     if (!body) continue;
     const weather = parseNwsObservationWeather(body, atMs);
     if (weather) return weather;
@@ -1130,7 +1164,16 @@ async function fetchNwsActivityWeather(
   fetchImpl: FetchLike,
   useCache: boolean,
 ): Promise<ActivityWeather | null> {
-  const points = await loadNwsPoints(latitude, longitude, fetchImpl, useCache);
+  // Stay within one short time budget, so a slow NWS always leaves time for
+  // the Open-Meteo fallback inside the route's time limit.
+  const deadlineAt = Date.now() + NWS_LOOKUP_BUDGET_MS;
+  const points = await loadNwsPoints(
+    latitude,
+    longitude,
+    fetchImpl,
+    useCache,
+    deadlineAt,
+  );
   if (!points.covered) return null;
 
   if (atMs > nowMs) {
@@ -1139,6 +1182,7 @@ async function fetchNwsActivityWeather(
       "hourly",
       fetchImpl,
       useCache,
+      deadlineAt,
     );
     return parseNwsHourlyPeriods(periods, atMs);
   }
@@ -1148,6 +1192,7 @@ async function fetchNwsActivityWeather(
     atMs,
     fetchImpl,
     useCache,
+    deadlineAt,
   );
   if (observed) return observed;
 
@@ -1159,6 +1204,7 @@ async function fetchNwsActivityWeather(
       "hourly",
       fetchImpl,
       useCache,
+      deadlineAt,
     );
     return parseNwsHourlyPeriods(periods, atMs);
   }
@@ -1416,7 +1462,7 @@ export async function fetchActivityWeather(
   const inNwsWindow =
     atMs >= nowMs - NWS_ACTIVITY_LOOKBACK_MS &&
     atMs <= nowMs + NWS_ACTIVITY_LOOKAHEAD_MS;
-  if (inNwsWindow) {
+  if (inNwsWindow && !nwsIsDown(nowMs)) {
     try {
       const nwsWeather = await fetchNwsActivityWeather(
         input.latitude,
@@ -1431,8 +1477,9 @@ export async function fetchActivityWeather(
       if (error instanceof WeatherRequestError && error.status === 400) {
         throw error;
       }
-      // NWS is unavailable or returned an unexpected response. Open-Meteo
-      // still covers the place and time, so try it before giving up.
+      // NWS is unavailable or returned an unexpected response. Pause NWS
+      // calls for a while and use Open-Meteo for this lookup right away.
+      markNwsDown(nowMs);
     }
   }
 
@@ -1488,13 +1535,15 @@ export async function fetchDayForecast(
     };
   }
 
-  if (dayOffset <= NWS_DAY_LOOKAHEAD_DAYS) {
+  if (dayOffset <= NWS_DAY_LOOKAHEAD_DAYS && !nwsIsDown(nowMs)) {
+    const deadlineAt = Date.now() + NWS_LOOKUP_BUDGET_MS;
     try {
       const points = await loadNwsPoints(
         input.latitude,
         input.longitude,
         fetchImpl,
         useCache,
+        deadlineAt,
       );
       if (points.covered) {
         const periods = await loadNwsPeriods(
@@ -1502,6 +1551,7 @@ export async function fetchDayForecast(
           "daily",
           fetchImpl,
           useCache,
+          deadlineAt,
         );
         const forecast = parseNwsDayForecast(
           { properties: { periods } },
@@ -1514,7 +1564,8 @@ export async function fetchDayForecast(
       if (error instanceof WeatherRequestError && error.status === 400) {
         throw error;
       }
-      // Fall through to Open-Meteo.
+      // Pause NWS calls for a while, then fall through to Open-Meteo.
+      markNwsDown(nowMs);
     }
   }
 

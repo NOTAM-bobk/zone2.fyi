@@ -22,6 +22,39 @@ type ChartRow = {
   heartRate: number | null;
 };
 
+type HeartRateAxis = {
+  domain: [number, number];
+  ticks: number[];
+};
+
+/** Axis ticks fit in the narrow left gutter: "5:16", not "5:16 /km". */
+function compactPaceTick(secondsPerKm: number, unitSystem: UnitSystem): string {
+  return formatPace(secondsPerKm, unitSystem).replace(/ \/\w+$/, "");
+}
+
+/**
+ * Whole-number heart rate ticks over a padded domain, so narrow ranges do not
+ * repeat the same rounded label.
+ */
+function heartRateAxis(rows: readonly ChartRow[]): HeartRateAxis | null {
+  const values = rows
+    .map((row) => row.heartRate)
+    .filter((value): value is number => value !== null);
+  if (values.length === 0) return null;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const low = Math.floor(min) - 2;
+  const high = Math.ceil(max) + 2;
+  const targetStep = (high - low) / 5;
+  const step =
+    [1, 2, 5, 10, 20, 25, 50, 100].find((step) => step >= targetStep) ?? 100;
+  const start = Math.ceil(low / step) * step;
+  const ticks: number[] = [];
+  for (let value = start; value <= high; value += step) ticks.push(value);
+  if (ticks.length < 2) ticks.push(start + step);
+  return { domain: [low, high], ticks };
+}
+
 function RouteChartTooltip({
   active,
   payload,
@@ -81,6 +114,8 @@ export function RouteMonthChart({
       })),
     [months],
   );
+  const hrAxis = useMemo(() => heartRateAxis(rows), [rows]);
+  const paceUnit = unitSystem === "imperial" ? "min/mi" : "min/km";
   const multiYear =
     new Set(months.map((month) => month.month.slice(0, 4))).size > 1;
   const tickLabels = useMemo(() => {
@@ -104,21 +139,23 @@ export function RouteMonthChart({
             aria-hidden="true"
             className="size-2 rounded-full bg-[var(--chart-pace)]"
           />
-          Average pace (faster is up)
+          Pace, {paceUnit} (faster is up)
         </li>
-        <li className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="h-0.5 w-3 rounded-full bg-[var(--chart-hr)]"
-          />
-          Average heart rate
-        </li>
+        {hrAxis ? (
+          <li className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="h-0.5 w-3 rounded-full bg-[var(--chart-hr)]"
+            />
+            Heart rate, bpm
+          </li>
+        ) : null}
       </ul>
       <div className="summary-chart h-64 w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={rows}
-            margin={{ top: 8, right: 0, bottom: 0, left: -8 }}
+            margin={{ top: 8, right: 4, bottom: 0, left: -4 }}
             accessibilityLayer
             aria-label="Average pace and heart rate by month"
           >
@@ -131,31 +168,38 @@ export function RouteMonthChart({
               dataKey="month"
               tickLine={false}
               axisLine={false}
-              tick={{ fill: "var(--chart-axis)", fontSize: 10 }}
+              tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
               tickFormatter={(value: string) => tickLabels.get(value) ?? value}
               tickMargin={8}
               minTickGap={8}
+              interval="preserveStartEnd"
+              padding={{ left: 12, right: 12 }}
             />
             <YAxis
               yAxisId="pace"
               reversed
-              width={52}
+              width={42}
               tickLine={false}
               axisLine={false}
-              tick={{ fill: "var(--chart-axis)", fontSize: 10 }}
+              tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
               domain={["auto", "auto"]}
-              tickFormatter={(value: number) => formatPace(value, unitSystem)}
+              tickFormatter={(value: number) =>
+                compactPaceTick(value, unitSystem)
+              }
             />
-            <YAxis
-              yAxisId="hr"
-              orientation="right"
-              width={34}
-              tickLine={false}
-              axisLine={false}
-              tick={{ fill: "var(--chart-axis)", fontSize: 10 }}
-              domain={["auto", "auto"]}
-              tickFormatter={(value: number) => `${Math.round(value)}`}
-            />
+            {hrAxis ? (
+              <YAxis
+                yAxisId="hr"
+                orientation="right"
+                width={34}
+                tickLine={false}
+                axisLine={false}
+                tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+                domain={hrAxis.domain}
+                ticks={hrAxis.ticks}
+                tickFormatter={(value: number) => `${value}`}
+              />
+            ) : null}
             <Tooltip
               cursor={{
                 stroke: "var(--chart-cursor)",
@@ -178,19 +222,21 @@ export function RouteMonthChart({
               connectNulls
               isAnimationActive={false}
             />
-            <Line
-              yAxisId="hr"
-              type="monotone"
-              dataKey="heartRate"
-              name="Average heart rate"
-              stroke="var(--chart-hr)"
-              strokeWidth={2}
-              strokeDasharray="4 4"
-              dot={{ r: 2.5, strokeWidth: 0, fill: "var(--chart-hr)" }}
-              activeDot={{ r: 4, strokeWidth: 0 }}
-              connectNulls
-              isAnimationActive={false}
-            />
+            {hrAxis ? (
+              <Line
+                yAxisId="hr"
+                type="monotone"
+                dataKey="heartRate"
+                name="Average heart rate"
+                stroke="var(--chart-hr)"
+                strokeWidth={2}
+                strokeDasharray="4 4"
+                dot={{ r: 2.5, strokeWidth: 0, fill: "var(--chart-hr)" }}
+                activeDot={{ r: 4, strokeWidth: 0 }}
+                connectNulls
+                isAnimationActive={false}
+              />
+            ) : null}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

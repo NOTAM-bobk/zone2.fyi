@@ -18,6 +18,7 @@ import {
 import {
   getActivityDateKey,
   getEventCoveredDays,
+  getEventStartKey,
   isWorkoutEvent,
   type DateRange,
 } from "@/lib/calendar";
@@ -118,6 +119,8 @@ export type PmcPoint = {
   ctl: number | null;
   atl: number | null;
   form: number | null;
+  /** Change in fitness (CTL) over the previous 7 days. */
+  rampRate?: number | null;
 };
 
 const MAX_PMC_POINTS = 600;
@@ -125,8 +128,46 @@ const MAX_PMC_POINTS = 600;
 /** Up to this many points, form is drawn as bars; longer ranges use a line. */
 export const PMC_FORM_BAR_MAX_POINTS = 180;
 
+/** Time constants for fitness (CTL) and fatigue (ATL). */
+export const PMC_FITNESS_TIME_CONSTANT_DAYS = 42;
+export const PMC_FATIGUE_TIME_CONSTANT_DAYS = 7;
+
+/** Default projection window when no race is on the calendar. */
+export const PMC_PROJECTION_DEFAULT_DAYS = 42;
+/** Furthest race, in days from today, that the projection looks for. */
+export const PMC_RACE_LOOKAHEAD_DAYS = 183;
+/** Hard cap on projected days to keep the chart and the math bounded. */
+export const PMC_MAX_PROJECTION_DAYS = 366;
+
 export function shouldDrawPmcFormBars(pointCount: number): boolean {
   return pointCount <= PMC_FORM_BAR_MAX_POINTS;
+}
+
+/**
+ * Fill ramp rate from the CTL history when a day has no stored value. Uses
+ * the closest earlier reading at least 7 days back and scales it to a weekly
+ * change.
+ */
+function fillDerivedRampRates(points: readonly PmcPoint[]): void {
+  for (let index = 0; index < points.length; index += 1) {
+    const point = points[index];
+    if (!point) continue;
+    if (point.rampRate !== undefined && point.rampRate !== null) continue;
+    point.rampRate = null;
+    if (point.ctl === null) continue;
+    const target = addDays(point.date, -7);
+    for (let earlierIndex = index - 1; earlierIndex >= 0; earlierIndex -= 1) {
+      const earlier = points[earlierIndex];
+      if (!earlier) continue;
+      if (earlier.date > target) continue;
+      if (earlier.ctl === null) continue;
+      const days = diffDays(point.date, earlier.date);
+      if (days > 0) {
+        point.rampRate = round1(((point.ctl - earlier.ctl) * 7) / days);
+      }
+      break;
+    }
+  }
 }
 
 /**
@@ -159,9 +200,14 @@ export function buildPmcSeries(
         record.ctl !== null && record.atl !== null
           ? round1(record.ctl - record.atl)
           : null,
+      rampRate:
+        record.rampRate !== null && Number.isFinite(record.rampRate)
+          ? record.rampRate
+          : null,
     });
   }
 
+  fillDerivedRampRates(points);
   return downsampleEvenly(points, MAX_PMC_POINTS);
 }
 
@@ -245,6 +291,376 @@ export function describeRampRate(
   if (rampRate > 1) return { label: "Building", tone: "building" };
   if (rampRate >= -2) return { label: "Steady", tone: "steady" };
   return { label: "Easing", tone: "easing" };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Future projection                                                          */
+/* -------------------------------------------------------------------------- */
+
+export type PmcAnchor = {
+  date: DateKey;
+  ctl: number;
+  atl: number;
+};
+
+/**
+ * Latest day on or before today with both fitness (CTL) and fatigue (ATL).
+ * The future projection starts from this day.
+ */
+export function getPmcAnchor(
+  records: readonly WellnessDay[],
+  today: DateKey,
+): PmcAnchor | null {
+  let latest: PmcAnchor | null = null;
+  for (const record of records) {
+    if (!isValidDateKey(record.date) || record.date > today) continue;
+    if (record.ctl === null || record.atl === null) continue;
+    if (!latest || record.date > latest.date) {
+      latest = { date: record.date, ctl: record.ctl, atl: record.atl };
+    }
+  }
+  return latest;
+}
+
+export type PlannedLoadDay = {
+  date: DateKey;
+  /** Total planned load for workouts starting on this date. */
+  load: number;
+  /** Number of events that add load on this date. */
+  count: number;
+};
+
+export type PlannedLoadWindow = {
+  days: Map<DateKey, PlannedLoadDay>;
+  /** Workout and race events starting in the window with a load target. */
+  sessionsWithLoad: number;
+  /** Workout and race events starting in the window without a load target. */
+  sessionsWithoutLoad: number;
+  /** Sum of planned load for events starting in the window. */
+  totalLoad: number;
+};
+
+/**
+ * Collect planned training load by day for events that start inside the
+ * window. A multi-day event adds its load once, on its start day. Events
+ * without a load target are counted so the projection can say what it leaves
+ * out. Notes and other non-training events are skipped.
+ */
+export function collectPlannedLoads(
+  events: readonly CalendarEventSummary[],
+  from: DateKey,
+  to: DateKey,
+): PlannedLoadWindow {
+  const days = new Map<DateKey, PlannedLoadDay>();
+  let sessionsWithLoad = 0;
+  let sessionsWithoutLoad = 0;
+  let totalLoad = 0;
+  if (from > to) {
+    return { days, sessionsWithLoad, sessionsWithoutLoad, totalLoad };
+  }
+
+  for (const event of events) {
+    if (!isWorkoutEvent(event)) continue;
+    const day = getEventStartKey(event);
+    if (!day || day < from || day > to) continue;
+    const load = event.plannedLoad;
+    if (load === null || !Number.isFinite(load) || load <= 0) {
+      sessionsWithoutLoad += 1;
+      continue;
+    }
+    const existing = days.get(day);
+    if (existing) {
+      existing.load += load;
+      existing.count += 1;
+    } else {
+      days.set(day, { date: day, load, count: 1 });
+    }
+    sessionsWithLoad += 1;
+    totalLoad += load;
+  }
+
+  for (const day of days.values()) day.load = round1(day.load);
+  return {
+    days,
+    sessionsWithLoad,
+    sessionsWithoutLoad,
+    totalLoad: round1(totalLoad),
+  };
+}
+
+export type PmcRaceCategory = "RACE_A" | "RACE_B" | "RACE_C";
+
+export type PmcUpcomingRace = {
+  id: string;
+  name: string;
+  date: DateKey;
+  category: PmcRaceCategory;
+  /** Days from today to the race start. */
+  daysAway: number;
+};
+
+const RACE_CATEGORY_PRIORITY: Record<PmcRaceCategory, number> = {
+  RACE_A: 0,
+  RACE_B: 1,
+  RACE_C: 2,
+};
+
+/**
+ * Races from today through the lookahead window, soonest first. On the same
+ * day, Race A comes before Race B before Race C.
+ */
+export function getProjectionRaces(
+  events: readonly CalendarEventSummary[],
+  today: DateKey,
+  lookaheadDays = PMC_RACE_LOOKAHEAD_DAYS,
+): PmcUpcomingRace[] {
+  const races: PmcUpcomingRace[] = [];
+  for (const event of events) {
+    if (
+      event.category !== "RACE_A" &&
+      event.category !== "RACE_B" &&
+      event.category !== "RACE_C"
+    ) {
+      continue;
+    }
+    const date = getEventStartKey(event);
+    if (!date || date < today) continue;
+    const daysAway = diffDays(date, today);
+    if (daysAway > lookaheadDays) continue;
+    races.push({
+      id: event.id,
+      name: event.name,
+      date,
+      category: event.category,
+      daysAway,
+    });
+  }
+  races.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      RACE_CATEGORY_PRIORITY[a.category] -
+        RACE_CATEGORY_PRIORITY[b.category] ||
+      a.name.localeCompare(b.name) ||
+      a.id.localeCompare(b.id),
+  );
+  return races;
+}
+
+export type PmcProjectionPoint = {
+  date: DateKey;
+  timeMs: number;
+  ctl: number;
+  atl: number;
+  form: number;
+  rampRate: number | null;
+  /** Planned load applied on this day. */
+  plannedLoad: number;
+  projected: true;
+};
+
+export type PmcProjection = {
+  anchorDate: DateKey;
+  horizonEnd: DateKey;
+  /** One point per day after the anchor through the horizon end. */
+  points: PmcProjectionPoint[];
+  sessionsWithLoad: number;
+  sessionsWithoutLoad: number;
+  totalPlannedLoad: number;
+  /** False when load on the horizon end itself was left out (race day). */
+  includesHorizonLoad: boolean;
+};
+
+function latestCtlOnOrBefore(
+  entries: readonly { date: DateKey; ctl: number }[],
+  target: DateKey,
+): { date: DateKey; ctl: number } | null {
+  let low = 0;
+  let high = entries.length - 1;
+  let found: { date: DateKey; ctl: number } | null = null;
+  while (low <= high) {
+    const middle = (low + high) >> 1;
+    const entry = entries[middle];
+    if (!entry) break;
+    if (entry.date <= target) {
+      found = entry;
+      low = middle + 1;
+    } else {
+      high = middle - 1;
+    }
+  }
+  return found;
+}
+
+/**
+ * Project fitness (CTL), fatigue (ATL), form (TSB), and ramp rate forward from
+ * the latest reading using the planned load on calendar events. Each day uses
+ * the same exponential moving averages as the historical chart: fitness has a
+ * 42-day time constant and fatigue a 7-day time constant. Days without
+ * planned load count as rest days. A day's values include that day's planned
+ * load, unless it is the horizon end and `includeHorizonLoad` is false, which
+ * gives race-morning values before the race itself.
+ */
+export function buildPmcProjection({
+  anchor,
+  wellness,
+  events,
+  horizonEnd,
+  includeHorizonLoad = true,
+}: {
+  anchor: PmcAnchor | null;
+  wellness: readonly WellnessDay[];
+  events: readonly CalendarEventSummary[];
+  horizonEnd: DateKey;
+  includeHorizonLoad?: boolean;
+}): PmcProjection | null {
+  if (!anchor || !isValidDateKey(anchor.date) || !isValidDateKey(horizonEnd)) {
+    return null;
+  }
+  if (horizonEnd < anchor.date) return null;
+
+  const cappedEnd = addDays(anchor.date, PMC_MAX_PROJECTION_DAYS);
+  const effectiveEnd = horizonEnd > cappedEnd ? cappedEnd : horizonEnd;
+  const firstDay = addDays(anchor.date, 1);
+  const loadEnd = includeHorizonLoad ? effectiveEnd : addDays(effectiveEnd, -1);
+  const planned = collectPlannedLoads(events, firstDay, loadEnd);
+
+  const rampHistory: { date: DateKey; ctl: number }[] = [];
+  const historical = wellness
+    .filter(
+      (record) =>
+        isValidDateKey(record.date) &&
+        record.date <= anchor.date &&
+        record.ctl !== null,
+    )
+    .sort((a, b) => a.date.localeCompare(b.date));
+  for (const record of historical) {
+    if (record.ctl === null) continue;
+    const previous = rampHistory[rampHistory.length - 1];
+    if (previous && previous.date === record.date) {
+      previous.ctl = record.ctl;
+    } else {
+      rampHistory.push({ date: record.date, ctl: record.ctl });
+    }
+  }
+  const lastRampEntry = rampHistory[rampHistory.length - 1];
+  if (!lastRampEntry || lastRampEntry.date !== anchor.date) {
+    rampHistory.push({ date: anchor.date, ctl: anchor.ctl });
+  }
+
+  const fitnessStep = 1 - Math.exp(-1 / PMC_FITNESS_TIME_CONSTANT_DAYS);
+  const fatigueStep = 1 - Math.exp(-1 / PMC_FATIGUE_TIME_CONSTANT_DAYS);
+  let ctl = anchor.ctl;
+  let atl = anchor.atl;
+  const points: PmcProjectionPoint[] = [];
+  let day = firstDay;
+  for (
+    let guard = 0;
+    day <= effectiveEnd && guard < PMC_MAX_PROJECTION_DAYS;
+    guard += 1
+  ) {
+    const plannedLoad = planned.days.get(day)?.load ?? 0;
+    ctl += (plannedLoad - ctl) * fitnessStep;
+    atl += (plannedLoad - atl) * fatigueStep;
+
+    let rampRate: number | null = null;
+    const earlier = latestCtlOnOrBefore(rampHistory, addDays(day, -7));
+    if (earlier) {
+      const days = diffDays(day, earlier.date);
+      if (days > 0) rampRate = round1(((ctl - earlier.ctl) * 7) / days);
+    }
+    rampHistory.push({ date: day, ctl });
+
+    points.push({
+      date: day,
+      timeMs: dateKeyToUtcMs(day),
+      ctl: round1(ctl),
+      atl: round1(atl),
+      form: round1(ctl - atl),
+      rampRate,
+      plannedLoad: round1(plannedLoad),
+      projected: true,
+    });
+    day = addDays(day, 1);
+  }
+
+  return {
+    anchorDate: anchor.date,
+    horizonEnd: effectiveEnd,
+    points,
+    sessionsWithLoad: planned.sessionsWithLoad,
+    sessionsWithoutLoad: planned.sessionsWithoutLoad,
+    totalPlannedLoad: planned.totalLoad,
+    includesHorizonLoad: includeHorizonLoad,
+  };
+}
+
+export type PmcChartRow = {
+  date: DateKey;
+  timeMs: number;
+  /** Historical values. Projected days leave these null so solid lines stop. */
+  ctl: number | null;
+  atl: number | null;
+  form: number | null;
+  rampRate: number | null;
+  plannedLoad: number | null;
+  projected: boolean;
+  /** Values for the dashed projection lines. The anchor row bridges history. */
+  projectedCtl: number | null;
+  projectedAtl: number | null;
+  projectedForm: number | null;
+  projectedRampRate: number | null;
+};
+
+/** Join historical PMC points and an optional projection into chart rows. */
+export function buildPmcChartRows(
+  points: readonly PmcPoint[],
+  projection: PmcProjection | null,
+): PmcChartRow[] {
+  const rows: PmcChartRow[] = points.map((point) => ({
+    date: point.date,
+    timeMs: point.timeMs,
+    ctl: point.ctl,
+    atl: point.atl,
+    form: point.form,
+    rampRate: point.rampRate ?? null,
+    plannedLoad: null,
+    projected: false,
+    projectedCtl: null,
+    projectedAtl: null,
+    projectedForm: null,
+    projectedRampRate: null,
+  }));
+  if (!projection || projection.points.length === 0) return rows;
+
+  const lastIndex = rows.length - 1;
+  const lastRow = lastIndex >= 0 ? rows[lastIndex] : undefined;
+  const anchorRow =
+    lastRow && lastRow.date === projection.anchorDate ? lastRow : null;
+  if (anchorRow && anchorRow.ctl !== null && anchorRow.atl !== null) {
+    anchorRow.projectedCtl = anchorRow.ctl;
+    anchorRow.projectedAtl = anchorRow.atl;
+    anchorRow.projectedForm = anchorRow.form;
+    anchorRow.projectedRampRate = anchorRow.rampRate;
+  }
+  const lastDate = lastRow?.date ?? "";
+  for (const point of projection.points) {
+    if (point.date <= lastDate) continue;
+    rows.push({
+      date: point.date,
+      timeMs: point.timeMs,
+      ctl: null,
+      atl: null,
+      form: null,
+      rampRate: null,
+      plannedLoad: point.plannedLoad,
+      projected: true,
+      projectedCtl: point.ctl,
+      projectedAtl: point.atl,
+      projectedForm: point.form,
+      projectedRampRate: point.rampRate,
+    });
+  }
+  return rows;
 }
 
 /* -------------------------------------------------------------------------- */

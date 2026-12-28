@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { usePreferences } from "@/components/providers/preferences-provider";
+import { PublishPlanAction } from "@/components/community/publish-plan-action";
 import { PlanCalendarAction } from "@/components/planning/plan-calendar-action";
 import { PlanPreview } from "@/components/planning/plan-preview";
 import { PlanningField } from "@/components/planning/planning-field";
@@ -639,12 +640,15 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
           }}
           unitSystem={unitSystem}
           footer={
-            <PlanCalendarAction
-              canAdd={canAddToCalendar}
-              weeks={plan.weeks}
-              planTitle={plan.title}
-              calendar={calendar}
-            />
+            <div className="space-y-3">
+              <PlanCalendarAction
+                canAdd={canAddToCalendar}
+                weeks={plan.weeks}
+                planTitle={plan.title}
+                calendar={calendar}
+              />
+              <PublishPlanAction plan={plan} />
+            </div>
           }
         />
       ) : null}

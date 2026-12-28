@@ -7,7 +7,19 @@ export const metadata: Metadata = {
   title: "Planning",
 };
 
-export default async function PlanningPage() {
+export default async function PlanningPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string | string[] }>;
+}) {
   const session = await requireSession();
-  return <WorkoutPlanner providers={providersFromSession(session)} />;
+  const params = await searchParams;
+  const tab = Array.isArray(params.tab) ? params.tab[0] : params.tab;
+  return (
+    <WorkoutPlanner
+      providers={providersFromSession(session)}
+      initialMode={tab === "plans" ? "plans" : undefined}
+      accountName={session.account?.displayName ?? null}
+    />
+  );
 }

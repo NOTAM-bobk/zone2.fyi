@@ -112,6 +112,13 @@ const SHELL_NAV: readonly ShellNavItem[] = [
     phoneBar: true,
   },
   {
+    id: "community",
+    href: "/community/plans",
+    label: "Community",
+    icon: Users,
+    description: "Training plans shared by athletes",
+  },
+  {
     id: "fitness",
     href: "/fitness",
     label: "Fitness & wellness",

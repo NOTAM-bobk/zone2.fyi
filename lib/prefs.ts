@@ -47,6 +47,7 @@ export const NAV_ITEM_IDS = [
   "brain",
   "automation",
   "planning",
+  "community",
 ] as const;
 
 export const preferencesSchema = z.object({

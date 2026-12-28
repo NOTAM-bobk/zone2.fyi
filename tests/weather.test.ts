@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fetchActivityWeather,
   fetchDayForecast,
   fetchHourlyForecast,
+  resetNwsFailureState,
   parseNwsDayForecast,
   parseNwsHourlyForecast,
   parseNwsHourlyWeather,
@@ -514,6 +515,10 @@ describe("NWS parsers", () => {
 describe("fetchActivityWeather", () => {
   const nowMs = Date.parse("2026-12-22T12:00:00Z");
 
+  beforeEach(() => {
+    resetNwsFailureState();
+  });
+
   it("loads recent activity weather from NWS observations", async () => {
     const { fetchImpl, calls } = mockFetch((url) => {
       if (url.pathname.startsWith("/points/")) {
@@ -869,7 +874,9 @@ describe("fetchActivityWeather", () => {
       ),
     ).rejects.toMatchObject({ code: "network", status: 502 });
 
-    const { fetchImpl, calls } = mockFetch(() => json({ error: true }, 503));
+    // With the NWS pause cleared, both providers are tried and both fail.
+    resetNwsFailureState();
+    const failing = mockFetch(() => json({ error: true }, 503));
     await expect(
       fetchActivityWeather(
         {
@@ -877,13 +884,83 @@ describe("fetchActivityWeather", () => {
           longitude: -73.7781,
           at: new Date(nowMs),
         },
-        { fetchImpl, nowMs },
+        { fetchImpl: failing.fetchImpl, nowMs },
       ),
     ).rejects.toMatchObject({ code: "upstream", status: 502 });
-    expect(calls.map((call) => call.url.origin)).toEqual([
+    expect(failing.calls.map((call) => call.url.origin)).toEqual([
       "https://api.weather.gov",
       "https://api.open-meteo.com",
     ]);
+  });
+
+  it("uses Open-Meteo directly while NWS is paused after a failure", async () => {
+    const unavailable = mockFetch((url) => {
+      if (url.hostname === "api.weather.gov") return json({}, 503);
+      return json(
+        openMeteoBody({
+          times: ["2026-12-22T10:00:00Z"],
+          temperatures: [7.4],
+        }),
+      );
+    });
+    const failing = await fetchActivityWeather(
+      {
+        latitude: 40.7128,
+        longitude: -74.006,
+        at: new Date("2026-12-22T10:05:00Z"),
+      },
+      { fetchImpl: unavailable.fetchImpl, nowMs },
+    );
+    expect(failing.ok).toBe(true);
+
+    const { fetchImpl, calls } = mockFetch((url) => {
+      if (url.hostname === "api.weather.gov") {
+        throw new Error("NWS should be skipped");
+      }
+      return json(
+        openMeteoBody({
+          times: ["2026-12-22T11:00:00Z"],
+          temperatures: [8.1],
+        }),
+      );
+    });
+    const result = await fetchActivityWeather(
+      {
+        latitude: 40.7128,
+        longitude: -74.006,
+        at: new Date("2026-12-22T11:05:00Z"),
+      },
+      { fetchImpl, nowMs },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.weather.source).toBe("open_meteo_forecast");
+    expect(result.weather.temperatureC).toBe(8.1);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url.origin).toBe("https://api.open-meteo.com");
+
+    // After the cooldown, NWS is tried again.
+    const later = mockFetch((url) => {
+      if (url.pathname.startsWith("/points/")) return json(nwsPointsBody());
+      if (url.pathname === "/stations/KNYC/observations") {
+        return json(nwsObservationBody());
+      }
+      if (url.pathname === "/gridpoints/OKX/33,42/stations") {
+        return json(nwsStationsBody(["KNYC"]));
+      }
+      return json({}, 404);
+    });
+    const retried = await fetchActivityWeather(
+      {
+        latitude: 40.7128,
+        longitude: -74.006,
+        at: new Date("2026-12-22T10:05:00Z"),
+      },
+      { fetchImpl: later.fetchImpl, nowMs: nowMs + 6 * 60 * 1_000 },
+    );
+    expect(retried.ok).toBe(true);
+    if (!retried.ok) return;
+    expect(retried.weather.source).toBe("nws_observation");
   });
 
   it("rejects invalid coordinates", async () => {
@@ -899,6 +976,10 @@ describe("fetchActivityWeather", () => {
 
 describe("fetchDayForecast", () => {
   const nowMs = Date.parse("2026-12-26T17:00:00Z");
+
+  beforeEach(() => {
+    resetNwsFailureState();
+  });
 
   it("loads a future day from the NWS daily forecast", async () => {
     const { fetchImpl, calls } = mockFetch((url) => {
@@ -1091,6 +1172,34 @@ describe("fetchDayForecast", () => {
       "https://api.weather.gov",
       "https://api.open-meteo.com",
     ]);
+  });
+
+  it("uses Open-Meteo directly while NWS is paused after a failure", async () => {
+    const unavailable = mockFetch((url) => {
+      if (url.hostname === "api.weather.gov") return json({}, 503);
+      return json(openMeteoDailyBody("2026-12-27"));
+    });
+    const failing = await fetchDayForecast(
+      { latitude: 40.7128, longitude: -74.006, date: "2026-12-27" },
+      { fetchImpl: unavailable.fetchImpl, nowMs },
+    );
+    expect(failing.ok).toBe(true);
+
+    const { fetchImpl, calls } = mockFetch((url) => {
+      if (url.hostname === "api.weather.gov") {
+        throw new Error("NWS should be skipped");
+      }
+      return json(openMeteoDailyBody("2026-12-27"));
+    });
+    const result = await fetchDayForecast(
+      { latitude: 40.7128, longitude: -74.006, date: "2026-12-27" },
+      { fetchImpl, nowMs },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.forecast.source).toBe("open-meteo");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url.origin).toBe("https://api.open-meteo.com");
   });
 
   it("rejects invalid dates and coordinates", async () => {
