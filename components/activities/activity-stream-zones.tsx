@@ -181,9 +181,9 @@ export function ActivityStreamZones({
               Stream zones
             </p>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
-              Create zones for any recorded stream, such as cadence, altitude,
-              or temperature, in Tools. Then time in zones shows on your
-              activities here.
+              Create zones for any recorded or derived stream, such as
+              gradient, climb rate, cadence, pace, or stride length, in Tools.
+              Then time in zones shows on your activities here.
             </p>
           </div>
         </div>

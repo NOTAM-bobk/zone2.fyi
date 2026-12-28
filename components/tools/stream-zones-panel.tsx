@@ -18,6 +18,8 @@ import {
   STREAM_ZONE_STREAMS,
   buildZonePrescription,
   defaultZoneName,
+  formatZoneAnchorValue,
+  parseZoneAnchorValue,
   zoneCount,
   zoneRangeLabel,
   type StreamZoneSet,
@@ -60,7 +62,7 @@ function draftFromSet(set: StreamZoneSet): Draft {
     name: set.name,
     stream: set.stream,
     sport: set.sport,
-    anchors: set.anchors.map(String),
+    anchors: set.anchors.map((value) => formatZoneAnchorValue(set.stream, value)),
     zoneNames: set.zoneNames.slice(0, zoneCount(set)),
   };
 }
@@ -73,19 +75,17 @@ function newDraft(): Draft {
     name: "",
     stream,
     sport: "all",
-    anchors: anchors.map(String),
+    anchors: anchors.map((value) => formatZoneAnchorValue(stream, value)),
     zoneNames: blankZoneNames(anchors.length + 1),
   };
 }
 
-/** Preview anchors parsed from draft strings; null when any row is not a number. */
+/** Preview anchors parsed from draft strings; null when any row is invalid. */
 function previewAnchors(draft: Draft): number[] | null {
   const values: number[] = [];
   for (const raw of draft.anchors) {
-    const trimmed = raw.trim();
-    if (!trimmed) return null;
-    const parsed = Number(trimmed.replace(",", "."));
-    if (!Number.isFinite(parsed)) return null;
+    const parsed = parseZoneAnchorValue(draft.stream, raw);
+    if (parsed === null) return null;
     values.push(parsed);
   }
   return values;
@@ -273,7 +273,7 @@ function SetCard({
             ? "Copied to the clipboard."
             : copied === "error"
               ? "Could not copy automatically. Select the target text and copy it."
-              : "Paste this target into a workout step, for example “20 min Z2 200–250 W”."}
+              : "Pick this zone in the workout builder: open Form mode, then choose Custom zone in the step target."}
         </p>
       </div>
     </li>
@@ -341,7 +341,7 @@ export function StreamZonesPanel() {
     setDraft({
       ...draft,
       stream,
-      anchors: anchors.map(String),
+      anchors: anchors.map((value) => formatZoneAnchorValue(stream, value)),
       zoneNames: blankZoneNames(anchors.length + 1),
     });
     setErrors({});
@@ -425,10 +425,11 @@ export function StreamZonesPanel() {
             Stream zones
           </h2>
           <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-            Make zones for any recorded stream, not only power, heart rate, and
-            pace. Pick the stream, then set your own anchor values. Saved zones
-            show time in zones on activities and give you targets for workout
-            steps.
+            Make zones for any recorded or derived stream: power, heart rate,
+            pace, speed, cadence, altitude, gradient, climb rate, step length,
+            distance, and temperature. Pick the stream, then set your own
+            anchor values. Saved zones show time in zones on activities, give
+            targets in the workout builder, and set plan targets on Planning.
           </p>
         </div>
         <Button
@@ -462,8 +463,9 @@ export function StreamZonesPanel() {
                 {draft.id === "new" ? "New zone set" : "Edit zone set"}
               </h3>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
-                Anchors mark the top of each zone, lowest first. Each anchor
-                adds one more zone on top of the open lowest zone.
+                {draft.stream === "pace"
+                  ? "Pace anchors run fastest first, for example 5:00, 5:30, 6:00. Zone 1 is the slowest band and the last zone is the fastest."
+                  : "Anchors mark the top of each zone, lowest first. Each anchor adds one more zone on top of the open lowest zone."}
               </p>
             </div>
             <Button
@@ -560,12 +562,16 @@ export function StreamZonesPanel() {
                     </span>
                     <input
                       type="text"
-                      inputMode="decimal"
+                      inputMode={
+                        draft.stream === "pace" ? "text" : "decimal"
+                      }
                       value={value}
                       onChange={(event) =>
                         updateAnchor(index, event.target.value)
                       }
-                      placeholder={`Anchor ${index + 1}`}
+                      placeholder={
+                        draft.stream === "pace" ? "5:30" : `Anchor ${index + 1}`
+                      }
                       autoComplete="off"
                       aria-invalid={errors.anchors ? true : undefined}
                       aria-describedby={
@@ -709,9 +715,10 @@ export function StreamZonesPanel() {
             No stream zones yet
           </h3>
           <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
-            Create a zone set for power, heart rate, speed, cadence, altitude,
-            or temperature. Use any anchor values you like, such as the
-            cadence bands or climb heights that matter to your training.
+            Create a zone set for power, heart rate, pace, gradient, cadence,
+            or any other recorded or derived stream. Use any anchor values you
+            like, such as cadence bands, grades, or climb rates that matter to
+            your training.
           </p>
           <Button className="mt-5" onClick={startCreate} disabled={draft !== null}>
             <Plus aria-hidden="true" className="size-4" strokeWidth={1.9} />

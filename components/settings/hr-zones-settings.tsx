@@ -91,7 +91,7 @@ export function HrZonesSettings({ enabled }: { enabled: boolean }) {
   return (
     <CollapsibleSection
       title="Heart rate zones"
-      description="Set heart-rate zones for each sport in beats per minute. Saved zones apply to that sport in the Zones tool and on activity zone charts."
+      description="Beats per minute, per sport."
     >
       <div className="px-5 py-5 sm:px-6">
         <div>

@@ -5,6 +5,13 @@ import {
   MIN_DATE_KEY,
 } from "@/lib/date-keys";
 import {
+  customZoneTargetLabel,
+  customZoneTargetSchema,
+  formatPaceSeconds,
+  parseCustomZoneTarget,
+  type CustomZoneTarget,
+} from "@/lib/stream-zones";
+import {
   displayDistanceToMeters,
   distanceUnitLabel,
   metersToDisplayDistance,
@@ -45,7 +52,8 @@ export type GarminWorkoutDuration =
 
 export type GarminWorkoutTarget =
   | { type: "heart_rate_zone"; zone: number }
-  | { type: "pace"; fastest: string; slowest: string };
+  | { type: "pace"; fastest: string; slowest: string }
+  | CustomZoneTarget;
 
 export type GarminWorkoutSimpleStepKind =
   | "warmup"
@@ -127,6 +135,7 @@ const targetSchema = z.discriminatedUnion("type", [
         .refine((value) => parsePace(value) !== null, "Use a pace like 4:45."),
     })
     .strict(),
+  customZoneTargetSchema,
 ]);
 
 const simpleStepSchema = z
@@ -144,6 +153,12 @@ const repeatStepSchema = z
     steps: z.array(simpleStepSchema).min(1).max(4),
   })
   .strict();
+
+/** Validated workout steps: 1 to 12 blocks, with up to 4 steps in a repeat. */
+export const workoutStepsSchema = z
+  .array(z.union([simpleStepSchema, repeatStepSchema]))
+  .min(1, "Add at least one step.")
+  .max(12, "Use 12 steps or fewer.");
 
 /** Validated workout plan sent to the Garmin MCP server. */
 export const workoutPlanSchema = z
@@ -167,10 +182,7 @@ export const workoutPlanSchema = z
         z.null(),
       ])
       .optional(),
-    steps: z
-      .array(z.union([simpleStepSchema, repeatStepSchema]))
-      .min(1, "Add at least one step.")
-      .max(12, "Use 12 steps or fewer."),
+    steps: workoutStepsSchema,
   })
   .strict()
   .superRefine((plan, ctx) => {
@@ -205,7 +217,7 @@ export const workoutPlanSchema = z
 /* -------------------------------------------------------------------------- */
 
 export type WorkoutIntervalMode = "time" | "distance";
-export type WorkoutTargetMode = "none" | "zone" | "pace";
+export type WorkoutTargetMode = "none" | "zone" | "pace" | "custom";
 
 export type WorkoutFormValues = {
   name: string;
@@ -219,6 +231,8 @@ export type WorkoutFormValues = {
   /** Optional pace target; replaces the zone when set. */
   warmupPaceFast: string;
   warmupPaceSlow: string;
+  /** Saved custom stream zone target for the warm-up; replaces zone and pace. */
+  warmupCustomTarget: string;
   repeats: string;
   intervalMode: WorkoutIntervalMode;
   intervalMinutes: string;
@@ -229,17 +243,28 @@ export type WorkoutFormValues = {
   /** Pace as min/km, like 4:30. */
   paceFast: string;
   paceSlow: string;
+  /** Saved custom stream zone target for the main set. */
+  intervalCustomTarget: string;
   recoveryMinutes: string;
   /** "0" means no target; "1" to "5" is a heart rate zone. */
   recoveryZone: string;
+  /** Saved custom stream zone target for recovery. */
+  recoveryCustomTarget: string;
   cooldownMinutes: string;
   cooldownZone: string;
   /** Optional pace target; replaces the zone when set. */
   cooldownPaceFast: string;
   cooldownPaceSlow: string;
+  /** Saved custom stream zone target for the cool-down; replaces zone and pace. */
+  cooldownCustomTarget: string;
   /** 0 = Sunday, 1 = Monday, ... 6 = Saturday. Empty adds one event. */
   repeatDays: number[];
   repeatWeeks: string;
+  /**
+   * Structured steps saved from the timeline editor. When set, a saved
+   * workout uses these steps instead of the classic form fields.
+   */
+  planSteps?: GarminWorkoutStep[];
 };
 
 export type WorkoutFormField =
@@ -249,17 +274,21 @@ export type WorkoutFormField =
   | "warmupMinutes"
   | "warmupPaceFast"
   | "warmupPaceSlow"
+  | "warmupCustomTarget"
   | "repeats"
   | "intervalMinutes"
   | "intervalDistance"
   | "intervalZone"
   | "paceFast"
   | "paceSlow"
+  | "intervalCustomTarget"
   | "recoveryMinutes"
   | "recoveryZone"
+  | "recoveryCustomTarget"
   | "cooldownMinutes"
   | "cooldownPaceFast"
   | "cooldownPaceSlow"
+  | "cooldownCustomTarget"
   | "repeatDays"
   | "repeatWeeks";
 
@@ -279,6 +308,7 @@ export function defaultWorkoutForm(): WorkoutFormValues {
     warmupZone: "0",
     warmupPaceFast: "",
     warmupPaceSlow: "",
+    warmupCustomTarget: "",
     repeats: "5",
     intervalMode: "distance",
     intervalMinutes: "5",
@@ -287,12 +317,15 @@ export function defaultWorkoutForm(): WorkoutFormValues {
     intervalZone: "3",
     paceFast: "4:30",
     paceSlow: "4:45",
+    intervalCustomTarget: "",
     recoveryMinutes: "2",
     recoveryZone: "0",
+    recoveryCustomTarget: "",
     cooldownMinutes: "10",
     cooldownZone: "0",
     cooldownPaceFast: "",
     cooldownPaceSlow: "",
+    cooldownCustomTarget: "",
     repeatDays: [],
     repeatWeeks: "4",
   };
@@ -348,6 +381,24 @@ function optionalPaceTarget(
   return undefined;
 }
 
+const INVALID_CUSTOM_TARGET =
+  "This custom zone target could not be read. Pick the zone again.";
+
+/** Read a custom zone target saved on the form, or record an error. */
+function customFormTarget(
+  raw: string,
+  field: WorkoutFormField,
+  errors: WorkoutFormErrors,
+): GarminWorkoutTarget | undefined {
+  if (!raw.trim()) return undefined;
+  const parsed = parseCustomZoneTarget(raw);
+  if (!parsed) {
+    errors[field] = INVALID_CUSTOM_TARGET;
+    return undefined;
+  }
+  return parsed;
+}
+
 /**
  * Validate the builder form and turn it into the workout plan sent to the
  * Garmin MCP server. Distances convert from display units to meters. Pace
@@ -389,14 +440,23 @@ export function buildGarminWorkoutPlan(
     if (warmup < 1 || warmup > 300) {
       errors.warmupMinutes = "Enter 1 to 300 minutes, or 0 to skip.";
     } else {
-      const paceTarget = optionalPaceTarget(
-        form.warmupPaceFast,
-        form.warmupPaceSlow,
-        "warmupPaceFast",
-        "warmupPaceSlow",
-        errors,
-      );
-      const target = paceTarget ?? zoneTarget(form.warmupZone);
+      let target: GarminWorkoutTarget | undefined;
+      if (form.warmupCustomTarget.trim()) {
+        target = customFormTarget(
+          form.warmupCustomTarget,
+          "warmupCustomTarget",
+          errors,
+        );
+      } else {
+        const paceTarget = optionalPaceTarget(
+          form.warmupPaceFast,
+          form.warmupPaceSlow,
+          "warmupPaceFast",
+          "warmupPaceSlow",
+          errors,
+        );
+        target = paceTarget ?? zoneTarget(form.warmupZone);
+      }
       steps.push({
         kind: "warmup",
         duration: { type: "time", seconds: Math.round(warmup * 60) },
@@ -453,7 +513,17 @@ export function buildGarminWorkoutPlan(
   }
 
   let intervalTarget: GarminWorkoutTarget | undefined;
-  if (form.intervalTarget === "zone") {
+  if (form.intervalTarget === "custom") {
+    if (!form.intervalCustomTarget.trim()) {
+      errors.intervalCustomTarget = "Choose a custom zone target.";
+    } else {
+      intervalTarget = customFormTarget(
+        form.intervalCustomTarget,
+        "intervalCustomTarget",
+        errors,
+      );
+    }
+  } else if (form.intervalTarget === "zone") {
     const zone = Number(form.intervalZone);
     if (!Number.isInteger(zone) || zone < 1 || zone > 5) {
       errors.intervalZone = "Choose a heart rate zone from 1 to 5.";
@@ -489,13 +559,21 @@ export function buildGarminWorkoutPlan(
       recoveryStep = { kind: "recovery", duration: { type: "lap_button" } };
     } else {
       let recoveryTarget: GarminWorkoutTarget | undefined;
-      const recoveryZone = form.recoveryZone.trim();
-      if (recoveryZone && recoveryZone !== "0") {
-        const zone = Number(recoveryZone);
-        if (!Number.isInteger(zone) || zone < 1 || zone > 5) {
-          errors.recoveryZone = "Choose a heart rate zone from 1 to 5.";
-        } else {
-          recoveryTarget = { type: "heart_rate_zone", zone };
+      if (form.recoveryCustomTarget.trim()) {
+        recoveryTarget = customFormTarget(
+          form.recoveryCustomTarget,
+          "recoveryCustomTarget",
+          errors,
+        );
+      } else {
+        const recoveryZone = form.recoveryZone.trim();
+        if (recoveryZone && recoveryZone !== "0") {
+          const zone = Number(recoveryZone);
+          if (!Number.isInteger(zone) || zone < 1 || zone > 5) {
+            errors.recoveryZone = "Choose a heart rate zone from 1 to 5.";
+          } else {
+            recoveryTarget = { type: "heart_rate_zone", zone };
+          }
         }
       }
       recoveryStep = {
@@ -515,14 +593,23 @@ export function buildGarminWorkoutPlan(
     if (cooldown < 1 || cooldown > 300) {
       errors.cooldownMinutes = "Enter 1 to 300 minutes, or 0 to skip.";
     } else {
-      const paceTarget = optionalPaceTarget(
-        form.cooldownPaceFast,
-        form.cooldownPaceSlow,
-        "cooldownPaceFast",
-        "cooldownPaceSlow",
-        errors,
-      );
-      const target = paceTarget ?? zoneTarget(form.cooldownZone);
+      let target: GarminWorkoutTarget | undefined;
+      if (form.cooldownCustomTarget.trim()) {
+        target = customFormTarget(
+          form.cooldownCustomTarget,
+          "cooldownCustomTarget",
+          errors,
+        );
+      } else {
+        const paceTarget = optionalPaceTarget(
+          form.cooldownPaceFast,
+          form.cooldownPaceSlow,
+          "cooldownPaceFast",
+          "cooldownPaceSlow",
+          errors,
+        );
+        target = paceTarget ?? zoneTarget(form.cooldownZone);
+      }
       cooldownStep = {
         kind: "cooldown",
         duration: { type: "time", seconds: Math.round(cooldown * 60) },
@@ -577,7 +664,7 @@ export function buildGarminWorkoutPlan(
 /* Readable preview                                                           */
 /* -------------------------------------------------------------------------- */
 
-const STEP_LABELS: Record<GarminWorkoutSimpleStepKind, string> = {
+export const WORKOUT_STEP_LABELS: Record<GarminWorkoutSimpleStepKind, string> = {
   warmup: "Warm up",
   interval: "Interval",
   recovery: "Recovery",
@@ -600,7 +687,7 @@ function formatMeters(meters: number, unitSystem: UnitSystem): string {
   return `${rounded} ${distanceUnitLabel(unitSystem)}`;
 }
 
-function describeDuration(
+export function describeWorkoutStepDuration(
   duration: GarminWorkoutDuration,
   unitSystem: UnitSystem,
 ): string {
@@ -611,10 +698,14 @@ function describeDuration(
   return "Lap button";
 }
 
-function describeTarget(target?: GarminWorkoutTarget): string | null {
+export function describeWorkoutTarget(
+  target: GarminWorkoutTarget | undefined,
+  unitSystem: UnitSystem = "metric",
+): string | null {
   if (!target) return null;
   if (target.type === "heart_rate_zone") return `Z${target.zone}`;
-  return `${target.fastest}–${target.slowest} /km`;
+  if (target.type === "pace") return `${target.fastest}–${target.slowest} /km`;
+  return customZoneTargetLabel(target, unitSystem);
 }
 
 /** Short lines for the builder preview, like "5 × (1 km · 4:30–4:45 /km + 2 min)". */
@@ -627,8 +718,8 @@ export function describeWorkoutPlan(
     if (step.kind === "repeat") {
       const inner = step.steps
         .map((item) => {
-          const parts = [describeDuration(item.duration, unitSystem)];
-          const target = describeTarget(item.target);
+          const parts = [describeWorkoutStepDuration(item.duration, unitSystem)];
+          const target = describeWorkoutTarget(item.target, unitSystem);
           if (target) parts.push(target);
           return parts.join(" · ");
         })
@@ -636,10 +727,10 @@ export function describeWorkoutPlan(
       lines.push(`${step.times} × (${inner})`);
     } else {
       const parts = [
-        STEP_LABELS[step.kind],
-        describeDuration(step.duration, unitSystem),
+        WORKOUT_STEP_LABELS[step.kind],
+        describeWorkoutStepDuration(step.duration, unitSystem),
       ];
-      const target = describeTarget(step.target);
+      const target = describeWorkoutTarget(step.target, unitSystem);
       if (target) parts.push(target);
       lines.push(parts.join(" · "));
     }
@@ -681,6 +772,80 @@ function pickKey(
 }
 
 /**
+ * Garmin watches accept heart-rate zones and pace ranges only. Custom heart
+ * rate zones map to the closest heart-rate zone; custom pace bands become a
+ * pace range; other custom streams go into the description as text.
+ */
+function customTargetForGarmin(
+  target: CustomZoneTarget,
+): GarminWorkoutTarget | undefined {
+  if (target.stream === "heartrate") {
+    const count = Math.max(1, target.zoneCount);
+    const scaled = Math.round(((target.zoneIndex + 0.5) / count) * 5);
+    return {
+      type: "heart_rate_zone",
+      zone: Math.max(1, Math.min(5, scaled)),
+    };
+  }
+  if (target.stream === "pace") {
+    const fastestSeconds = target.min ?? target.max;
+    const slowestSeconds = target.max ?? target.min;
+    if (fastestSeconds !== null && slowestSeconds !== null) {
+      const fastest = formatPaceSeconds(fastestSeconds);
+      const slowest = formatPaceSeconds(slowestSeconds);
+      if (parsePace(fastest) !== null && parsePace(slowest) !== null) {
+        return { type: "pace", fastest, slowest };
+      }
+    }
+  }
+  return undefined;
+}
+
+function garminSimpleStep(
+  step: GarminWorkoutSimpleStep,
+): GarminWorkoutSimpleStep {
+  const { target: originalTarget, ...rest } = step;
+  if (!originalTarget) return rest;
+  const target =
+    originalTarget.type === "custom_zone"
+      ? customTargetForGarmin(originalTarget)
+      : originalTarget;
+  return target ? { ...rest, target } : rest;
+}
+
+function garminPlanSteps(
+  steps: readonly GarminWorkoutStep[],
+): GarminWorkoutStep[] {
+  return steps.map((step) =>
+    step.kind === "repeat"
+      ? {
+          kind: "repeat" as const,
+          times: step.times,
+          steps: step.steps.map(garminSimpleStep),
+        }
+      : garminSimpleStep(step),
+  );
+}
+
+function collectCustomTargets(
+  steps: readonly GarminWorkoutStep[],
+): CustomZoneTarget[] {
+  const seen = new Set<string>();
+  const result: CustomZoneTarget[] = [];
+  for (const step of steps) {
+    const items = step.kind === "repeat" ? step.steps : [step];
+    for (const item of items) {
+      if (item.target?.type !== "custom_zone") continue;
+      const label = customZoneTargetLabel(item.target);
+      if (seen.has(label)) continue;
+      seen.add(label);
+      result.push(item.target);
+    }
+  }
+  return result;
+}
+
+/**
  * Build create-workout arguments for the server's input schema. The Garmin
  * Community MCP spec uses name, sport, steps, and schedule_date. Other
  * servers that use the same workout spec get their property names matched.
@@ -704,10 +869,27 @@ export function buildCreateWorkoutToolArgs(
   const args: Record<string, unknown> = {
     [nameKey]: plan.name,
     [sportKey]: plan.sport,
-    [stepsKey]: plan.steps,
+    [stepsKey]: garminPlanSteps(plan.steps),
   };
-  if (plan.description && (!properties || "description" in properties)) {
-    args.description = plan.description;
+  const customTargets = collectCustomTargets(plan.steps);
+  const targetsLine =
+    customTargets.length > 0
+      ? `Targets: ${customTargets
+          .map((target) => customZoneTargetLabel(target))
+          .join("; ")}`.slice(0, 500)
+      : null;
+  // Keep the Targets line whole: it is the only target for streams Garmin
+  // cannot express as a step target. Trim the notes instead.
+  const notesLimit = targetsLine
+    ? Math.max(0, 500 - targetsLine.length - 1)
+    : 500;
+  const notes = plan.description?.trim().slice(0, notesLimit) ?? "";
+  const description = [notes || null, targetsLine]
+    .filter((part): part is string => Boolean(part))
+    .join("\n")
+    .slice(0, 500);
+  if (description && (!properties || "description" in properties)) {
+    args.description = description;
   }
   let scheduleIncluded = false;
   if (plan.scheduleDate) {

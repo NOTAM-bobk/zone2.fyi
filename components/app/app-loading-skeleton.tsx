@@ -313,7 +313,7 @@ const SETTINGS_GROUPS = [
   { rows: 3, controls: ["w-16", "w-20", "w-24"] },
 ] as const;
 
-const SETTINGS_NAV_GROUPS = [3, 4, 3] as const;
+const SETTINGS_NAV_GROUPS = [3, 2, 3, 4, 3] as const;
 
 function SettingsSkeleton() {
   return (

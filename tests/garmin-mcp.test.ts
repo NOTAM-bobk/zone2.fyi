@@ -22,6 +22,10 @@ import {
 } from "@/lib/garmin-mcp/tools";
 import { validateGarminMcpConnection } from "@/lib/garmin-mcp/validate";
 import {
+  customZoneTargetFromSet,
+  serializeCustomZoneTarget,
+} from "@/lib/stream-zones";
+import {
   buildCreateWorkoutToolArgs,
   buildGarminWorkoutPlan,
   buildScheduleWorkoutToolArgs,
@@ -556,6 +560,144 @@ describe("Workout spec", () => {
     );
     expect(longNotes.ok).toBe(false);
     if (!longNotes.ok) expect(longNotes.errors.description).toBeTruthy();
+  });
+
+  it("builds custom zone targets, validates them, and maps them for Garmin", () => {
+    const hrTarget = customZoneTargetFromSet(
+      {
+        id: "sz-hr",
+        name: "Run HR",
+        stream: "heartrate",
+        anchors: [120, 140, 155, 170],
+        zoneNames: ["Easy", "Aerobic", "Steady", "Threshold", "Max"],
+      },
+      1,
+    );
+    const wattsTarget = customZoneTargetFromSet(
+      {
+        id: "sz-w",
+        name: "Bike power",
+        stream: "watts",
+        anchors: [150, 200, 250],
+        zoneNames: ["Zone 1", "Zone 2", "Tempo", "Threshold"],
+      },
+      2,
+    );
+    const paceTarget = customZoneTargetFromSet(
+      {
+        id: "sz-p",
+        name: "Run pace",
+        stream: "pace",
+        anchors: [300, 330, 360, 390],
+        zoneNames: ["Easy", "Long", "Steady", "Tempo", "Fast"],
+      },
+      3,
+    );
+    const cadenceTarget = customZoneTargetFromSet(
+      {
+        id: "sz-c",
+        name: "Cadence",
+        stream: "cadence",
+        anchors: [80, 90, 100],
+        zoneNames: [],
+      },
+      2,
+    );
+    const built = buildGarminWorkoutPlan(
+      {
+        ...defaultWorkoutForm(),
+        name: "Custom zones",
+        description: "Use my zones.",
+        warmupCustomTarget: serializeCustomZoneTarget(hrTarget),
+        repeats: "3",
+        intervalTarget: "custom",
+        intervalCustomTarget: serializeCustomZoneTarget(wattsTarget),
+        recoveryCustomTarget: serializeCustomZoneTarget(cadenceTarget),
+        cooldownCustomTarget: serializeCustomZoneTarget(paceTarget),
+      },
+      "metric",
+    );
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    expect(workoutPlanSchema.safeParse(built.plan).success).toBe(true);
+    expect(built.plan.steps[0]).toMatchObject({
+      kind: "warmup",
+      target: { type: "custom_zone", zoneIndex: 1, setName: "Run HR" },
+    });
+    const repeat = built.plan.steps.find((step) => step.kind === "repeat");
+    expect(repeat).toMatchObject({
+      kind: "repeat",
+      steps: [
+        { kind: "interval", target: { type: "custom_zone", stream: "watts" } },
+        { kind: "recovery", target: { type: "custom_zone", stream: "cadence" } },
+      ],
+    });
+    expect(describeWorkoutPlan(built.plan, "metric")).toEqual([
+      "Warm up · 10 min · Z2 120–140 bpm",
+      "3 × (1 km · Z3 200–250 W + 2 min · Z3 90–100 rpm)",
+      "Cool down · 10 min · Z4 5:00–5:30 min/km",
+    ]);
+
+    const toolWithDescription = tool("create_workout", {
+      inputSchema: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          sport: { type: "string" },
+          steps: { type: "array" },
+          description: { type: "string" },
+        },
+        required: ["name", "sport", "steps"],
+      },
+    });
+    const args = buildCreateWorkoutToolArgs(built.plan, toolWithDescription);
+    const steps = args.args.steps as Array<Record<string, unknown>>;
+    expect(steps[0]?.target).toEqual({ type: "heart_rate_zone", zone: 2 });
+    const garminRepeat = steps[1] as {
+      steps: Array<Record<string, unknown>>;
+    };
+    expect(garminRepeat.steps[0]?.target).toBeUndefined();
+    expect(garminRepeat.steps[1]?.target).toBeUndefined();
+    expect(steps[2]?.target).toEqual({
+      type: "pace",
+      fastest: "5:00",
+      slowest: "5:30",
+    });
+    expect(String(args.args.description)).toContain("Use my zones.");
+    expect(String(args.args.description)).toContain(
+      "Targets: Z2 120–140 bpm; Z3 200–250 W; Z3 90–100 rpm; Z4 5:00–5:30 min/km",
+    );
+
+    const longNotes = buildCreateWorkoutToolArgs(
+      { ...built.plan, description: "x".repeat(500) },
+      toolWithDescription,
+    );
+    expect(String(longNotes.args.description).length).toBeLessThanOrEqual(500);
+    expect(String(longNotes.args.description)).toContain(
+      "Targets: Z2 120–140 bpm; Z3 200–250 W; Z3 90–100 rpm; Z4 5:00–5:30 min/km",
+    );
+
+    const empty = buildGarminWorkoutPlan(
+      { ...defaultWorkoutForm(), name: "Missing", intervalTarget: "custom" },
+      "metric",
+    );
+    expect(empty.ok).toBe(false);
+    if (!empty.ok) {
+      expect(empty.errors.intervalCustomTarget).toBe(
+        "Choose a custom zone target.",
+      );
+    }
+
+    const broken = buildGarminWorkoutPlan(
+      { ...defaultWorkoutForm(), name: "Broken", warmupCustomTarget: "{oops" },
+      "metric",
+    );
+    expect(broken.ok).toBe(false);
+    if (!broken.ok) {
+      expect(broken.errors.warmupCustomTarget).toBe(
+        "This custom zone target could not be read. Pick the zone again.",
+      );
+    }
   });
 
   it("matches create and schedule tool schemas", () => {

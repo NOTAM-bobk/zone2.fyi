@@ -4,9 +4,10 @@ import { activityDetailMetricSummary, activityFileMetricSummary } from "@/lib/ac
 import { isValidActivityId } from "@/lib/activity-id";
 import { buildDemoProxyPayload, demoTodayKey } from "@/lib/demo/data";
 import { buildGarminProxyPayload } from "@/lib/garmin/proxy";
-import { REQUESTED_ACTIVITY_STREAM_TYPES, resolveProxyTarget } from "@/lib/intervals/proxy-policy";
+import { resolveProxyTarget } from "@/lib/intervals/proxy-policy";
 import { toPublicActivityDetail, toPublicActivityStreams } from "@/lib/intervals/sanitize";
 import { intervalsGet } from "@/lib/intervals/server";
+import { fetchIntervalsActivityStreams } from "@/lib/intervals/streams";
 import type { ActivityDetail, ActivityStreams } from "@/lib/intervals/types";
 import type { SessionPayload } from "@/lib/session";
 import type { MetricSourceKind } from "@/lib/activity-metrics/store";
@@ -166,9 +167,7 @@ async function loadActivitySource(
     const path = `/activity/${encodeURIComponent(activityId)}`;
     const [rawDetail, rawStreams] = await Promise.all([
       intervalsGet(path, session.apiKey),
-      intervalsGet(`${path}/streams.json`, session.apiKey, {
-        query: { types: REQUESTED_ACTIVITY_STREAM_TYPES.join(",") },
-      }),
+      fetchIntervalsActivityStreams(`${path}/streams.json`, session.apiKey),
     ]);
     const streams = toPublicActivityStreams(rawStreams);
     if (!streams) {

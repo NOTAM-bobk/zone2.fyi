@@ -14,6 +14,7 @@ import {
   PlanningField,
 } from "@/components/planning/planning-field";
 import { PlanningStep } from "@/components/planning/planning-step";
+import { WorkoutTimelineEditor } from "@/components/planning/workout-timeline";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
@@ -23,6 +24,7 @@ import {
 } from "@/components/ui/segmented-control";
 import { inputClassName } from "@/components/ui/secret-input";
 import { useEventMutations } from "@/hooks/use-planning";
+import { useStreamZones } from "@/hooks/use-stream-zones";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import { formatDayShort } from "@/lib/calendar-format";
@@ -42,7 +44,19 @@ import {
   type WorkoutTargetMode,
 } from "@/lib/garmin-mcp/workout-spec";
 import type { ProviderStatus } from "@/lib/providers";
-import { distanceUnitLabel } from "@/lib/units";
+import {
+  STREAM_ZONE_META,
+  customZoneTargetFromSet,
+  customZoneTargetLabel,
+  parseCustomZoneTarget,
+  serializeCustomZoneTarget,
+  zoneCount,
+  zoneRangeLabel,
+  zoneSetMatchesSport,
+  type StreamZoneSet,
+  type StreamZoneSport,
+} from "@/lib/stream-zones";
+import { distanceUnitLabel, type UnitSystem } from "@/lib/units";
 import {
   WORKOUT_REPEAT_WEEKDAY_OPTIONS,
   buildIntervalsWorkoutText,
@@ -56,6 +70,14 @@ import {
   workoutPlanToForm,
   type WorkoutTextLineError,
 } from "@/lib/workout-text";
+import {
+  buildTimelineWorkoutPlan,
+  initialTimelineBlocks,
+  timelineBlocksFromForm,
+  timelineBlocksFromSteps,
+  timelineWorkoutSteps,
+  type TimelineBlock,
+} from "@/lib/workout-timeline";
 import { cn } from "@/lib/utils";
 
 /**
@@ -63,7 +85,7 @@ import { cn } from "@/lib/utils";
  * up, main set, cool down, with a live preview beside the form.
  */
 type PlanTarget = "calendar" | "garmin";
-type BuildMode = "form" | "text";
+type BuildMode = "timeline" | "form" | "text";
 
 type BuiltPreview =
   | {
@@ -81,6 +103,7 @@ type BuiltPreview =
     };
 
 const BUILD_MODE_OPTIONS: readonly SegmentedOption<BuildMode>[] = [
+  { value: "timeline", label: "Timeline" },
   { value: "form", label: "Form" },
   { value: "text", label: "Text" },
 ];
@@ -95,11 +118,16 @@ const INTERVAL_MODE_OPTIONS: readonly SegmentedOption<WorkoutIntervalMode>[] = [
   { value: "distance", label: "Distance" },
 ];
 
-const TARGET_OPTIONS: readonly SegmentedOption<WorkoutTargetMode>[] = [
+const TARGET_MODE_OPTIONS: readonly SegmentedOption<WorkoutTargetMode>[] = [
   { value: "none", label: "None" },
   { value: "zone", label: "Heart rate" },
   { value: "pace", label: "Pace" },
 ];
+
+const CUSTOM_TARGET_OPTION: SegmentedOption<WorkoutTargetMode> = {
+  value: "custom",
+  label: "Custom zone",
+};
 
 const ZONE_OPTIONS: readonly { value: string; label: string }[] = [
   { value: "1", label: "Z1" },
@@ -121,6 +149,170 @@ const FORM_FIELDS = [
   "warmupMinutes",
   "warmupPaceFast",
   "warmupPaceSlow",
+  "warmupCustomTarget",
+  "repeats",
+  "intervalMinutes",
+  "intervalDistance",
+  "intervalZone",
+  "paceFast",
+  "paceSlow",
+  "intervalCustomTarget",
+  "recoveryMinutes",
+  "recoveryZone",
+  "recoveryCustomTarget",
+  "cooldownMinutes",
+  "cooldownPaceFast",
+  "cooldownPaceSlow",
+  "cooldownCustomTarget",
+  "repeatDays",
+  "repeatWeeks",
+] as const satisfies readonly WorkoutFormField[];
+
+const WORKOUT_ZONE_SPORTS: Record<
+  GarminWorkoutSport,
+  Exclude<StreamZoneSport, "all">
+> = {
+  running: "run",
+  cycling: "ride",
+  swimming: "swim",
+  other: "other",
+};
+
+function workoutZoneSport(sport: GarminWorkoutSport): Exclude<StreamZoneSport, "all"> {
+  return WORKOUT_ZONE_SPORTS[sport] ?? "other";
+}
+
+/** Custom target select and zone select for one workout step. */
+function CustomZoneTargetField({
+  name,
+  label,
+  emptyLabel,
+  hint,
+  sets,
+  value,
+  onChange,
+  initialZoneIndex,
+  error,
+  errorId,
+  disabled,
+  unitSystem,
+  optional = true,
+  onClear,
+}: {
+  name: string;
+  label: string;
+  emptyLabel: string;
+  hint?: string;
+  sets: readonly StreamZoneSet[];
+  value: string;
+  onChange: (next: string) => void;
+  initialZoneIndex: number;
+  error?: string;
+  errorId: string;
+  disabled: boolean;
+  unitSystem: UnitSystem;
+  optional?: boolean;
+  onClear?: () => void;
+}) {
+  const target = parseCustomZoneTarget(value);
+  const selectedSet = target
+    ? (sets.find((set) => set.id === target.setId) ?? null)
+    : null;
+  const selectedSetId = selectedSet ? selectedSet.id : (target?.setId ?? "");
+  const knownSet = target
+    ? sets.some((set) => set.id === target.setId)
+    : true;
+
+  return (
+    <>
+      <PlanningField
+        label={label}
+        htmlFor={`workout-${name}`}
+        error={error}
+        errorId={errorId}
+        hint={hint}
+        optional={optional}
+      >
+        <select
+          id={`workout-${name}`}
+          name={name}
+          value={selectedSetId}
+          onChange={(event) => {
+            const nextId = event.target.value;
+            if (!nextId) {
+              if (onClear) onClear();
+              else onChange("");
+              return;
+            }
+            const set = sets.find((item) => item.id === nextId);
+            if (!set) return;
+            const index = Math.min(initialZoneIndex, zoneCount(set) - 1);
+            onChange(
+              serializeCustomZoneTarget(customZoneTargetFromSet(set, index)),
+            );
+          }}
+          disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          className={inputClassName(Boolean(error))}
+        >
+          <option value="">{emptyLabel}</option>
+          {!knownSet && target ? (
+            <option value={target.setId}>
+              {target.setName} (not saved on this device)
+            </option>
+          ) : null}
+          {sets.map((set) => (
+            <option key={set.id} value={set.id}>
+              {set.name} · {STREAM_ZONE_META[set.stream].label} (
+              {STREAM_ZONE_META[set.stream].unit})
+            </option>
+          ))}
+        </select>
+      </PlanningField>
+      {target ? (
+        <PlanningField
+          label="Zone"
+          htmlFor={`workout-${name}-zone`}
+          hint={selectedSet ? undefined : "The saved target is kept if its zone set is deleted."}
+        >
+          {selectedSet ? (
+            <select
+              id={`workout-${name}-zone`}
+              value={String(target.zoneIndex)}
+              onChange={(event) => {
+                const index = Number(event.target.value);
+                onChange(
+                  serializeCustomZoneTarget(
+                    customZoneTargetFromSet(selectedSet, index),
+                  ),
+                );
+              }}
+              disabled={disabled}
+              className={inputClassName(false)}
+            >
+              {Array.from({ length: zoneCount(selectedSet) }, (_, index) => (
+                <option key={index} value={index}>
+                  {selectedSet.zoneNames[index]?.trim() || `Zone ${index + 1}`}{" "}
+                  · {zoneRangeLabel(selectedSet, index, unitSystem)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="tnum flex h-10 items-center rounded-xl border border-outline bg-surface-muted px-3 text-sm text-on-surface">
+              {customZoneTargetLabel(target, unitSystem)}
+            </div>
+          )}
+        </PlanningField>
+      ) : null}
+    </>
+  );
+}
+
+const CLASSIC_STEP_FIELD_SET: ReadonlySet<string> = new Set([
+  "warmupMinutes",
+  "warmupPaceFast",
+  "warmupPaceSlow",
   "repeats",
   "intervalMinutes",
   "intervalDistance",
@@ -132,12 +324,14 @@ const FORM_FIELDS = [
   "cooldownMinutes",
   "cooldownPaceFast",
   "cooldownPaceSlow",
-  "repeatDays",
-  "repeatWeeks",
-] as const satisfies readonly WorkoutFormField[];
+]);
 
 function isWorkoutFormField(value: string): value is WorkoutFormField {
   return (FORM_FIELDS as readonly string[]).includes(value);
+}
+
+function isClassicStepField(value: string): boolean {
+  return CLASSIC_STEP_FIELD_SET.has(value);
 }
 
 type ResultMessage = { tone: "success" | "error"; message: string };
@@ -146,6 +340,21 @@ export type WorkoutBuilderLoadRequest = {
   form: WorkoutFormValues;
   token: number;
 };
+
+function builderFormFromLoad(
+  loadedWorkout: WorkoutBuilderLoadRequest | null,
+): WorkoutFormValues {
+  if (!loadedWorkout) return defaultWorkoutForm();
+  const form: WorkoutFormValues = {
+    ...defaultWorkoutForm(),
+    ...loadedWorkout.form,
+    scheduleDate: "",
+    repeatDays: [],
+    repeatWeeks: "4",
+  };
+  delete form.planSteps;
+  return form;
+}
 
 export function WorkoutBuilder({
   providers,
@@ -187,16 +396,13 @@ export function WorkoutBuilder({
       : defaultTarget;
 
   const [form, setForm] = useState<WorkoutFormValues>(() =>
-    loadedWorkout
-      ? {
-          ...defaultWorkoutForm(),
-          ...loadedWorkout.form,
-          scheduleDate: "",
-          repeatDays: [],
-          repeatWeeks: "4",
-        }
-      : defaultWorkoutForm(),
+    builderFormFromLoad(loadedWorkout),
   );
+  const [blocks, setBlocks] = useState<TimelineBlock[]>(() =>
+    initialTimelineBlocks(loadedWorkout?.form ?? form, unitSystem),
+  );
+  const [formEdited, setFormEdited] = useState(false);
+  const [formNotice, setFormNotice] = useState<string | null>(null);
   const [errors, setErrors] = useState<WorkoutFormErrors>({});
   const [result, setResult] = useState<ResultMessage | null>(() =>
     loadedWorkout
@@ -208,11 +414,45 @@ export function WorkoutBuilder({
   );
   const [lastPlan, setLastPlan] = useState<GarminWorkoutPlan | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-  const [buildMode, setBuildMode] = useState<BuildMode>("form");
+  const [buildMode, setBuildMode] = useState<BuildMode>("timeline");
   const [workoutText, setWorkoutText] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
+  const { sets: zoneSets, loaded: zoneSetsLoaded } = useStreamZones();
+  const workoutZone = workoutZoneSport(form.sport);
+  const eligibleZoneSets = useMemo(
+    () => zoneSets.filter((set) => zoneSetMatchesSport(set, workoutZone)),
+    [zoneSets, workoutZone],
+  );
+  const targetModeOptions = useMemo<
+    readonly SegmentedOption<WorkoutTargetMode>[]
+  >(
+    () =>
+      eligibleZoneSets.length > 0 || form.intervalTarget === "custom"
+        ? [...TARGET_MODE_OPTIONS, CUSTOM_TARGET_OPTION]
+        : TARGET_MODE_OPTIONS,
+    [eligibleZoneSets.length, form.intervalTarget],
+  );
+  const hasZoneSetsForSport = eligibleZoneSets.length > 0;
 
   const preview = useMemo<BuiltPreview>(() => {
+    if (buildMode === "timeline") {
+      const built = buildTimelineWorkoutPlan(form, blocks);
+      if (built.ok) {
+        return {
+          ok: true,
+          plan: built.plan,
+          errors: {},
+          lineErrors: [],
+          planErrors: [],
+        };
+      }
+      return {
+        ok: false,
+        errors: built.errors,
+        lineErrors: [],
+        planErrors: built.stepErrors,
+      };
+    }
     if (buildMode === "text") {
       const result = buildWorkoutPlanFromText(form, workoutText);
       if (result.ok) {
@@ -242,8 +482,10 @@ export function WorkoutBuilder({
       lineErrors: [],
       planErrors: [],
     };
-  }, [buildMode, form, unitSystem, workoutText]);
+  }, [blocks, buildMode, form, unitSystem, workoutText]);
   const shownPlan = preview.ok ? preview.plan : lastPlan;
+  const timelineErrors =
+    buildMode === "timeline" && !preview.ok ? preview.planErrors : [];
   const showTextErrors = buildMode === "text" && workoutText.trim().length > 0;
   const textLineErrors =
     showTextErrors && !preview.ok ? preview.lineErrors : [];
@@ -268,6 +510,13 @@ export function WorkoutBuilder({
     clears: readonly WorkoutFormField[] = [],
   ) {
     setForm((previous) => ({ ...previous, [field]: value }));
+    if (
+      buildMode === "form" &&
+      typeof field === "string" &&
+      isClassicStepField(field)
+    ) {
+      setFormEdited(true);
+    }
     const keys = isWorkoutFormField(field) ? [...clears, field] : [...clears];
     setErrors((previous) => {
       let changed = false;
@@ -280,6 +529,65 @@ export function WorkoutBuilder({
       }
       return changed ? next : previous;
     });
+    setResult(null);
+    setLastPlan(null);
+  }
+
+  function handleIntervalTargetChange(value: WorkoutTargetMode) {
+    updateField("intervalTarget", value, [
+      "intervalZone",
+      "paceFast",
+      "paceSlow",
+      "intervalCustomTarget",
+    ]);
+    if (value !== "custom") return;
+    setForm((previous) => {
+      const existing = parseCustomZoneTarget(previous.intervalCustomTarget);
+      if (
+        existing &&
+        eligibleZoneSets.some((set) => set.id === existing.setId)
+      ) {
+        return previous;
+      }
+      const set = eligibleZoneSets[0];
+      if (!set) return previous;
+      const index = Math.min(2, zoneCount(set) - 1);
+      return {
+        ...previous,
+        intervalCustomTarget: serializeCustomZoneTarget(
+          customZoneTargetFromSet(set, index),
+        ),
+      };
+    });
+  }
+
+  function handleSportChange(nextSport: GarminWorkoutSport) {
+    const nextZoneSport = workoutZoneSport(nextSport);
+    const allowed = new Set(
+      zoneSets
+        .filter((set) => zoneSetMatchesSport(set, nextZoneSport))
+        .map((set) => set.id),
+    );
+    const keep = (raw: string) => {
+      const target = parseCustomZoneTarget(raw);
+      return target && allowed.has(target.setId) ? raw : "";
+    };
+    setForm((previous) => {
+      const intervalCustom = keep(previous.intervalCustomTarget);
+      return {
+        ...previous,
+        sport: nextSport,
+        warmupCustomTarget: keep(previous.warmupCustomTarget),
+        intervalCustomTarget: intervalCustom,
+        recoveryCustomTarget: keep(previous.recoveryCustomTarget),
+        cooldownCustomTarget: keep(previous.cooldownCustomTarget),
+        intervalTarget:
+          previous.intervalTarget === "custom" && !intervalCustom
+            ? "none"
+            : previous.intervalTarget,
+      };
+    });
+    setErrors({});
     setResult(null);
     setLastPlan(null);
   }
@@ -310,22 +618,99 @@ export function WorkoutBuilder({
     }
   }
 
-  function handleBuildModeChange(mode: BuildMode) {
-    setBuildMode(mode);
+  function handleBuildModeChange(next: BuildMode) {
+    if (next === buildMode) return;
+
+    if (next === "timeline") {
+      if (buildMode === "form" && formEdited) {
+        const converted = timelineBlocksFromForm(form, unitSystem);
+        if (!converted.ok) {
+          setErrors(converted.errors);
+          const firstField = FORM_FIELDS.find(
+            (field) => converted.errors[field],
+          );
+          if (firstField) focusField(firstField);
+          return;
+        }
+        setBlocks(converted.blocks);
+      } else if (buildMode === "text" && workoutText.trim().length > 0) {
+        const parsedText = buildWorkoutPlanFromText(
+          { ...form, name: "Workout", scheduleDate: "", description: "" },
+          workoutText,
+        );
+        if (!parsedText.ok) return;
+        setBlocks(timelineBlocksFromSteps(parsedText.plan.steps));
+      }
+      setFormEdited(false);
+      setFormNotice(null);
+    } else if (next === "form" && buildMode === "timeline") {
+      const plan: GarminWorkoutPlan = preview.ok
+        ? preview.plan
+        : {
+            name: form.name.trim() || "Workout",
+            sport: form.sport,
+            ...(form.description.trim()
+              ? { description: form.description.trim() }
+              : {}),
+            scheduleDate: form.scheduleDate.trim() || null,
+            steps: timelineWorkoutSteps(blocks),
+          };
+      const converted = workoutPlanToForm(plan, form, unitSystem);
+      if (converted.ok) {
+        setForm({
+          ...converted.form,
+          name: form.name,
+          sport: form.sport,
+          scheduleDate: form.scheduleDate,
+          description: form.description,
+          repeatDays: form.repeatDays,
+          repeatWeeks: form.repeatWeeks,
+        });
+        setFormNotice(null);
+      } else {
+        setFormNotice(
+          "This timeline has steps the simple form cannot show. If you edit the form steps, switching back to Timeline replaces them with the form. Stay on Timeline to keep your current steps.",
+        );
+      }
+      setFormEdited(false);
+    }
+
+    setBuildMode(next);
     setErrors({});
     setResult(null);
     setLastPlan(null);
   }
 
-  /** Text-built workouts map to a form before they go into a workout library. */
+  function handleBlocksChange(next: TimelineBlock[]) {
+    setBlocks(next);
+    setResult(null);
+    setLastPlan(null);
+  }
+
+  /**
+   * Form-built workouts save their classic fields, timeline workouts keep
+   * their steps, and text-built workouts map to the form first.
+   */
   function libraryFormFor(plan: GarminWorkoutPlan): WorkoutFormValues | null {
-    if (buildMode !== "text") return form;
-    const converted = workoutPlanToForm(plan, form, unitSystem);
-    if (!converted.ok) {
-      setResult({ tone: "error", message: converted.message });
-      return null;
+    if (buildMode === "text") {
+      const converted = workoutPlanToForm(plan, form, unitSystem);
+      if (!converted.ok) {
+        setResult({ tone: "error", message: converted.message });
+        return null;
+      }
+      return converted.form;
     }
-    return converted.form;
+    if (buildMode === "timeline") {
+      return {
+        ...form,
+        name: plan.name,
+        description: plan.description ?? "",
+        planSteps: plan.steps,
+      };
+    }
+    const withoutSteps: WorkoutFormValues = { ...form };
+    delete withoutSteps.planSteps;
+    return withoutSteps;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -355,6 +740,9 @@ export function WorkoutBuilder({
       }
       const firstField = FORM_FIELDS.find((field) => built.errors[field]);
       if (firstField) focusField(firstField);
+      else if (built.planErrors[0]) {
+        setResult({ tone: "error", message: built.planErrors[0] });
+      }
       return;
     }
 
@@ -555,7 +943,7 @@ export function WorkoutBuilder({
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
                 {libraryMode
                   ? "Build one structured workout, then save it to your workout library. Pick it later when you plan an activity for an athlete."
-                  : "Build one structured workout, then export it or send it to intervals.icu or Garmin Connect."}
+                  : "Build one structured workout on a timeline, then export it or send it to intervals.icu or Garmin Connect."}
               </p>
             </div>
             <MascotBadge
@@ -600,9 +988,11 @@ export function WorkoutBuilder({
                   Build method
                 </p>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                  {buildMode === "text"
-                    ? "Type steps in plain text and export or send them right away."
-                    : "Fill in the form, or switch to text for fast workout creation."}
+                  {buildMode === "timeline"
+                    ? "Drag steps on a timeline. The form and text builders stay available."
+                    : buildMode === "text"
+                      ? "Type steps in plain text and export or send them right away."
+                      : "Fill in the classic form, or switch to Timeline for free-form steps."}
                 </p>
               </div>
               <SegmentedControl
@@ -649,7 +1039,7 @@ export function WorkoutBuilder({
                   onSubmit={handleSubmit}
                   noValidate
                   aria-label="Workout builder"
-                  className="space-y-6"
+                  className="min-w-0 space-y-6"
                 >
                   <PlanningStep step={1} title="Workout">
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -684,8 +1074,7 @@ export function WorkoutBuilder({
                           name="sport"
                           value={form.sport}
                           onChange={(event) =>
-                            updateField(
-                              "sport",
+                            handleSportChange(
                               event.target.value as GarminWorkoutSport,
                             )
                           }
@@ -873,7 +1262,26 @@ export function WorkoutBuilder({
                     </div>
                   </PlanningStep>
 
-                  {buildMode === "form" ? (
+                  {buildMode === "form" && formNotice ? (
+                    <InlineAlert tone="info">{formNotice}</InlineAlert>
+                  ) : null}
+
+                  {buildMode === "timeline" ? (
+                    <PlanningStep
+                      step={2}
+                      title="Timeline"
+                      className="border-t border-outline pt-5"
+                    >
+                      <WorkoutTimelineEditor
+                        blocks={blocks}
+                        onChange={handleBlocksChange}
+                        unitSystem={unitSystem}
+                        sport={form.sport}
+                        disabled={isBusy}
+                        errors={timelineErrors}
+                      />
+                    </PlanningStep>
+                  ) : buildMode === "form" ? (
                     <>
                   <PlanningStep
                     step={2}
@@ -921,6 +1329,27 @@ export function WorkoutBuilder({
                         </div>
                       </PlanningField>
 
+                      {hasZoneSetsForSport || form.warmupCustomTarget ? (
+                        <CustomZoneTargetField
+                          name="warmupCustomTarget"
+                          label="Custom zone target"
+                          emptyLabel="Heart rate zone or pace"
+                          hint="Optional. A stream zone replaces the heart rate zone or pace."
+                          sets={eligibleZoneSets}
+                          value={form.warmupCustomTarget}
+                          onChange={(next) =>
+                            updateField("warmupCustomTarget", next)
+                          }
+                          initialZoneIndex={1}
+                          error={errors.warmupCustomTarget}
+                          errorId={errorId("warmupCustomTarget")}
+                          disabled={isBusy}
+                          unitSystem={unitSystem}
+                        />
+                      ) : null}
+
+                      {!form.warmupCustomTarget ? (
+                        <>
                       <PlanningField
                         label="Heart rate zone"
                         htmlFor="workout-warmupZone"
@@ -1023,6 +1452,8 @@ export function WorkoutBuilder({
                           </span>
                         </div>
                       </PlanningField>
+                        </>
+                      ) : null}
                     </div>
                   </PlanningStep>
 
@@ -1180,16 +1611,16 @@ export function WorkoutBuilder({
                           name="intervalTarget"
                           labelledBy="workout-intervalTarget-label"
                           value={form.intervalTarget}
-                          options={TARGET_OPTIONS}
-                          onChange={(value) =>
-                            updateField("intervalTarget", value, [
-                              "intervalZone",
-                              "paceFast",
-                              "paceSlow",
-                            ])
-                          }
+                          options={targetModeOptions}
+                          onChange={handleIntervalTargetChange}
                           disabled={isBusy}
                         />
+                        {zoneSetsLoaded && !hasZoneSetsForSport ? (
+                          <p className="mt-1.5 text-[0.68rem] leading-relaxed text-muted">
+                            To target your own stream zones, open Tools →
+                            Stream zones and create a zone set for this sport.
+                          </p>
+                        ) : null}
                       </PlanningControlGroup>
 
                       {form.intervalTarget === "zone" ? (
@@ -1296,6 +1727,27 @@ export function WorkoutBuilder({
                         </>
                       ) : null}
 
+                      {form.intervalTarget === "custom" ? (
+                        <CustomZoneTargetField
+                          name="intervalCustomTarget"
+                          label="Custom zone target"
+                          emptyLabel="No custom zone target"
+                          hint="Pick a saved stream zone and the zone for this step."
+                          sets={eligibleZoneSets}
+                          value={form.intervalCustomTarget}
+                          onChange={(next) =>
+                            updateField("intervalCustomTarget", next)
+                          }
+                          initialZoneIndex={2}
+                          error={errors.intervalCustomTarget}
+                          errorId={errorId("intervalCustomTarget")}
+                          disabled={isBusy}
+                          unitSystem={unitSystem}
+                          optional={false}
+                          onClear={() => handleIntervalTargetChange("none")}
+                        />
+                      ) : null}
+
                       <PlanningField
                         label="Recovery (min)"
                         htmlFor="workout-recoveryMinutes"
@@ -1339,6 +1791,26 @@ export function WorkoutBuilder({
                         </div>
                       </PlanningField>
 
+                      {hasZoneSetsForSport || form.recoveryCustomTarget ? (
+                        <CustomZoneTargetField
+                          name="recoveryCustomTarget"
+                          label="Recovery custom zone"
+                          emptyLabel="Heart rate zone"
+                          hint="Optional. A stream zone replaces the recovery heart rate zone."
+                          sets={eligibleZoneSets}
+                          value={form.recoveryCustomTarget}
+                          onChange={(next) =>
+                            updateField("recoveryCustomTarget", next)
+                          }
+                          initialZoneIndex={0}
+                          error={errors.recoveryCustomTarget}
+                          errorId={errorId("recoveryCustomTarget")}
+                          disabled={isBusy}
+                          unitSystem={unitSystem}
+                        />
+                      ) : null}
+
+                      {!form.recoveryCustomTarget ? (
                       <PlanningField
                         label="Recovery heart rate zone"
                         htmlFor="workout-recoveryZone"
@@ -1366,6 +1838,7 @@ export function WorkoutBuilder({
                           ))}
                         </select>
                       </PlanningField>
+                      ) : null}
                     </div>
                   </PlanningStep>
 
@@ -1415,6 +1888,27 @@ export function WorkoutBuilder({
                         </div>
                       </PlanningField>
 
+                      {hasZoneSetsForSport || form.cooldownCustomTarget ? (
+                        <CustomZoneTargetField
+                          name="cooldownCustomTarget"
+                          label="Custom zone target"
+                          emptyLabel="Heart rate zone or pace"
+                          hint="Optional. A stream zone replaces the heart rate zone or pace."
+                          sets={eligibleZoneSets}
+                          value={form.cooldownCustomTarget}
+                          onChange={(next) =>
+                            updateField("cooldownCustomTarget", next)
+                          }
+                          initialZoneIndex={1}
+                          error={errors.cooldownCustomTarget}
+                          errorId={errorId("cooldownCustomTarget")}
+                          disabled={isBusy}
+                          unitSystem={unitSystem}
+                        />
+                      ) : null}
+
+                      {!form.cooldownCustomTarget ? (
+                        <>
                       <PlanningField
                         label="Heart rate zone"
                         htmlFor="workout-cooldownZone"
@@ -1517,6 +2011,8 @@ export function WorkoutBuilder({
                           </span>
                         </div>
                       </PlanningField>
+                        </>
+                      ) : null}
                     </div>
                   </PlanningStep>
                     </>
@@ -1626,6 +2122,11 @@ export function WorkoutBuilder({
                               </code>{" "}
                               — heart-rate zone or pace target.
                             </li>
+                            <li>
+                              Custom stream zone targets (power, heart rate,
+                              pace, gradient, cadence, and more) are set in
+                              Form mode. Pick a stream zone in each step.
+                            </li>
                           </ul>
                           <p className="mt-2">
                             Percentages map to heart-rate zones: under 56%
@@ -1682,7 +2183,7 @@ export function WorkoutBuilder({
                   </div>
                 </form>
 
-                <aside className="lg:sticky lg:top-20">
+                <aside className="min-w-0 lg:sticky lg:top-20">
                   <section
                     aria-labelledby="workout-preview-heading"
                     className="rounded-2xl border border-outline bg-surface-muted/30 p-5"
@@ -1785,9 +2286,14 @@ export function WorkoutBuilder({
                         <p className="mt-2 text-[0.68rem] leading-relaxed text-muted">
                           .zwo imports into intervals.icu and Zwift (bike and
                           run; power targets are estimated from heart-rate
-                          zones or sport defaults). Copy steps uses intervals.icu
-                          workout syntax for an event description. Keep one
-                          target type across steps for the cleanest sync.
+                          zones, custom zones, or sport defaults). Copy steps
+                          uses intervals.icu workout syntax for an event
+                          description; custom power, pace, and cadence targets
+                          become structured steps, and other custom streams go
+                          in the step label. Garmin export maps custom heart
+                          rate and pace targets and adds other streams to the
+                          workout notes. Keep one target type across steps for
+                          the cleanest sync.
                         </p>
                       </div>
                     ) : (

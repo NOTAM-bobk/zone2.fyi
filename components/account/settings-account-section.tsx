@@ -226,7 +226,7 @@ export function SettingsAccountSection({
   return (
     <CollapsibleSection
       title="Details"
-      description="Your public ID, sign-in email, and how people find you in Messages."
+      description="Public ID, email, and Messages."
       defaultOpen
       headingId="account-heading"
     >
@@ -307,8 +307,8 @@ export function SettingsAccountSection({
 
             <SettingRow
               labelId={publicNameLabelId}
-              title="Let people find me by name in Messages"
-              description="When on, people can search for your display name and add you to groups. When off, they can add you only with your public ID."
+              title="Findable by name in Messages"
+              description="When off, people need your public ID to add you."
               control={
                 <ToggleSwitch
                   labelledBy={publicNameLabelId}

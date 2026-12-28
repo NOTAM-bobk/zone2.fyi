@@ -14,6 +14,7 @@ import {
   type WorkoutFormErrors,
   type WorkoutFormValues,
 } from "@/lib/garmin-mcp/workout-spec";
+import { serializeCustomZoneTarget } from "@/lib/stream-zones";
 import {
   metersToDisplayDistance,
   type UnitSystem,
@@ -533,9 +534,13 @@ export function workoutPlanToForm(
   const unsupported = (message = UNSUPPORTED_TEXT_WORKOUT) =>
     ({ ok: false, message }) as const;
 
+  // The returned form is the classic shape, so it never carries saved
+  // timeline steps from the base form.
+  const baseForm: WorkoutFormValues = { ...base };
+  delete baseForm.planSteps;
   const form: WorkoutFormValues = {
     ...defaultWorkoutForm(),
-    ...base,
+    ...baseForm,
     name: plan.name,
     sport: plan.sport,
     scheduleDate: plan.scheduleDate ?? "",
@@ -544,10 +549,12 @@ export function workoutPlanToForm(
     warmupZone: "0",
     warmupPaceFast: "",
     warmupPaceSlow: "",
+    warmupCustomTarget: "",
     cooldownMinutes: "0",
     cooldownZone: "0",
     cooldownPaceFast: "",
     cooldownPaceSlow: "",
+    cooldownCustomTarget: "",
     repeats: "1",
     intervalMode: "time",
     intervalMinutes: "5",
@@ -556,8 +563,10 @@ export function workoutPlanToForm(
     intervalZone: "3",
     paceFast: "4:30",
     paceSlow: "4:45",
+    intervalCustomTarget: "",
     recoveryMinutes: "0",
     recoveryZone: "0",
+    recoveryCustomTarget: "",
   };
 
   const remaining = [...plan.steps];
@@ -581,6 +590,8 @@ export function workoutPlanToForm(
     } else if (first.target?.type === "pace") {
       form.warmupPaceFast = first.target.fastest;
       form.warmupPaceSlow = first.target.slowest;
+    } else if (first.target?.type === "custom_zone") {
+      form.warmupCustomTarget = serializeCustomZoneTarget(first.target);
     }
     remaining.shift();
   }
@@ -604,6 +615,8 @@ export function workoutPlanToForm(
     } else if (last.target?.type === "pace") {
       form.cooldownPaceFast = last.target.fastest;
       form.cooldownPaceSlow = last.target.slowest;
+    } else if (last.target?.type === "custom_zone") {
+      form.cooldownCustomTarget = serializeCustomZoneTarget(last.target);
     }
     remaining.pop();
   }
@@ -678,6 +691,9 @@ export function workoutPlanToForm(
     form.intervalTarget = "pace";
     form.paceFast = intervalStep.target.fastest;
     form.paceSlow = intervalStep.target.slowest;
+  } else if (intervalStep.target?.type === "custom_zone") {
+    form.intervalTarget = "custom";
+    form.intervalCustomTarget = serializeCustomZoneTarget(intervalStep.target);
   } else {
     form.intervalTarget = "none";
   }
@@ -694,12 +710,17 @@ export function workoutPlanToForm(
       }
       form.recoveryMinutes = formatFormNumber(minutes);
       if (recoveryStep.target) {
-        if (recoveryStep.target.type !== "heart_rate_zone") {
+        if (recoveryStep.target.type === "heart_rate_zone") {
+          form.recoveryZone = String(recoveryStep.target.zone);
+        } else if (recoveryStep.target.type === "custom_zone") {
+          form.recoveryCustomTarget = serializeCustomZoneTarget(
+            recoveryStep.target,
+          );
+        } else {
           return unsupported(
-            "Saved workouts support a heart-rate zone for recovery. Use Export .zwo or Copy steps for this workout.",
+            "Saved workouts support a heart-rate zone or custom zone for recovery. Use Export .zwo or Copy steps for this workout.",
           );
         }
-        form.recoveryZone = String(recoveryStep.target.zone);
       }
     } else {
       return unsupported(

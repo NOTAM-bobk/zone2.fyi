@@ -1,16 +1,26 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityStreams } from "@/lib/intervals/types";
 import {
+  DEFAULT_ZONE_ANCHORS,
   MAX_ZONE_ANCHORS,
   MAX_ZONE_SETS,
+  STREAM_ZONE_META,
   STREAM_ZONE_STORAGE_KEY,
+  STREAM_ZONE_STREAMS,
   buildZonePrescription,
   computeZoneTime,
   convertZoneValueForDisplay,
   createStreamZoneId,
+  customZoneTargetFromSet,
+  customZoneTargetLabel,
   defaultZoneName,
+  formatPaceSeconds,
+  formatZoneAnchorValue,
   normalizeZoneNames,
+  parseCustomZoneTarget,
   parseStreamZones,
+  parseZoneAnchorValue,
+  serializeCustomZoneTarget,
   removeStreamZone,
   serializeStreamZones,
   streamHasValues,
@@ -359,9 +369,9 @@ describe("time in zones", () => {
     expect(summary.buckets[1]!.percent).toBe(50);
   });
 
-  it("converts raw speed samples from m/s into km/h bands", () => {
+  it("buckets speed values given in km/h", () => {
     const speed = makeSet({ stream: "speed", anchors: [10, 20], zoneNames: [] });
-    const summary = computeZoneTime([2, 4, 6], null, speed);
+    const summary = computeZoneTime([8, 15, 25], null, speed);
     expect(summary.totalSeconds).toBe(3);
     expect(summary.buckets.map((bucket) => bucket.seconds)).toEqual([1, 1, 1]);
   });
@@ -418,7 +428,173 @@ describe("stream and sport helpers", () => {
     });
     expect(streamValuesForSet(streams, "watts")).toEqual([100, 200, null, 300]);
     expect(streamValuesForSet(streams, "temp")).toEqual([1, 2, 3, 4]);
+    expect(
+      streamValuesForSet(
+        makeStreams({ speed: [2, 4, null, 6] }),
+        "speed",
+      ),
+    ).toEqual([7.2, 14.4, null, 21.6]);
     expect(streamHasValues([null, null])).toBe(false);
     expect(streamHasValues([null, 0])).toBe(true);
+  });
+});
+
+describe("pace and derived stream zones", () => {
+  it("parses and formats pace anchors as min/km text", () => {
+    expect(parseZoneAnchorValue("pace", "5:30")).toBe(330);
+    expect(parseZoneAnchorValue("pace", " 4:05 ")).toBe(245);
+    expect(parseZoneAnchorValue("pace", "4:75")).toBeNull();
+    expect(parseZoneAnchorValue("pace", "530")).toBeNull();
+    expect(parseZoneAnchorValue("watts", "250")).toBe(250);
+    expect(parseZoneAnchorValue("watts", "abc")).toBeNull();
+    expect(formatZoneAnchorValue("pace", 330)).toBe("5:30");
+    expect(formatZoneAnchorValue("watts", 250.5)).toBe("250.5");
+    expect(formatPaceSeconds(3_725)).toBe("1:02:05");
+    expect(convertZoneValueForDisplay("distance", 10, "imperial")).toBeCloseTo(
+      6.2137,
+      3,
+    );
+    expect(zoneDisplayUnit("distance", "imperial")).toBe("mi");
+    expect(
+      zoneRangeLabel(
+        { stream: "distance", anchors: [5, 10], zoneNames: [] },
+        1,
+        "imperial",
+      ),
+    ).toBe("3.1–6.2 mi");
+  });
+
+  it("validates pace anchors fastest first and converts them to seconds", () => {
+    const valid = validateZoneSetInput({
+      name: "Run pace",
+      stream: "pace",
+      sport: "run",
+      anchors: ["5:00", "5:30", "6:00"],
+    });
+    expect(valid.ok).toBe(true);
+    if (valid.ok) expect(valid.value.anchors).toEqual([300, 330, 360]);
+
+    const reversed = validateZoneSetInput({
+      name: "Run pace",
+      stream: "pace",
+      sport: "run",
+      anchors: ["6:00", "5:30"],
+    });
+    expect(reversed.ok).toBe(false);
+    if (!reversed.ok) expect(reversed.errors.anchors).toContain("slower");
+  });
+
+  it("reverses pace bands so zone 1 is the slowest", () => {
+    const pace = makeSet({
+      stream: "pace",
+      anchors: [300, 330, 360, 390],
+      zoneNames: [],
+    });
+    expect(zoneCount(pace)).toBe(5);
+    expect(zoneBandAt(pace, 0)).toMatchObject({ min: 390, max: null });
+    expect(zoneBandAt(pace, 2)).toMatchObject({ min: 330, max: 360 });
+    expect(zoneBandAt(pace, 4)).toMatchObject({ min: null, max: 300 });
+    expect(buildZonePrescription(pace, 0)).toBe("Z1 ≥ 6:30 min/km");
+    expect(buildZonePrescription(pace, 4)).toBe("Z5 < 5:00 min/km");
+    expect(zoneIndexForValue(pace, 420)).toBe(0);
+    expect(zoneIndexForValue(pace, 350)).toBe(2);
+    expect(zoneIndexForValue(pace, 300)).toBe(3);
+    expect(zoneIndexForValue(pace, 290)).toBe(4);
+    expect(zoneRangeLabel(pace, 2, "imperial")).toBe("8:51–9:39 min/mi");
+  });
+
+  it("computes distance, pace, stride, gradient, and climb values in anchor units", () => {
+    expect(
+      streamValuesForSet(
+        makeStreams({ distance: [0, 1000, 5000, 10000] }),
+        "distance",
+      ),
+    ).toEqual([0, 1, 5, 10]);
+
+    const pace = streamValuesForSet(
+      makeStreams({ speed: [2.5, 3, null, null] }),
+      "pace",
+    );
+    expect(pace[0]).toBeCloseTo(400);
+    expect(pace[1]).toBeCloseTo(333.33, 1);
+    expect(pace[2]).toBeNull();
+
+    const stride = streamValuesForSet(
+      makeStreams({ speed: [3, 3, null, null], cadence: [180, 170, 180, null] }),
+      "stride",
+    );
+    expect(stride[0]).toBeCloseTo(1);
+    expect(stride[1]).toBeCloseTo(1.06, 2);
+    expect(stride[2]).toBeNull();
+
+    const hills = makeStreams({
+      time: [0, 1, 2, 3],
+      distance: [0, 10, 20, 30],
+      altitude: [100, 102, 104, 106],
+    });
+    const gradient = streamValuesForSet(hills, "gradient");
+    const climb = streamValuesForSet(hills, "climb");
+    expect(gradient[0]).toBeNull();
+    expect(gradient[1]).toBeCloseTo(20);
+    expect(climb[1]).toBeCloseTo(7200);
+  });
+});
+
+describe("custom zone workout targets", () => {
+  it("copies a zone band into a portable target and round-trips it", () => {
+    const target = customZoneTargetFromSet(makeSet(), 1);
+    expect(target).toEqual({
+      type: "custom_zone",
+      setId: "sz-test",
+      setName: "Power bands",
+      stream: "watts",
+      zoneIndex: 1,
+      zoneName: "Endurance",
+      zoneCount: 4,
+      min: 150,
+      max: 200,
+    });
+    const raw = serializeCustomZoneTarget(target);
+    expect(parseCustomZoneTarget(raw)).toEqual(target);
+    expect(customZoneTargetLabel(target)).toBe("Z2 150–200 W");
+
+    const pace = makeSet({
+      stream: "pace",
+      anchors: [300, 330, 360, 390],
+      zoneNames: [],
+    });
+    const paceTarget = customZoneTargetFromSet(pace, 4);
+    expect(paceTarget).toMatchObject({
+      zoneIndex: 4,
+      zoneCount: 5,
+      min: null,
+      max: 300,
+    });
+    expect(customZoneTargetLabel(paceTarget)).toBe("Z5 < 5:00 min/km");
+  });
+
+  it("rejects broken or incomplete saved targets", () => {
+    expect(parseCustomZoneTarget("")).toBeNull();
+    expect(parseCustomZoneTarget("not json")).toBeNull();
+    expect(
+      parseCustomZoneTarget(JSON.stringify({ type: "custom_zone" })),
+    ).toBeNull();
+    const valid = serializeCustomZoneTarget(customZoneTargetFromSet(makeSet(), 0));
+    expect(parseCustomZoneTarget(valid.replace('"zoneCount":4', '"zoneCount":1'))).toBeNull();
+  });
+
+  it("lists every stream choice with valid starter anchors", () => {
+    expect(STREAM_ZONE_STREAMS).toHaveLength(11);
+    expect(STREAM_ZONE_STREAMS).toEqual(
+      expect.arrayContaining(["pace", "gradient", "climb", "stride", "distance"]),
+    );
+    for (const stream of STREAM_ZONE_STREAMS) {
+      expect(STREAM_ZONE_META[stream].label.length).toBeGreaterThan(0);
+      const anchors = DEFAULT_ZONE_ANCHORS[stream];
+      expect(anchors.length).toBeGreaterThanOrEqual(1);
+      expect(
+        anchors.every((value, index) => index === 0 || value > anchors[index - 1]!),
+      ).toBe(true);
+    }
   });
 });
