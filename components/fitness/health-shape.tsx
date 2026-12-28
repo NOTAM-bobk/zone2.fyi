@@ -1,5 +1,8 @@
 "use client";
 
+import { useState, type KeyboardEvent } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { ChartTooltipCard } from "@/components/fitness/chart-tooltip";
 import type { HealthDimension, HealthDimensionId } from "@/lib/health";
 
 const VIEW_WIDTH = 400;
@@ -60,28 +63,40 @@ function smoothClosedPath(points: readonly Point[]): string {
   return `${path} Z`;
 }
 
+function clampPercent(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
 /**
  * The health shape: six spokes in a fixed order. Each signal with data puts
  * a point on its spoke at its score, and a smooth closed curve joins those
- * points. The fuller the curve, the higher the grade. Missing signals leave
- * their spoke open instead of pulling the shape inward.
+ * points. Hover or tap a signal to see how it is scored and how many points
+ * it adds to the overall grade. Missing signals leave their spoke open
+ * instead of pulling the shape inward.
  */
 export function HealthShape({
   dimensions,
 }: {
   dimensions: readonly HealthDimension[];
 }) {
-  const vertices = dimensions
-    .map((item, index) => {
-      if (item.score === null) return null;
-      const radius = Math.max(8, (item.score / 100) * RADIUS);
-      return { id: item.id, point: polar(index, radius) };
-    })
-    .filter(
-      (item): item is { id: HealthDimensionId; point: Point } => item !== null,
-    );
-  const points = vertices.map((item) => item.point);
-  const path = smoothClosedPath(points);
+  const reduceMotion = useReducedMotion();
+  const [active, setActive] = useState<{
+    id: HealthDimensionId;
+    pinned: boolean;
+  } | null>(null);
+
+  const points = dimensions.map((item, index) =>
+    item.score === null
+      ? null
+      : polar(index, Math.max(8, (item.score / 100) * RADIUS)),
+  );
+  const available = dimensions.filter(
+    (item): item is HealthDimension & { score: number } =>
+      item.score !== null,
+  );
+  const totalWeight = available.reduce((sum, item) => sum + item.weight, 0);
+  const shapePoints = points.filter((point): point is Point => point !== null);
+  const path = smoothClosedPath(shapePoints);
   const description = dimensions
     .map((item) =>
       item.score === null
@@ -90,7 +105,43 @@ export function HealthShape({
     )
     .join(", ");
 
-  return (
+  const activeIndex = active
+    ? dimensions.findIndex((item) => item.id === active.id)
+    : -1;
+  const activeItem = activeIndex >= 0 ? dimensions[activeIndex] : undefined;
+  const activePoint = activeIndex >= 0 ? points[activeIndex] : null;
+  const activeShare =
+    activeItem && activeItem.score !== null && totalWeight > 0
+      ? {
+          weightShare: (activeItem.weight / totalWeight) * 100,
+          points:
+            (activeItem.score / 100) * (activeItem.weight / totalWeight) * 100,
+        }
+      : null;
+
+  function activate(id: HealthDimensionId, pinned: boolean) {
+    setActive((previous) =>
+      previous?.id === id && previous.pinned === pinned ? previous : { id, pinned },
+    );
+  }
+
+  function handleKeyDown(
+    event: KeyboardEvent<SVGGElement>,
+    id: HealthDimensionId,
+  ) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      setActive((previous) =>
+        previous?.id === id && previous.pinned
+          ? null
+          : { id, pinned: true },
+      );
+    } else if (event.key === "Escape") {
+      setActive(null);
+    }
+  }
+
+  const shape = (
     <svg
       viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
       role="img"
@@ -111,6 +162,7 @@ export function HealthShape({
         ))}
         {dimensions.map((item, index) => {
           const end = polar(index, RADIUS);
+          const highlighted = active?.id === item.id;
           return (
             <line
               key={item.id}
@@ -118,8 +170,9 @@ export function HealthShape({
               y1={CY}
               x2={end.x}
               y2={end.y}
-              stroke="var(--outline)"
-              strokeWidth={1}
+              stroke={highlighted ? "var(--outline-strong)" : "var(--outline)"}
+              strokeWidth={highlighted ? 1.5 : 1}
+              className="transition-[stroke,stroke-width] duration-150"
             />
           );
         })}
@@ -133,60 +186,204 @@ export function HealthShape({
             strokeWidth={2.4}
             strokeLinejoin="round"
           />
-        ) : points.length === 2 ? (
+        ) : shapePoints.length === 2 ? (
           <line
-            x1={points[0]!.x}
-            y1={points[0]!.y}
-            x2={points[1]!.x}
-            y2={points[1]!.y}
+            x1={shapePoints[0]!.x}
+            y1={shapePoints[0]!.y}
+            x2={shapePoints[1]!.x}
+            y2={shapePoints[1]!.y}
             stroke="var(--data)"
             strokeWidth={2.4}
             strokeLinecap="round"
           />
         ) : null}
 
-        {points.map((point, index) => (
-          <circle
-            key={vertices[index]?.id ?? index}
-            cx={point.x}
-            cy={point.y}
-            r={4}
-            fill="var(--data)"
-            stroke="var(--surface)"
-            strokeWidth={2}
-          />
-        ))}
-
-        {dimensions.map((item, index) => {
-          const label = labelLayout(index);
-          const available = item.score !== null;
+        {points.map((point, index) => {
+          if (!point) return null;
+          const item = dimensions[index];
+          if (!item) return null;
+          const highlighted = active?.id === item.id;
           return (
-            <g key={item.id}>
-              <text
-                x={label.x}
-                y={label.y}
-                textAnchor={label.anchor}
-                fill="var(--muted)"
-                fontSize={11.5}
-                fontWeight={600}
-              >
-                {item.label}
-              </text>
-              <text
-                x={label.x}
-                y={label.y + 14}
-                textAnchor={label.anchor}
-                fill={available ? "var(--on-surface)" : "var(--faint)"}
-                fontSize={available ? 12.5 : 10.5}
-                fontWeight={available ? 700 : 500}
-                style={{ fontVariantNumeric: "tabular-nums" }}
-              >
-                {available ? item.score : "No data"}
-              </text>
-            </g>
+            <circle
+              key={item.id}
+              cx={point.x}
+              cy={point.y}
+              r={highlighted ? 6 : 4}
+              fill="var(--data)"
+              stroke="var(--surface)"
+              strokeWidth={2}
+              style={{ transition: "r 150ms ease" }}
+            />
           );
         })}
       </g>
+
+      {dimensions.map((item, index) => {
+        const label = labelLayout(index);
+        const available = item.score !== null;
+        const highlighted = active?.id === item.id;
+        const labelText =
+          item.score === null
+            ? `${item.label}: no data. ${item.missingHint}`
+            : `${item.label}: ${item.score} out of 100, ${item.valueLabel}, ${item.detail}.`;
+        const point = points[index];
+        return (
+          <g
+            key={item.id}
+            role="button"
+            tabIndex={0}
+            aria-label={labelText}
+            className="cursor-pointer focus-visible:outline-none"
+            onPointerEnter={() =>
+              setActive((previous) =>
+                previous?.pinned ? previous : { id: item.id, pinned: false },
+              )
+            }
+            onPointerLeave={() =>
+              setActive((previous) =>
+                previous?.id === item.id && !previous.pinned ? null : previous,
+              )
+            }
+            onFocus={() => activate(item.id, false)}
+            onBlur={() =>
+              setActive((previous) =>
+                previous?.id === item.id ? null : previous,
+              )
+            }
+            onClick={() =>
+              setActive((previous) =>
+                previous?.id === item.id && previous.pinned
+                  ? null
+                  : { id: item.id, pinned: true },
+              )
+            }
+            onKeyDown={(event) => handleKeyDown(event, item.id)}
+          >
+            {point ? (
+              <circle cx={point.x} cy={point.y} r={22} fill="transparent" />
+            ) : null}
+            <rect
+              x={
+                label.anchor === "start"
+                  ? label.x - 4
+                  : label.anchor === "end"
+                    ? label.x - 68
+                    : label.x - 38
+              }
+              y={label.y - 14}
+              width={label.anchor === "middle" ? 76 : 72}
+              height={38}
+              fill="transparent"
+            />
+            <text
+              x={label.x}
+              y={label.y}
+              textAnchor={label.anchor}
+              fill={highlighted ? "var(--on-surface)" : "var(--muted)"}
+              fontSize={11.5}
+              fontWeight={600}
+              className="transition-[fill] duration-150"
+            >
+              {item.label}
+            </text>
+            <text
+              x={label.x}
+              y={label.y + 14}
+              textAnchor={label.anchor}
+              fill={
+                highlighted
+                  ? "var(--data)"
+                  : available
+                    ? "var(--on-surface)"
+                    : "var(--faint)"
+              }
+              fontSize={available ? 12.5 : 10.5}
+              fontWeight={available ? 700 : 500}
+              style={{ fontVariantNumeric: "tabular-nums" }}
+              className="transition-[fill] duration-150"
+            >
+              {available ? item.score : "No data"}
+            </text>
+          </g>
+        );
+      })}
     </svg>
+  );
+
+  return (
+    <div>
+      <div className="relative mx-auto w-full max-w-[400px]">
+        {reduceMotion ? (
+          shape
+        ) : (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          >
+            {shape}
+          </motion.div>
+        )}
+
+        {activeItem && activePoint ? (
+          <div
+            className="pointer-events-none absolute z-20 w-max max-w-[16rem]"
+            style={{
+              left: `${clampPercent((activePoint.x / VIEW_WIDTH) * 100, 38, 62)}%`,
+              top: `${clampPercent((activePoint.y / VIEW_HEIGHT) * 100, 8, 96)}%`,
+              transform:
+                activePoint.y > 108
+                  ? "translate(-50%, calc(-100% - 12px))"
+                  : "translate(-50%, 12px)",
+            }}
+          >
+            <ChartTooltipCard
+              title={activeItem.label}
+              subtitle={
+                activeItem.score === null
+                  ? "No data yet"
+                  : `${activeItem.valueLabel} · ${activeItem.detail}`
+              }
+              items={
+                activeItem.score === null || !activeShare
+                  ? [
+                      {
+                        key: "status",
+                        label: "Signal score",
+                        value: "No data",
+                      },
+                    ]
+                  : [
+                      {
+                        key: "score",
+                        label: "Signal score",
+                        value: `${activeItem.score} / 100`,
+                        color: "var(--data)",
+                      },
+                      {
+                        key: "points",
+                        label: "Adds to your score",
+                        value: `+${activeShare.points.toFixed(1)} pts`,
+                      },
+                      {
+                        key: "weight",
+                        label: "Weight",
+                        value: `${Math.round(activeShare.weightShare)}%`,
+                      },
+                    ]
+              }
+              footer={
+                activeItem.score === null
+                  ? activeItem.missingHint
+                  : activeItem.reason
+              }
+            />
+          </div>
+        ) : null}
+      </div>
+      <p className="mt-1 text-center text-[0.68rem] text-muted">
+        Hover or tap a signal to see how it is scored and what it adds.
+      </p>
+    </div>
   );
 }

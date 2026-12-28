@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import {
   Bar,
   CartesianGrid,
@@ -10,10 +11,14 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ChartTooltipCard } from "@/components/fitness/chart-tooltip";
+import {
+  ChartTooltipCard,
+  type ChartTooltipItem,
+} from "@/components/fitness/chart-tooltip";
 import { formatDayMonth, formatMonthShortYear } from "@/lib/calendar-format";
 import type { DateKey } from "@/lib/date-keys";
 import {
+  buildVolumeTrend,
   formatVolumeAxisTick,
   formatVolumeValue,
   toVolumeChartRows,
@@ -34,7 +39,10 @@ export const SPORT_COLOR_VAR: Record<SportGroupId, string> = {
   other: "var(--sport-other)",
 };
 
-type VolumeTargetRow = VolumeChartRow & { target: number | null };
+type VolumeTargetRow = VolumeChartRow & {
+  target: number | null;
+  rolling: number | null;
+};
 
 type VolumeTooltipProps = {
   active?: boolean;
@@ -42,6 +50,7 @@ type VolumeTooltipProps = {
   metric: VolumeMetric;
   unitSystem: UnitSystem;
   groups: readonly SportGroupId[];
+  rollingLabel: string;
 };
 
 function VolumeTooltip({
@@ -50,6 +59,7 @@ function VolumeTooltip({
   metric,
   unitSystem,
   groups,
+  rollingLabel,
 }: VolumeTooltipProps) {
   const row = active ? payload?.[0]?.payload : undefined;
   if (!row) return null;
@@ -61,6 +71,15 @@ function VolumeTooltip({
       value: formatVolumeValue(metric, row[group] ?? 0, unitSystem),
       color: SPORT_COLOR_VAR[group],
     }));
+  const detailItems: ChartTooltipItem[] = [...items];
+  if (row.rolling !== null) {
+    detailItems.push({
+      key: "rolling",
+      label: rollingLabel,
+      value: formatVolumeValue(metric, row.rolling, unitSystem),
+      color: "var(--chart-tsb)",
+    });
+  }
   const target =
     row.target !== null && metric === "load"
       ? ` · Planned ${formatVolumeValue("load", row.target, unitSystem)}`
@@ -69,8 +88,8 @@ function VolumeTooltip({
     <ChartTooltipCard
       title={row.fullLabel}
       items={
-        items.length > 0
-          ? items
+        detailItems.length > 0
+          ? detailItems
           : [{ key: "none", label: "No sessions", value: "—" }]
       }
       footer={`Total ${formatVolumeValue(metric, row.total, unitSystem)}${target}`}
@@ -90,17 +109,25 @@ export function VolumeChart({
   /** Planned load per week; drawn as a line on weekly load charts. */
   loadTargets?: ReadonlyMap<DateKey, WeeklyLoadTarget> | null;
 }) {
+  const reduceMotion = useReducedMotion();
+  const animationActive = !reduceMotion;
+  const trend = buildVolumeTrend(series);
+  const rollingLabel = `${trend.rollingWindow}-${
+    series.granularity === "week" ? "week" : "month"
+  } average`;
   const showTargets =
     metric === "load" && series.granularity === "week" && loadTargets !== null;
   const rows: VolumeTargetRow[] = toVolumeChartRows(series.buckets).map(
-    (row) => ({
+    (row, index) => ({
       ...row,
       target: showTargets
         ? (loadTargets?.get(row.key)?.plannedLoad ?? null)
         : null,
+      rolling: trend.rolling[index] ?? null,
     }),
   );
   const hasTargets = rows.some((row) => row.target !== null);
+  const hasRolling = rows.some((row) => row.rolling !== null);
   const tickFormatter = (value: string) =>
     series.granularity === "week"
       ? formatDayMonth(value)
@@ -146,6 +173,7 @@ export function VolumeChart({
                 metric={metric}
                 unitSystem={unitSystem}
                 groups={series.groups}
+                rollingLabel={rollingLabel}
               />
             }
             wrapperStyle={{ outline: "none" }}
@@ -159,9 +187,26 @@ export function VolumeChart({
               stackId="sport"
               fill={SPORT_COLOR_VAR[group]}
               maxBarSize={28}
-              isAnimationActive={false}
+              isAnimationActive={animationActive}
+              animationDuration={450}
+              animationEasing="ease-out"
             />
           ))}
+          {hasRolling ? (
+            <Line
+              type="monotone"
+              dataKey="rolling"
+              name={rollingLabel}
+              stroke="var(--chart-tsb)"
+              strokeWidth={2}
+              dot={false}
+              activeDot={{ r: 3.5, strokeWidth: 0 }}
+              connectNulls
+              isAnimationActive={animationActive}
+              animationDuration={450}
+              animationEasing="ease-out"
+            />
+          ) : null}
           {hasTargets ? (
             <Line
               type="linear"
@@ -173,7 +218,9 @@ export function VolumeChart({
               dot={{ r: 2.5, strokeWidth: 0, fill: "var(--chart-ctl)" }}
               activeDot={{ r: 3.5, strokeWidth: 0 }}
               connectNulls={false}
-              isAnimationActive={false}
+              isAnimationActive={animationActive}
+              animationDuration={450}
+              animationEasing="ease-out"
             />
           ) : null}
         </ComposedChart>

@@ -21,7 +21,6 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { ActivityFilesTabs } from "@/components/activities/activity-files-tabs";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
@@ -343,8 +342,6 @@ export function StravaArchiveView({ readOnly = false }: { readOnly?: boolean }) 
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <ActivityFilesTabs />
-
       <section
         aria-labelledby="strava-archive-heading"
         className="rounded-2xl surface-3d p-5 shadow-panel sm:p-7"

@@ -16,7 +16,6 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { ActivityFilesTabs } from "@/components/activities/activity-files-tabs";
 import { DataError } from "@/components/app/data-error";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -479,7 +478,6 @@ export function ActivityFilesView() {
   if (overviewQuery.isPending) {
     return (
       <div className="space-y-5 sm:space-y-6">
-        <ActivityFilesTabs />
         <UploadSkeleton />
       </div>
     );
@@ -488,7 +486,6 @@ export function ActivityFilesView() {
   if (overviewQuery.isError) {
     return (
       <div className="space-y-5 sm:space-y-6">
-        <ActivityFilesTabs />
         <DataError
           title="Could not load your activity files"
           error={overviewQuery.error}
@@ -503,7 +500,6 @@ export function ActivityFilesView() {
     const reason = overview?.reason ?? "storage_not_configured";
     return (
       <div className="space-y-5 sm:space-y-6">
-        <ActivityFilesTabs />
         <section
           aria-labelledby="activity-files-unavailable"
           className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
@@ -534,8 +530,6 @@ export function ActivityFilesView() {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <ActivityFilesTabs />
-
       <section
         aria-labelledby="upload-file-heading"
         className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"

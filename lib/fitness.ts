@@ -1300,6 +1300,179 @@ function toZoneSet(
  * that has bounds for that zone. Swim pace zones stay separate from other
  * pace zones so each is formatted in its own units.
  */
+export type IntensityBandId = "easy" | "moderate" | "hard";
+
+export type IntensityBand = {
+  id: IntensityBandId;
+  label: string;
+  zoneLabel: string;
+  seconds: number;
+  percent: number;
+  color: string;
+};
+
+export type IntensityStatus = "easy" | "balanced" | "hard";
+
+export type IntensityDistribution = {
+  source: "heartRate" | "power";
+  sourceLabel: string;
+  totalSeconds: number;
+  bands: IntensityBand[];
+  easyPercent: number;
+  moderatePercent: number;
+  hardPercent: number;
+  status: IntensityStatus;
+  statusLabel: string;
+};
+
+/** Share of training time in easy zones that the 80/20 guideline points to. */
+export const INTENSITY_EASY_GUIDE_PERCENT = 80;
+
+function intensityBandForZone(zone: number): IntensityBandId {
+  if (zone <= 2) return "easy";
+  if (zone === 3) return "moderate";
+  return "hard";
+}
+
+/**
+ * Share of heart-rate (or power) zone time in easy, moderate, and hard bands.
+ * Heart-rate zones win when both exist. Zones 1–2 are easy, zone 3 is
+ * moderate, and zone 4 and up are hard.
+ */
+export function buildIntensityDistribution(
+  zoneSets: readonly ActivityZoneSet[],
+): IntensityDistribution | null {
+  const usable = (set: ActivityZoneSet) =>
+    set.totalSeconds > 0 && set.buckets.some((bucket) => bucket.seconds > 0);
+  const sourceSet =
+    zoneSets.find((set) => set.kind === "heartRate" && usable(set)) ??
+    zoneSets.find((set) => set.kind === "power" && usable(set)) ??
+    null;
+  if (!sourceSet) return null;
+
+  let easy = 0;
+  let moderate = 0;
+  let hard = 0;
+  for (const bucket of sourceSet.buckets) {
+    if (!(bucket.seconds > 0)) continue;
+    const band = intensityBandForZone(bucket.zone);
+    if (band === "easy") easy += bucket.seconds;
+    else if (band === "moderate") moderate += bucket.seconds;
+    else hard += bucket.seconds;
+  }
+  const totalSeconds = easy + moderate + hard;
+  if (!(totalSeconds > 0)) return null;
+
+  const percent = (seconds: number) => (seconds / totalSeconds) * 100;
+  const easyPercent = percent(easy);
+  const hardPercent = percent(hard);
+  const status: IntensityStatus =
+    easyPercent >= 75 ? "easy" : easyPercent >= 55 ? "balanced" : "hard";
+  const statusLabel =
+    status === "easy"
+      ? "Easy-dominant"
+      : status === "balanced"
+        ? "Balanced"
+        : "Hard-dominant";
+
+  const bands: IntensityBand[] = [
+    {
+      id: "easy",
+      label: "Easy",
+      zoneLabel: "Zones 1–2",
+      seconds: easy,
+      percent: easyPercent,
+      color: "var(--zone-2)",
+    },
+    {
+      id: "moderate",
+      label: "Moderate",
+      zoneLabel: "Zone 3",
+      seconds: moderate,
+      percent: percent(moderate),
+      color: "var(--zone-3)",
+    },
+    {
+      id: "hard",
+      label: "Hard",
+      zoneLabel: "Zone 4 and up",
+      seconds: hard,
+      percent: hardPercent,
+      color: "var(--zone-5)",
+    },
+  ];
+
+  return {
+    source: sourceSet.kind === "heartRate" ? "heartRate" : "power",
+    sourceLabel:
+      sourceSet.kind === "heartRate" ? "Heart-rate zones" : "Power zones",
+    totalSeconds,
+    bands,
+    easyPercent,
+    moderatePercent: percent(moderate),
+    hardPercent,
+    status,
+    statusLabel,
+  };
+}
+
+export type VolumeTrend = {
+  /** Number of buckets in the rolling average: 4 weeks or 3 months. */
+  rollingWindow: number;
+  /** Trailing rolling average per bucket, null until the window is full. */
+  rolling: (number | null)[];
+  /** Mean total per bucket across the range. */
+  average: number;
+  /** Highest bucket in the range. */
+  best: VolumeBucket | null;
+  /** Mean of the most recent full rolling window. */
+  recentAverage: number | null;
+  /** Percent change of the recent window against the window before it. */
+  changePct: number | null;
+};
+
+/** Rolling average and high-level trend for a volume series. */
+export function buildVolumeTrend(series: VolumeSeries): VolumeTrend {
+  const rollingWindow = series.granularity === "week" ? 4 : 3;
+  const totals = series.buckets.map((bucket) => bucket.total);
+  const rolling = totals.map((_, index) => {
+    if (index < rollingWindow - 1) return null;
+    let sum = 0;
+    for (let offset = 0; offset < rollingWindow; offset += 1) {
+      sum += totals[index - offset] ?? 0;
+    }
+    return sum / rollingWindow;
+  });
+  const average = totals.length > 0 ? series.total / totals.length : 0;
+  let best: VolumeBucket | null = null;
+  for (const bucket of series.buckets) {
+    if (!best || bucket.total > best.total) best = bucket;
+  }
+  let recentAverage: number | null = null;
+  let changePct: number | null = null;
+  if (totals.length >= rollingWindow) {
+    const recent = totals.slice(-rollingWindow);
+    recentAverage =
+      recent.reduce((sum, value) => sum + value, 0) / rollingWindow;
+    if (totals.length >= rollingWindow * 2) {
+      const previous = totals.slice(-rollingWindow * 2, -rollingWindow);
+      const previousAverage =
+        previous.reduce((sum, value) => sum + value, 0) / rollingWindow;
+      if (previousAverage > 0) {
+        changePct = ((recentAverage - previousAverage) / previousAverage) * 100;
+      }
+    }
+  }
+  return {
+    rollingWindow,
+    rolling,
+    average,
+    best,
+    recentAverage,
+    changePct,
+  };
+}
+
 export function aggregateZoneSets(
   activities: readonly ActivityZoneSummary[],
   range: DateRange,

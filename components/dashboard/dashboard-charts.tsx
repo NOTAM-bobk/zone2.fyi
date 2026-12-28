@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useReducedMotion } from "motion/react";
 import {
   Bar,
   BarChart,
@@ -309,6 +310,8 @@ export function PlannedActualChart({
   error: boolean;
   onRetry?: () => void;
 }) {
+  const reduceMotion = useReducedMotion();
+  const animationActive = !reduceMotion;
   const series = useMemo(
     () =>
       buildPlannedActualSeries({
@@ -406,7 +409,9 @@ export function PlannedActualChart({
               fill="var(--chart-ctl)"
               radius={[3, 3, 0, 0]}
               maxBarSize={24}
-              isAnimationActive={false}
+              isAnimationActive={animationActive}
+              animationDuration={450}
+              animationEasing="ease-out"
             />
             {series.hasPlanned ? (
               <Bar
@@ -416,7 +421,9 @@ export function PlannedActualChart({
                 fillOpacity={0.55}
                 radius={[3, 3, 0, 0]}
                 maxBarSize={24}
-                isAnimationActive={false}
+                isAnimationActive={animationActive}
+                animationDuration={450}
+                animationEasing="ease-out"
               />
             ) : null}
           </BarChart>
@@ -603,6 +610,8 @@ export function ProfileChart({
   curvesEnabled: boolean;
   onRetry?: () => void;
 }) {
+  const reduceMotion = useReducedMotion();
+  const animationActive = !reduceMotion;
   const rows = useMemo<ProfileRow[]>(() => {
     const grid = kind === "power" ? POWER_GRID : PACE_GRID;
     const result: ProfileRow[] = [];
@@ -721,7 +730,9 @@ export function ProfileChart({
                 strokeWidth={2.25}
                 dot={false}
                 connectNulls
-                isAnimationActive={false}
+                isAnimationActive={animationActive}
+                animationDuration={450}
+                animationEasing="ease-out"
               />
             ) : null}
             {hasPrevious ? (
@@ -734,7 +745,9 @@ export function ProfileChart({
                 strokeDasharray="5 4"
                 dot={false}
                 connectNulls
-                isAnimationActive={false}
+                isAnimationActive={animationActive}
+                animationDuration={450}
+                animationEasing="ease-out"
               />
             ) : null}
           </LineChart>
@@ -784,6 +797,8 @@ export function VolumeBySportChart({
   error: boolean;
   onRetry?: () => void;
 }) {
+  const reduceMotion = useReducedMotion();
+  const animationActive = !reduceMotion;
   const series = useMemo<VolumeSeries>(
     () => buildVolumeSeries(activities, range, "week", weekStartsOn, "time"),
     [activities, range, weekStartsOn],
@@ -868,7 +883,9 @@ export function VolumeBySportChart({
                 stackId="sport"
                 fill={SPORT_COLOR_VAR[group]}
                 maxBarSize={28}
-                isAnimationActive={false}
+                isAnimationActive={animationActive}
+                animationDuration={450}
+                animationEasing="ease-out"
               />
             ))}
           </BarChart>

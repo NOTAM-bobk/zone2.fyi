@@ -1,8 +1,10 @@
+import { BUILT_IN_COMMUNITY_PLANS } from "@/lib/demo/community-plans";
 import {
   cleanCommunityAuthorName,
   communityPlanContentSchema,
   communityPlanStructureSchema,
   filterAndSortCommunityPlans,
+  isDemoCommunityPlanId,
   toCommunityPlanSummary,
   type CommunityGoal,
   type CommunityPlanContent,
@@ -753,7 +755,11 @@ export async function listPublicCommunityPlans(
     .map(toCommunityDetail)
     .filter((plan): plan is CommunityPlanDetail => plan !== null);
   // Filter and sort again in JS so query parsing never widens the result.
-  return filterAndSortCommunityPlans(details, query).map(toCommunityPlanSummary);
+  // Built-in editorial plans stay in the library even when storage is empty.
+  return filterAndSortCommunityPlans(
+    [...details, ...BUILT_IN_COMMUNITY_PLANS],
+    query,
+  ).map(toCommunityPlanSummary);
 }
 
 export async function getPublishedCommunityPlan(
@@ -941,8 +947,8 @@ export async function copyCommunityPlan(input: {
       "Community plans storage did not save the copy. Try again.",
     );
   }
-  // Demo plans have no stored row to count against.
-  if (!source.demo) {
+  // Demo and built-in plans have no stored row to count against.
+  if (!source.demo && !isDemoCommunityPlanId(source.id)) {
     try {
       await rest<null>("mytempo_community_plans", {
         method: "PATCH",

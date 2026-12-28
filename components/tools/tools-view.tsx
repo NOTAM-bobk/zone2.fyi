@@ -4,6 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { ComponentType } from "react";
 import { MascotBadge } from "@/components/ui/mascot";
+import {
+  slidingIndicatorClassName,
+  useSlidingIndicator,
+} from "@/components/ui/pill-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TOOL_IDS, type ToolId } from "@/lib/tool-ids";
 import { cn } from "@/lib/utils";
@@ -200,6 +204,11 @@ export function ToolsView({
   }
   const Panel = TOOL_PANELS[tool];
   const tablistRef = useRef<HTMLDivElement>(null);
+  const { trackRef, indicatorRef, itemRefs } = useSlidingIndicator(
+    tool,
+    TOOL_IDS,
+    { matchHeight: false },
+  );
   const [edges, setEdges] = useState({ left: false, right: false });
 
   const updateEdges = useCallback(() => {
@@ -261,47 +270,63 @@ export function ToolsView({
             onScroll={updateEdges}
             className="scrollbar-none flex min-w-0 gap-x-1 overflow-x-auto border-b border-outline pr-8"
           >
-            {TOOL_OPTIONS.map((option) => {
-              const active = option.value === tool;
-              return (
-                <button
-                  key={option.value}
-                  id={`tool-tab-${option.value}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  aria-controls={`tool-panel-${option.value}`}
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => setTool(option.value)}
-                  onKeyDown={(event) => {
-                    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
-                      return;
-                    }
-                    event.preventDefault();
-                    const index = TOOL_OPTIONS.findIndex(
-                      (item) => item.value === tool,
-                    );
-                    const step = event.key === "ArrowRight" ? 1 : -1;
-                    const next =
-                      TOOL_OPTIONS[
-                        (index + step + TOOL_OPTIONS.length) %
-                          TOOL_OPTIONS.length
-                      ];
-                    if (!next) return;
-                    setTool(next.value);
-                    document.getElementById(`tool-tab-${next.value}`)?.focus();
-                  }}
-                  className={cn(
-                    "relative shrink-0 whitespace-nowrap px-2.5 py-2.5 text-sm font-medium transition-colors duration-150 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
-                    active
-                      ? "text-on-surface after:bg-primary"
-                      : "text-muted after:bg-transparent hover:text-on-surface",
-                  )}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
+            <div
+              ref={trackRef}
+              className="relative flex min-w-0 items-center gap-x-1"
+            >
+              <span
+                ref={indicatorRef}
+                aria-hidden="true"
+                className={cn(
+                  "bottom-0 h-0.5 rounded-full bg-primary",
+                  slidingIndicatorClassName,
+                )}
+              />
+              {TOOL_OPTIONS.map((option) => {
+                const active = option.value === tool;
+                return (
+                  <button
+                    key={option.value}
+                    ref={(node) => {
+                      itemRefs.current[option.value] = node;
+                    }}
+                    id={`tool-tab-${option.value}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    aria-controls={`tool-panel-${option.value}`}
+                    tabIndex={active ? 0 : -1}
+                    onClick={() => setTool(option.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
+                        return;
+                      }
+                      event.preventDefault();
+                      const index = TOOL_OPTIONS.findIndex(
+                        (item) => item.value === tool,
+                      );
+                      const step = event.key === "ArrowRight" ? 1 : -1;
+                      const next =
+                        TOOL_OPTIONS[
+                          (index + step + TOOL_OPTIONS.length) %
+                            TOOL_OPTIONS.length
+                        ];
+                      if (!next) return;
+                      setTool(next.value);
+                      document.getElementById(`tool-tab-${next.value}`)?.focus();
+                    }}
+                    className={cn(
+                      "relative z-10 shrink-0 whitespace-nowrap px-2.5 py-2.5 text-sm font-medium transition-colors duration-150 focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
+                      active
+                        ? "text-on-surface"
+                        : "text-muted hover:text-on-surface",
+                    )}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <span
             aria-hidden="true"

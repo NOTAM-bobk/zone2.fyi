@@ -25,7 +25,8 @@ export default function PrivacyPage() {
           zone2.fyi uses a zone2 account that you create with email and
           password or with Gmail (Google sign-in). Your account saves settings,
           Progress, Athlete Brain, Automation, activity notes, activity
-          visibility choices, profile icon,
+          visibility choices, profile icon, peer comparison answers and
+          times (only when you join),
           copies of calendar events you add or edit, coaching links and
           plans, saved connection keys, and Zone2 Group messages. Connection
           keys are encrypted and saved to your account by default so they load
@@ -245,6 +246,23 @@ export default function PrivacyPage() {
             never shown there. Changing the activity away from &quot;Anyone
             with link&quot; disables the old link. Deleting your account removes
             these rows.
+          </li>
+          <li>
+            <strong>Peer comparison.</strong> Joining is optional; onboarding
+            and Settings ask for an age group and gender, and you join only
+            when you turn on peer comparison. When joined, your best times at
+            standard run, ride, and swim distances, your age group, and your
+            gender are stored with your account ID in{" "}
+            <code className="font-mono text-[0.9em]">
+              mytempo_peer_bests
+            </code>
+            . Fitness → Volume shows only group numbers for groups of five or
+            more athletes: the group size, the group median, and the share of
+            athletes slower than you. Names, activities, account IDs, and
+            individual times of other athletes are never shown or sent to the
+            browser. Turning peer comparison off, clearing your age group or
+            gender, or resetting settings removes your rows; deleting your
+            account removes them too.
           </li>
           <li>
             <strong>Community plans and private training plans.</strong> Your

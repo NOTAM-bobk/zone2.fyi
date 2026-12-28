@@ -6,7 +6,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Bell,
-  Check,
   ChevronRight,
   Clock,
   Footprints,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button } from "@/components/ui/button";
+import { Mascot } from "@/components/ui/mascot";
 import { useNotificationPermission } from "@/hooks/use-notification-permission";
 import {
   getBrowserNotificationPermission,
@@ -46,6 +46,7 @@ import type { ActivitySummary } from "@/lib/intervals/types";
 import type { IntervalsOverview, MyTempoOverview } from "@/lib/messages/types";
 import { getSportLabel } from "@/lib/sports";
 import { formatDistanceShort, formatDurationShort } from "@/lib/units";
+import { cn } from "@/lib/utils";
 
 type UpdateCheckResponse = AppUpdateStatus & { ok: boolean };
 
@@ -61,7 +62,9 @@ type UnreadItem = {
 const ROW_CLASS =
   "flex items-center gap-2.5 rounded-lg px-2 py-2 transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const SECTION_LINK_CLASS =
-  "rounded text-[0.7rem] font-medium text-muted underline-offset-2 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "shrink-0 rounded text-[0.7rem] font-medium text-muted underline-offset-2 transition-colors duration-150 hover:text-on-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const ICON_BOX_CLASS =
+  "grid size-8 shrink-0 place-items-center rounded-lg bg-surface-container text-muted";
 
 function activityLine(
   activity: ActivitySummary,
@@ -86,8 +89,10 @@ function activityLine(
 }
 
 /**
- * The notifications view inside the account menu. It shows recent activity,
- * unread messages, and the app update check, with a link to go to each area.
+ * The notifications view inside the account menu. One list that changes with
+ * what is new: app updates, coach requests, unread messages, and recent
+ * activity. When nothing is new it shows a short empty state, with browser
+ * notification controls below.
  */
 export function AccountNotifications({
   intervalsConnected,
@@ -218,13 +223,40 @@ export function AccountNotifications({
     cancelCoachRequest.isPending;
   const coachLoading = coachEnabled && coachQuery.isPending && !coachQuery.data;
   const coachFailed = coachEnabled && coachQuery.isError && !coachQuery.data;
-  const showCoaching =
-    coachEnabled &&
-    (coachLoading ||
-      coachFailed ||
-      pendingCoachRequests.length > 0 ||
-      myCoaches.length > 0 ||
-      sentCoachRequests.length > 0);
+
+  const activitiesLoading =
+    activitiesQuery.isPending && !activitiesQuery.data;
+  const activitiesFailed =
+    activitiesQuery.isError && !activitiesQuery.data;
+  const updateLoading = updateQuery.isPending && !updateStatus;
+  const updateFailed = updateQuery.isError && !updateStatus;
+  const updateAvailable = updateStatus?.updateAvailable === true;
+
+  const hasItems =
+    updateAvailable ||
+    pendingCoachRequests.length > 0 ||
+    sentCoachRequests.length > 0 ||
+    myCoaches.length > 0 ||
+    unreadItems.length > 0 ||
+    recentActivities.length > 0;
+  const initialLoading =
+    !hasItems &&
+    (activitiesLoading ||
+      messagesLoading ||
+      coachLoading ||
+      updateLoading);
+  const loadFailed =
+    activitiesFailed || messagesUnavailable || coachFailed || updateFailed;
+
+  function retryFailed() {
+    if (activitiesFailed) void activitiesQuery.refetch();
+    if (mytempoQuery.isError) void mytempoQuery.refetch();
+    if (intervalsConnected && intervalsQuery.isError) {
+      void intervalsQuery.refetch();
+    }
+    if (coachFailed) void coachQuery.refetch();
+    if (updateFailed) void updateQuery.refetch();
+  }
 
   async function handleCoachRespond(id: string, action: "accept" | "decline") {
     if (coachBusy) return;
@@ -355,6 +387,15 @@ export function AccountNotifications({
     }
   }
 
+  const browserText =
+    permission === "unsupported"
+      ? "This browser does not support notifications. Try a newer browser, or add zone2.fyi to your home screen on a phone."
+      : permission === "denied"
+        ? "Notifications are blocked for this site. Allow them in your browser settings, then try again."
+        : browserNotificationsOn
+          ? "On for this device. Updates arrive while zone2.fyi is open."
+          : "Get updates for activities, reminders, notes, and planned sessions. Your browser asks for permission first.";
+
   return (
     <div>
       <div className="flex items-center gap-2 border-b border-outline px-3.5 py-3">
@@ -367,55 +408,266 @@ export function AccountNotifications({
         >
           <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.9} />
         </button>
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-on-surface">
-            Notifications
-          </h2>
-        </div>
+        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-on-surface">
+          Notifications
+        </h2>
+        <Link
+          href="/settings"
+          onClick={onNavigate}
+          className={SECTION_LINK_CLASS}
+        >
+          Notification settings
+        </Link>
       </div>
 
-      <section aria-labelledby="account-notif-activity" className="px-2 py-3">
-        <div className="flex items-center justify-between gap-2 px-2 pb-1">
-          <h3
-            id="account-notif-activity"
-            className="flex items-center gap-1.5 text-xs font-semibold text-on-surface"
-          >
-            <Footprints
-              aria-hidden="true"
-              className="size-3.5 text-muted"
-              strokeWidth={1.8}
-            />
-            Recent activity
-          </h3>
-          <Link
-            href="/activities"
-            onClick={onNavigate}
-            className={SECTION_LINK_CLASS}
-          >
-            View all
-          </Link>
-        </div>
-        {activitiesQuery.isPending && !activitiesQuery.data ? (
+      <section aria-label="Notifications" className="px-2 py-3">
+        {initialLoading ? (
           <div aria-hidden="true" className="space-y-2.5 px-2 py-2">
-            <div>
-              <span className="skeleton block h-3.5 w-3/4 rounded-full" />
-              <span className="skeleton mt-1.5 block h-2.5 w-1/2 rounded-full" />
+            <div className="flex items-center gap-2.5">
+              <span className="skeleton block size-8 shrink-0 rounded-lg" />
+              <div className="min-w-0 flex-1">
+                <span className="skeleton block h-3.5 w-3/4 rounded-full" />
+                <span className="skeleton mt-1.5 block h-2.5 w-1/2 rounded-full" />
+              </div>
             </div>
-            <div>
-              <span className="skeleton block h-3.5 w-2/3 rounded-full" />
-              <span className="skeleton mt-1.5 block h-2.5 w-2/5 rounded-full" />
+            <div className="flex items-center gap-2.5">
+              <span className="skeleton block size-8 shrink-0 rounded-lg" />
+              <div className="min-w-0 flex-1">
+                <span className="skeleton block h-3.5 w-2/3 rounded-full" />
+                <span className="skeleton mt-1.5 block h-2.5 w-2/5 rounded-full" />
+              </div>
             </div>
           </div>
-        ) : activitiesQuery.isError && !activitiesQuery.data ? (
-          <p className="px-2 py-1.5 text-xs leading-relaxed text-muted">
-            Could not load recent activity.
-          </p>
-        ) : recentActivities.length === 0 ? (
-          <p className="px-2 py-1.5 text-xs leading-relaxed text-muted">
-            No activities in the last 14 days.
-          </p>
-        ) : (
-          <ul>
+        ) : hasItems ? (
+          <ul aria-label="New notifications" className="space-y-0.5">
+            {updateAvailable ? (
+              <li>
+                <Link href="/settings" onClick={onNavigate} className={ROW_CLASS}>
+                  <span aria-hidden="true" className={ICON_BOX_CLASS}>
+                    <RefreshCw className="size-4" strokeWidth={1.8} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[0.8125rem] font-medium text-on-surface">
+                      New version available
+                    </span>
+                    <span className="mt-0.5 block truncate text-[0.7rem] text-muted">
+                      Open Settings to update zone2.fyi.
+                    </span>
+                  </span>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-muted"
+                    strokeWidth={1.75}
+                  />
+                </Link>
+              </li>
+            ) : null}
+
+            {pendingCoachRequests.map((request) => (
+              <li
+                key={request.id}
+                className="rounded-xl bg-surface-muted/45 px-2.5 py-2.5"
+              >
+                <div className="flex items-start gap-2.5">
+                  <span aria-hidden="true" className={ICON_BOX_CLASS}>
+                    <UsersRound className="size-4" strokeWidth={1.8} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[0.8125rem] font-medium text-on-surface">
+                      <span className="break-words">{request.coachName}</span>{" "}
+                      <span className="font-normal text-muted">
+                        wants to be your coach
+                      </span>
+                    </p>
+                    <p className="mt-0.5 text-[0.7rem] leading-relaxed text-muted">
+                      Accept to get planned activities and direct messages.
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={coachBusy}
+                        onClick={() =>
+                          void handleCoachRespond(request.id, "accept")
+                        }
+                      >
+                        Accept
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={coachBusy}
+                        onClick={() =>
+                          void handleCoachRespond(request.id, "decline")
+                        }
+                      >
+                        Decline
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            ))}
+
+            {sentCoachRequests.map((athlete) => {
+              const key = `request:${athlete.id}`;
+              const confirming = coachConfirmKey === key;
+              return (
+                <li key={athlete.id}>
+                  <div className={ROW_CLASS}>
+                    <span aria-hidden="true" className={ICON_BOX_CLASS}>
+                      <Clock className="size-4" strokeWidth={1.8} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[0.8125rem] font-medium text-on-surface">
+                        {athlete.name}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[0.7rem] text-muted">
+                        Coach request sent. Waiting to accept.
+                      </span>
+                    </span>
+                    {confirming ? (
+                      <span className="flex shrink-0 items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          disabled={coachBusy}
+                          onClick={() => void handleCancelCoachRequest(athlete.id)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={coachBusy}
+                          onClick={() => setCoachConfirmKey(null)}
+                        >
+                          Keep
+                        </Button>
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 shrink-0"
+                        onClick={() => {
+                          setCoachError(null);
+                          setCoachConfirmKey(key);
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    )}
+                  </div>
+                  {confirming ? (
+                    <p
+                      role="status"
+                      className="mx-2 mb-1.5 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-[0.7rem] leading-relaxed text-muted"
+                    >
+                      Cancel the coach request to {athlete.name}? They will no
+                      longer see it.
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
+
+            {myCoaches.map((coach) => {
+              const key = `coach:${coach.id}`;
+              const confirming = coachConfirmKey === key;
+              return (
+                <li key={coach.id}>
+                  <div className={ROW_CLASS}>
+                    <span aria-hidden="true" className={ICON_BOX_CLASS}>
+                      <UsersRound className="size-4" strokeWidth={1.8} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[0.8125rem] font-medium text-on-surface">
+                        {coach.coachName}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[0.7rem] text-muted">
+                        Your coach
+                      </span>
+                    </span>
+                    {confirming ? (
+                      <span className="flex shrink-0 items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          disabled={coachBusy}
+                          onClick={() => void handleRemoveCoach(coach.id)}
+                        >
+                          Remove
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={coachBusy}
+                          onClick={() => setCoachConfirmKey(null)}
+                        >
+                          Keep
+                        </Button>
+                      </span>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 shrink-0"
+                        onClick={() => {
+                          setCoachError(null);
+                          setCoachConfirmKey(key);
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                  {confirming ? (
+                    <p
+                      role="status"
+                      className="mx-2 mb-1.5 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-[0.7rem] leading-relaxed text-muted"
+                    >
+                      Remove {coach.coachName}? Planned activities they added
+                      leave your calendar.
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
+
+            {unreadItems.map((item) => (
+              <li key={item.key}>
+                <Link href={item.href} onClick={onNavigate} className={ROW_CLASS}>
+                  <span aria-hidden="true" className={ICON_BOX_CLASS}>
+                    <MessageCircle className="size-4" strokeWidth={1.8} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[0.8125rem] font-medium text-on-surface">
+                      {item.name}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[0.7rem] text-muted">
+                      {item.count} unread{" "}
+                      {item.count === 1 ? "message" : "messages"} · {item.source}
+                    </span>
+                  </span>
+                  <span className="tnum rounded-full bg-primary px-1.5 py-0.5 text-[0.62rem] font-semibold leading-none text-on-primary">
+                    {item.count}
+                    <span className="sr-only">
+                      {" "}
+                      unread {item.count === 1 ? "message" : "messages"}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+
             {recentActivities.map((activity) => (
               <li key={activity.id}>
                 <Link
@@ -423,6 +675,9 @@ export function AccountNotifications({
                   onClick={onNavigate}
                   className={ROW_CLASS}
                 >
+                  <span aria-hidden="true" className={ICON_BOX_CLASS}>
+                    <Footprints className="size-4" strokeWidth={1.8} />
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[0.8125rem] font-medium text-on-surface">
                       {activity.name || getSportLabel(activity.type)}
@@ -440,473 +695,119 @@ export function AccountNotifications({
               </li>
             ))}
           </ul>
-        )}
-      </section>
-
-      <section
-        aria-labelledby="account-notif-browser"
-        className="border-t border-outline px-2 py-3"
-      >
-        <div className="flex items-center justify-between gap-2 px-2 pb-1">
-          <h3
-            id="account-notif-browser"
-            className="flex items-center gap-1.5 text-xs font-semibold text-on-surface"
-          >
-            <Bell
-              aria-hidden="true"
-              className="size-3.5 text-muted"
-              strokeWidth={1.8}
-            />
-            Browser notifications
-          </h3>
-          <Link
-            href="/settings"
-            onClick={onNavigate}
-            className={SECTION_LINK_CLASS}
-          >
-            Notification settings
-          </Link>
-        </div>
-
-        {permission === "unknown" ? null : browserNotificationsOn ? (
-          <div className="flex items-center justify-between gap-2 px-2 py-1.5">
-            <p className="text-xs leading-relaxed text-muted">
-              On for this device. Updates arrive while zone2.fyi is open.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 shrink-0"
-              disabled={notifBusy}
-              onClick={() => void sendTestBrowserNotification()}
-            >
-              <Send aria-hidden="true" className="size-3.5" />
-              Send test
-            </Button>
-          </div>
-        ) : permission === "unsupported" ? (
-          <p className="px-2 py-1.5 text-xs leading-relaxed text-muted">
-            This browser does not support notifications. Try a newer browser,
-            or add zone2.fyi to your home screen on a phone.
-          </p>
-        ) : permission === "denied" ? (
-          <p className="px-2 py-1.5 text-xs leading-relaxed text-muted">
-            Notifications are blocked for this site. Allow them in your browser
-            settings, then try again.
-          </p>
         ) : (
-          <div className="flex items-center justify-between gap-2 px-2 py-1.5">
-            <p className="text-xs leading-relaxed text-muted">
-              Turn on browser notifications for activities, reminders, notes,
-              and planned sessions. Your browser asks for permission first.
+          <div className="flex flex-col items-center px-4 py-5 text-center">
+            <Mascot pose="rest" size={72} bare />
+            <p className="mt-2 text-sm font-medium text-on-surface">
+              No new notifications
             </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 shrink-0"
-              disabled={notifBusy}
-              onClick={() => void enableBrowserNotifications()}
-            >
-              {notifBusy ? (
-                <LoaderCircle
-                  aria-hidden="true"
-                  className="size-3.5 animate-spin motion-reduce:animate-none"
-                />
-              ) : (
-                <Bell aria-hidden="true" className="size-3.5" />
-              )}
-              Turn on
-            </Button>
-          </div>
-        )}
-
-        {notifNotice ? (
-          <p
-            role="status"
-            className={
-              notifNotice.tone === "error"
-                ? "mx-2 mt-1.5 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-[0.7rem] leading-relaxed text-error"
-                : "mx-2 mt-1.5 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-[0.7rem] leading-relaxed text-muted"
-            }
-          >
-            {notifNotice.text}
-          </p>
-        ) : null}
-      </section>
-
-      {showCoaching ? (
-        <section
-          aria-labelledby="account-notif-coaching"
-          className="border-t border-outline px-2 py-3"
-        >
-          <div className="flex items-center justify-between gap-2 px-2 pb-1">
-            <h3
-              id="account-notif-coaching"
-              className="flex items-center gap-1.5 text-xs font-semibold text-on-surface"
-            >
-              <UsersRound
-                aria-hidden="true"
-                className="size-3.5 text-muted"
-                strokeWidth={1.8}
-              />
-              Coaching
-            </h3>
-            {coachQuery.isFetching && coachOverview && !coachBusy ? (
-              <span className="text-[0.68rem] text-muted">Updating...</span>
-            ) : null}
-          </div>
-
-          {coachError ? (
-            <p
-              role="alert"
-              className="mx-2 mb-2 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-xs leading-relaxed text-error"
-            >
-              {coachError}
+            <p className="mt-1 max-w-[16rem] text-xs leading-relaxed text-muted">
+              {loadFailed
+                ? "Some sources could not be checked. New activities, unread messages, coach requests, and app updates show up here."
+                : "New activities, unread messages, coach requests, and app updates show up here."}
             </p>
-          ) : null}
-
-          {coachLoading ? (
-            <div aria-hidden="true" className="space-y-2.5 px-2 py-2">
-              <div>
-                <span className="skeleton block h-3.5 w-2/3 rounded-full" />
-                <span className="skeleton mt-1.5 block h-2.5 w-1/2 rounded-full" />
-              </div>
-            </div>
-          ) : coachFailed ? (
-            <div className="flex items-center justify-between gap-2 px-2 py-1.5">
-              <p className="text-xs leading-relaxed text-muted">
-                Could not load coach requests.
-              </p>
+            {loadFailed ? (
               <button
                 type="button"
-                onClick={() => void coachQuery.refetch()}
-                className="shrink-0 rounded text-xs font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                onClick={retryFailed}
+                className="mt-2 rounded text-xs font-medium text-on-surface underline decoration-outline-strong underline-offset-4 transition-colors duration-150 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 Try again
               </button>
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              {pendingCoachRequests.map((request) => (
-                <div
-                  key={request.id}
-                  className="rounded-lg border border-outline bg-surface-muted/40 px-2.5 py-2.5"
-                >
-                  <p className="text-[0.8125rem] font-medium text-on-surface">
-                    <span className="break-words">{request.coachName}</span>{" "}
-                    <span className="font-normal text-muted">
-                      wants to be your coach
-                    </span>
-                  </p>
-                  <p className="mt-0.5 text-[0.7rem] leading-relaxed text-muted">
-                    Accept to get planned activities and direct messages.
-                  </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={coachBusy}
-                      onClick={() =>
-                        void handleCoachRespond(request.id, "accept")
-                      }
-                    >
-                      Accept
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={coachBusy}
-                      onClick={() =>
-                        void handleCoachRespond(request.id, "decline")
-                      }
-                    >
-                      Decline
-                    </Button>
-                  </div>
-                </div>
-              ))}
-
-              {myCoaches.map((coach) => {
-                const key = `coach:${coach.id}`;
-                const confirming = coachConfirmKey === key;
-                return (
-                  <div key={coach.id}>
-                    <div className="flex items-center gap-2 rounded-lg px-2 py-2">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[0.8125rem] font-medium text-on-surface">
-                          {coach.coachName}
-                        </span>
-                        <span className="mt-0.5 block truncate text-[0.7rem] text-muted">
-                          Your coach
-                        </span>
-                      </span>
-                      {confirming ? (
-                        <span className="flex shrink-0 items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="danger"
-                            size="sm"
-                            disabled={coachBusy}
-                            onClick={() => void handleRemoveCoach(coach.id)}
-                          >
-                            Remove
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={coachBusy}
-                            onClick={() => setCoachConfirmKey(null)}
-                          >
-                            Keep
-                          </Button>
-                        </span>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-8 shrink-0"
-                          onClick={() => {
-                            setCoachError(null);
-                            setCoachConfirmKey(key);
-                          }}
-                        >
-                          Remove
-                        </Button>
-                      )}
-                    </div>
-                    {confirming ? (
-                      <p
-                        role="status"
-                        className="mx-2 mb-1.5 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-[0.7rem] leading-relaxed text-muted"
-                      >
-                        Remove {coach.coachName}? Planned activities they added
-                        leave your calendar.
-                      </p>
-                    ) : null}
-                  </div>
-                );
-              })}
-
-              {sentCoachRequests.map((athlete) => {
-                const key = `request:${athlete.id}`;
-                const confirming = coachConfirmKey === key;
-                return (
-                  <div key={athlete.id}>
-                    <div className="flex items-center gap-2 rounded-lg px-2 py-2">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[0.8125rem] font-medium text-on-surface">
-                          {athlete.name}
-                        </span>
-                        <span className="mt-0.5 flex items-center gap-1 text-[0.7rem] text-muted">
-                          <Clock
-                            aria-hidden="true"
-                            className="size-3 shrink-0"
-                            strokeWidth={1.8}
-                          />
-                          Request sent. Waiting to accept.
-                        </span>
-                      </span>
-                      {confirming ? (
-                        <span className="flex shrink-0 items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="danger"
-                            size="sm"
-                            disabled={coachBusy}
-                            onClick={() =>
-                              void handleCancelCoachRequest(athlete.id)
-                            }
-                          >
-                            Cancel
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={coachBusy}
-                            onClick={() => setCoachConfirmKey(null)}
-                          >
-                            Keep
-                          </Button>
-                        </span>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-8 shrink-0"
-                          onClick={() => {
-                            setCoachError(null);
-                            setCoachConfirmKey(key);
-                          }}
-                        >
-                          Cancel
-                        </Button>
-                      )}
-                    </div>
-                    {confirming ? (
-                      <p
-                        role="status"
-                        className="mx-2 mb-1.5 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-[0.7rem] leading-relaxed text-muted"
-                      >
-                        Cancel the coach request to {athlete.name}? They will no
-                        longer see it.
-                      </p>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      ) : null}
-
-      <section
-        aria-labelledby="account-notif-messages"
-        className="border-t border-outline px-2 py-3"
-      >
-        <div className="flex items-center justify-between gap-2 px-2 pb-1">
-          <h3
-            id="account-notif-messages"
-            className="flex items-center gap-1.5 text-xs font-semibold text-on-surface"
-          >
-            <MessageCircle
-              aria-hidden="true"
-              className="size-3.5 text-muted"
-              strokeWidth={1.8}
-            />
-            Messages
-          </h3>
-          <Link
-            href="/messages"
-            onClick={onNavigate}
-            className={SECTION_LINK_CLASS}
-          >
-            {unreadTotal > 0 ? `Open · ${unreadTotal} unread` : "Open messages"}
-          </Link>
-        </div>
-        {messagesLoading ? (
-          <div aria-hidden="true" className="space-y-2.5 px-2 py-2">
-            <div>
-              <span className="skeleton block h-3.5 w-2/3 rounded-full" />
-              <span className="skeleton mt-1.5 block h-2.5 w-1/3 rounded-full" />
-            </div>
+            ) : null}
           </div>
-        ) : messagesUnavailable ? (
-          <p className="px-2 py-1.5 text-xs leading-relaxed text-muted">
-            Could not load messages.
-          </p>
-        ) : unreadItems.length === 0 ? (
-          <p className="px-2 py-1.5 text-xs leading-relaxed text-muted">
-            No unread messages.
-          </p>
-        ) : (
-          <ul>
-            {unreadItems.map((item) => (
-              <li key={item.key}>
-                <Link href={item.href} onClick={onNavigate} className={ROW_CLASS}>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[0.8125rem] font-medium text-on-surface">
-                      {item.name}
-                    </span>
-                    <span className="mt-0.5 block truncate text-[0.7rem] text-muted">
-                      {item.source}
-                    </span>
-                  </span>
-                  <span className="tnum rounded-full bg-primary px-1.5 py-0.5 text-[0.62rem] font-semibold leading-none text-on-primary">
-                    {item.count}
-                    <span className="sr-only">
-                      {" "}
-                      unread {item.count === 1 ? "message" : "messages"}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
         )}
-      </section>
 
-      <section
-        aria-labelledby="account-notif-updates"
-        className="border-t border-outline px-2 py-3"
-      >
-        <div className="flex items-center justify-between gap-2 px-2 pb-1">
-          <h3
-            id="account-notif-updates"
-            className="flex items-center gap-1.5 text-xs font-semibold text-on-surface"
-          >
-            <RefreshCw
-              aria-hidden="true"
-              className="size-3.5 text-muted"
-              strokeWidth={1.8}
-            />
-            Updates
-          </h3>
-          <Link
-            href="/settings"
-            onClick={onNavigate}
-            className={SECTION_LINK_CLASS}
-          >
-            Open Settings
-          </Link>
-        </div>
-        {updateQuery.isPending && !updateStatus ? (
-          <div aria-hidden="true" className="space-y-2 px-2 py-2">
-            <span className="skeleton block h-3.5 w-3/4 rounded-full" />
-            <span className="skeleton block h-2.5 w-1/3 rounded-full" />
-          </div>
-        ) : updateQuery.isError && !updateStatus ? (
-          <div className="flex items-center justify-between gap-2 px-2 py-1.5">
-            <p className="text-xs leading-relaxed text-muted">
-              Could not check for updates.
+        {loadFailed && hasItems ? (
+          <div className="mt-1 flex items-center justify-between gap-2 px-2 py-1.5">
+            <p className="text-[0.7rem] leading-relaxed text-muted">
+              Some notifications could not load.
             </p>
             <button
               type="button"
-              onClick={() => void updateQuery.refetch()}
-              className="shrink-0 rounded text-xs font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              onClick={retryFailed}
+              className="shrink-0 rounded text-xs font-medium text-on-surface underline decoration-outline-strong underline-offset-4 transition-colors duration-150 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               Try again
             </button>
           </div>
-        ) : updateStatus ? (
-          <div className="px-2 py-1.5">
-            <p className="flex items-start gap-1.5 text-xs leading-relaxed text-on-surface">
-              {updateStatus.updateAvailable === true ? (
-                <>
-                  <RefreshCw
-                    aria-hidden="true"
-                    className="mt-0.5 size-3.5 shrink-0 text-primary"
-                    strokeWidth={1.9}
-                  />
-                  <span>
-                    A new version is available. Update it from Settings.
-                  </span>
-                </>
-              ) : updateStatus.updateAvailable === false ? (
-                <>
-                  <Check
-                    aria-hidden="true"
-                    className="mt-0.5 size-3.5 shrink-0 text-secondary"
-                    strokeWidth={2.2}
-                  />
-                  <span>You are on the latest version.</span>
-                </>
-              ) : (
-                <span>Could not compare this build with GitHub.</span>
+        ) : null}
+
+        {coachError ? (
+          <p
+            role="alert"
+            className="mx-2 mt-1.5 rounded-lg border border-outline bg-surface-muted/50 px-2.5 py-2 text-xs leading-relaxed text-error"
+          >
+            {coachError}
+          </p>
+        ) : null}
+
+        {unreadTotal > 0 ? (
+          <p className="sr-only">{unreadTotal} unread messages in total.</p>
+        ) : null}
+
+        {permission !== "unknown" ? (
+          <div className="mt-3 rounded-xl bg-surface-muted/45 px-3 py-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-start gap-2.5">
+                <Bell
+                  aria-hidden="true"
+                  className="mt-0.5 size-4 shrink-0 text-muted"
+                  strokeWidth={1.8}
+                />
+                <div className="min-w-0">
+                  <p className="text-[0.8125rem] font-medium text-on-surface">
+                    Browser notifications
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                    {browserText}
+                  </p>
+                </div>
+              </div>
+              {browserNotificationsOn ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 shrink-0"
+                  disabled={notifBusy}
+                  onClick={() => void sendTestBrowserNotification()}
+                >
+                  <Send aria-hidden="true" className="size-3.5" />
+                  Send test
+                </Button>
+              ) : permission === "unsupported" || permission === "denied" ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 shrink-0"
+                  disabled={notifBusy}
+                  onClick={() => void enableBrowserNotifications()}
+                >
+                  {notifBusy ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-3.5 animate-spin motion-reduce:animate-none"
+                    />
+                  ) : (
+                    <Bell aria-hidden="true" className="size-3.5" />
+                  )}
+                  Turn on
+                </Button>
               )}
-            </p>
-            <p className="tnum mt-1 text-[0.68rem] text-muted">
-              Version {updateStatus.current.version}
-              {updateStatus.current.shortCommit
-                ? ` · ${updateStatus.current.shortCommit}`
-                : ""}
-            </p>
+            </div>
+            {notifNotice ? (
+              <p
+                role="status"
+                className={cn(
+                  "mt-2 rounded-lg border border-outline bg-surface px-2.5 py-2 text-[0.7rem] leading-relaxed",
+                  notifNotice.tone === "error" ? "text-error" : "text-muted",
+                )}
+              >
+                {notifNotice.text}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </section>

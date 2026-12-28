@@ -45,20 +45,24 @@ export function parseAnimatedValue(text: string): ParsedAnimatedValue | null {
 }
 
 /**
- * A formatted statistic that counts up from zero the first time it scrolls
- * into view. The final formatted text stays available to screen readers and
- * on the server, and non-numeric values render unchanged.
+ * A formatted statistic that rolls into place the first time it scrolls into
+ * view and rotates to the new value when the data changes. The final
+ * formatted text stays available to screen readers and on the server, and
+ * non-numeric values render unchanged.
  */
 export function AnimatedValue({
   text,
   className,
-  duration = 1.1,
+  duration = 1,
   delay = 0,
+  mode = "roll",
 }: {
   text: string;
   className?: string;
   duration?: number;
   delay?: number;
+  /** "roll" turns each digit like a counter. "count" counts up as plain text. */
+  mode?: "roll" | "count";
 }) {
   const reduceMotion = useReducedMotion();
   const parsed = useMemo(() => parseAnimatedValue(text), [text]);
@@ -75,6 +79,7 @@ export function AnimatedValue({
         className="inline-flex items-baseline whitespace-pre tabular-nums"
       >
         <CountUp
+          mode={mode}
           to={parsed.value}
           from={0}
           decimals={parsed.decimals}

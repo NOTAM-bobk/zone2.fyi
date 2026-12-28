@@ -18,7 +18,9 @@ import {
   type FitnessTabId,
 } from "@/components/fitness/fitness-tabs";
 import { HealthSection } from "@/components/fitness/health-view";
+import { IntensityMixCard } from "@/components/fitness/intensity-mix";
 import { LifetimeTotals } from "@/components/fitness/lifetime-totals";
+import { PeerComparisonSection } from "@/components/fitness/peer-comparison";
 import { PersonalRecordsSection } from "@/components/fitness/personal-records";
 import { PmcChart } from "@/components/fitness/pmc-chart";
 import {
@@ -55,6 +57,7 @@ import {
   useFitnessActivities,
   useWellnessRange,
 } from "@/hooks/use-fitness-data";
+import { usePeerContribution } from "@/hooks/use-peer-contribution";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { MascotBadge } from "@/components/ui/mascot";
@@ -72,6 +75,7 @@ import {
   buildPmcProjection,
   buildPmcSeries,
   buildVolumeSeries,
+  buildVolumeTrend,
   buildWeeklyLoadProgress,
   buildWeeklyLoadTargets,
   buildWorkloadRatioSeries,
@@ -341,12 +345,15 @@ export function FitnessView({
   garminConnected = false,
   fitbitConnected = false,
   filesOnly = false,
+  demo = false,
 }: {
   intervalsConnected?: boolean;
   garminConnected?: boolean;
   fitbitConnected?: boolean;
   /** No wearable connection: fitness and form come from uploaded files. */
   filesOnly?: boolean;
+  /** Demo sessions show sample peers; real sessions never send data. */
+  demo?: boolean;
 }) {
   const today = useTodayKey();
   const unitSystem = useUnitSystem();
@@ -414,6 +421,14 @@ export function FitnessView({
     showVolumeQueries,
   );
   const lifetimeWellnessQuery = useWellnessRange(allTimeRange, showVolumeQueries);
+  // Keep the athlete's peer comparison rows in step with their answers and
+  // best times when the Volume tab loads all-time activities.
+  usePeerContribution({
+    activities: lifetimeActivitiesQuery.data ?? [],
+    ready: lifetimeActivitiesQuery.isSuccess,
+    enabled: showVolumeQueries && !demo,
+    today,
+  });
 
   // Uploaded activity files carry daily fitness scores. Use them for the PMC,
   // fitness cards, and ramp rate when provider wellness data has no CTL/ATL
@@ -663,6 +678,10 @@ export function FitnessView({
       volumeGranularity,
       volumeMetric,
     ],
+  );
+  const volumeTrend = useMemo(
+    () => (volumeSeries ? buildVolumeTrend(volumeSeries) : null),
+    [volumeSeries],
   );
   const zoneSets = useMemo(
     () =>
@@ -1530,6 +1549,20 @@ export function FitnessView({
                   </span>
                 </li>
               ))}
+              {volumeTrend &&
+              volumeSeries.buckets.length >= volumeTrend.rollingWindow ? (
+                <li className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-0.5 w-4 rounded-full bg-[var(--chart-tsb)]"
+                  />
+                  <span className="font-medium text-on-surface">
+                    {volumeTrend.rollingWindow}-
+                    {volumeSeries.granularity === "week" ? "week" : "month"}{" "}
+                    average
+                  </span>
+                </li>
+              ) : null}
               {showLoadTargetLine ? (
                 <li className="inline-flex items-center gap-1.5">
                   <span
@@ -1550,6 +1583,46 @@ export function FitnessView({
             {volumeSeries.autoMonthly ? (
               <p className="mt-2 text-xs leading-relaxed text-muted">
                 Monthly totals are used for ranges over three years.
+              </p>
+            ) : null}
+            {volumeTrend && volumeTrend.best ? (
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                Average{" "}
+                <span className="tnum font-medium text-on-surface">
+                  {formatVolumeValue(
+                    volumeMetric,
+                    volumeTrend.average,
+                    unitSystem,
+                  )}
+                </span>{" "}
+                per{" "}
+                {volumeSeries.granularity === "week" ? "week" : "month"} ·{" "}
+                Peak{" "}
+                <span className="tnum font-medium text-on-surface">
+                  {formatVolumeValue(
+                    volumeMetric,
+                    volumeTrend.best.total,
+                    unitSystem,
+                  )}
+                </span>{" "}
+                ({volumeTrend.best.label})
+                {volumeTrend.recentAverage !== null &&
+                volumeTrend.changePct !== null ? (
+                  <>
+                    {" "}
+                    · Last {volumeTrend.rollingWindow}{" "}
+                    {volumeSeries.granularity === "week"
+                      ? "weeks"
+                      : "months"}{" "}
+                    {formatVolumeValue(
+                      volumeMetric,
+                      volumeTrend.recentAverage,
+                      unitSystem,
+                    )}{" "}
+                    ({formatSigned(volumeTrend.changePct, 0)}% vs the previous{" "}
+                    {volumeTrend.rollingWindow})
+                  </>
+                ) : null}
               </p>
             ) : null}
             <p className="sr-only">
@@ -1614,9 +1687,18 @@ export function FitnessView({
       </section>
       </Reveal>
 
+              {hasZones ? <IntensityMixCard zoneSets={zoneSets} /> : null}
+
               <PersonalRecordsSection
                 sports={personalRecords}
                 unitSystem={unitSystem}
+                season={prSeason}
+                onSeasonChange={setPrSeason}
+              />
+
+              <PeerComparisonSection
+                demo={demo}
+                sports={personalRecords}
                 season={prSeason}
                 onSeasonChange={setPrSeason}
               />
@@ -1628,6 +1710,7 @@ export function FitnessView({
               {hasWellnessSeries ? (
                 <WellnessSection
                   series={wellnessSeries}
+                  wellness={wellnessQuery.data ?? []}
                   range={range}
                   unitSystem={unitSystem}
                 />

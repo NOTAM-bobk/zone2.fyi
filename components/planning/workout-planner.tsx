@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   CalendarClock,
@@ -12,15 +12,13 @@ import {
   WandSparkles,
   type LucideIcon,
 } from "lucide-react";
-import { ScrollEdgeMask } from "@/components/ui/scroll-edge-mask";
+import { PillTabBar } from "@/components/ui/pill-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useScrollEdges } from "@/hooks/use-scroll-edges";
 import { RaceCountdown } from "@/components/planning/race-countdown";
 import type { WorkoutBuilderLoadRequest } from "@/components/planning/workout-builder";
 import { useWorkoutLibrary } from "@/hooks/use-workout-library";
 import type { ProviderStatus } from "@/lib/providers";
 import type { WorkoutLibraryEntry } from "@/lib/workout-library";
-import { cn } from "@/lib/utils";
 
 type PlanningMode =
   | "race"
@@ -139,46 +137,11 @@ export function WorkoutPlanner({
   const [loadedWorkout, setLoadedWorkout] =
     useState<WorkoutBuilderLoadRequest | null>(null);
   const loadTokenRef = useRef(0);
-  const tabRefs = useRef<Record<PlanningMode, HTMLButtonElement | null>>({
-    race: null,
-    annual: null,
-    ai: null,
-    workout: null,
-    library: null,
-    plans: null,
-    community: null,
-  });
-  const {
-    ref: tabsScrollerRef,
-    edges: tabEdges,
-    onScroll: onTabsScroll,
-    revealActive: revealActiveTab,
-  } = useScrollEdges<HTMLDivElement>(mode);
-  useEffect(() => {
-    revealActiveTab('[role="tab"][aria-selected="true"]');
-  }, [revealActiveTab, mode]);
-
   function selectMode(next: PlanningMode) {
     setMode(next);
     setVisited((current) =>
       current.has(next) ? current : new Set(current).add(next),
     );
-  }
-
-  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    const order = PLANNING_MODES.map((item) => item.id);
-    const current = order.indexOf(mode);
-    let next = current;
-    if (event.key === "ArrowRight") next = (current + 1) % order.length;
-    else if (event.key === "ArrowLeft")
-      next = (current - 1 + order.length) % order.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = order.length - 1;
-    else return;
-    event.preventDefault();
-    const nextMode = order[next]!;
-    selectMode(nextMode);
-    tabRefs.current[nextMode]?.focus();
   }
 
   function handleLoadWorkout(entry: WorkoutLibraryEntry) {
@@ -199,55 +162,14 @@ export function WorkoutPlanner({
     <div className="space-y-5 sm:space-y-6">
       <RaceCountdown />
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 max-w-full">
-          <div
-            ref={tabsScrollerRef}
-            role="tablist"
-            aria-label="Planning tools"
-            onScroll={onTabsScroll}
-            className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible"
-          >
-          {PLANNING_MODES.map((item) => {
-            const active = item.id === mode;
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                ref={(node) => {
-                  tabRefs.current[item.id] = node;
-                }}
-                id={`planning-tab-${item.id}`}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-controls={`planning-panel-${item.id}`}
-                tabIndex={active ? 0 : -1}
-                onClick={() => selectMode(item.id)}
-                onKeyDown={handleTabKeyDown}
-                className={cn(
-                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8",
-                  active
-                    ? "bg-on-surface font-semibold text-surface"
-                    : "text-muted hover:bg-surface-muted hover:text-on-surface",
-                )}
-              >
-                <Icon
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0"
-                  strokeWidth={1.9}
-                />
-                {item.label}
-              </button>
-            );
-          })}
-          </div>
-          <ScrollEdgeMask
-            edges={tabEdges}
-            tone="surface"
-            radius="2xl"
-            className="sm:hidden"
-          />
-        </div>
+        <PillTabBar
+          items={PLANNING_MODES}
+          value={mode}
+          onChange={selectMode}
+          ariaLabel="Planning tools"
+          idPrefix="planning-tab"
+          panelIdPrefix="planning-panel"
+        />
       </div>
 
       {visited.has("race") ? (

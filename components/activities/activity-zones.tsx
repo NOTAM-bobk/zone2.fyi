@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { ChartTooltipCard } from "@/components/fitness/chart-tooltip";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import {
   formatZoneRange,
@@ -89,6 +90,7 @@ function ZoneSetCard({
   /** Format pace-kind bounds as km/h or mph instead of min/km. */
   speedRanges?: boolean;
 }) {
+  const [activeZone, setActiveZone] = useState<number | null>(null);
   const total = set.totalSeconds;
   const visible = set.buckets.filter((bucket) => bucket.seconds > 0);
   const segments = visible.map((bucket, index) => {
@@ -98,6 +100,22 @@ function ZoneSetCard({
       .reduce((sum, previous) => sum + (previous.seconds / total) * 100, 0);
     return { zone: bucket.zone, percent, offset };
   });
+  const rangeForBucket = (bucket: ActivityZoneBucket): string | null =>
+    set.kind === "heartRate" &&
+    customHrUpper !== null &&
+    bucket.zone >= 1 &&
+    bucket.zone <= HR_ZONE_COUNT
+      ? formatHrZoneRange(bucket.zone, customHrUpper)
+      : speedRanges
+        ? formatSpeedRange(bucket, unitSystem)
+        : formatZoneRange(set, bucket, unitSystem, group);
+  const activeBucket =
+    activeZone === null
+      ? null
+      : (set.buckets.find((bucket) => bucket.zone === activeZone) ?? null);
+  const activeSegment = segments.find(
+    (segment) => segment.zone === activeZone,
+  );
 
   return (
     <section
@@ -114,48 +132,89 @@ function ZoneSetCard({
         </p>
       </div>
 
-      <div
-        aria-hidden="true"
-        className="mt-4 h-2 w-full overflow-hidden rounded-full bg-surface-container"
-      >
-        <svg
-          viewBox="0 0 100 8"
-          preserveAspectRatio="none"
-          className="block h-full w-full"
+      <div className="relative mt-4">
+        <div
+          aria-hidden="true"
+          className="h-2 w-full overflow-hidden rounded-full bg-surface-container"
         >
-          {segments.map((segment) => (
-            <rect
-              key={segment.zone}
-              x={segment.offset}
-              y="0"
-              width={segment.percent}
-              height="8"
-              className={ZONE_FILL[zoneIndex(segment.zone)]}
+          <svg
+            viewBox="0 0 100 8"
+            preserveAspectRatio="none"
+            className="block h-full w-full"
+          >
+            {segments.map((segment) => (
+              <rect
+                key={segment.zone}
+                x={segment.offset}
+                y="0"
+                width={segment.percent}
+                height="8"
+                className={`${ZONE_FILL[zoneIndex(segment.zone)]} cursor-pointer transition-opacity duration-150 hover:opacity-80`}
+                onPointerEnter={() => setActiveZone(segment.zone)}
+                onPointerLeave={() =>
+                  setActiveZone((current) =>
+                    current === segment.zone ? null : current,
+                  )
+                }
+              />
+            ))}
+          </svg>
+        </div>
+        {activeBucket && activeSegment ? (
+          <div
+            className="pointer-events-none absolute top-full z-20 mt-2 -translate-x-1/2"
+            style={{
+              left: `${Math.min(84, Math.max(16, activeSegment.offset + activeSegment.percent / 2))}%`,
+            }}
+          >
+            <ChartTooltipCard
+              title={`Zone ${activeBucket.zone}`}
+              subtitle={
+                rangeForBucket(activeBucket) ??
+                `${title} · zone ${activeBucket.zone}`
+              }
+              items={[
+                {
+                  key: "time",
+                  label: "Time",
+                  value:
+                    activeBucket.seconds > 0
+                      ? formatDurationShort(activeBucket.seconds)
+                      : "None",
+                },
+                {
+                  key: "share",
+                  label: "Share of total",
+                  value: `${Math.round(
+                    total > 0 ? (activeBucket.seconds / total) * 100 : 0,
+                  )}%`,
+                },
+              ]}
+              footer={`${title} total ${formatDuration(total)}`}
             />
-          ))}
-        </svg>
+          </div>
+        ) : null}
       </div>
 
       <ul className="mt-4 space-y-4">
         {set.buckets.map((bucket) => {
           const index = zoneIndex(bucket.zone);
           const percent = total > 0 ? (bucket.seconds / total) * 100 : 0;
-          const range =
-            set.kind === "heartRate" &&
-            customHrUpper !== null &&
-            bucket.zone >= 1 &&
-            bucket.zone <= HR_ZONE_COUNT
-              ? formatHrZoneRange(bucket.zone, customHrUpper)
-              : speedRanges
-                ? formatSpeedRange(bucket, unitSystem)
-                : formatZoneRange(set, bucket, unitSystem, group);
+          const range = rangeForBucket(bucket);
           return (
             <li
               key={bucket.zone}
               className={cn(
-                "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-4",
+                "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-4 rounded-lg transition-colors duration-150",
                 bucket.seconds === 0 && "opacity-55",
               )}
+              onPointerEnter={() => setActiveZone(bucket.zone)}
+              onPointerLeave={() =>
+                setActiveZone((current) =>
+                  current === bucket.zone ? null : current,
+                )
+              }
+              onClick={() => setActiveZone(bucket.zone)}
             >
               <span className="inline-flex items-center gap-2">
                 <span

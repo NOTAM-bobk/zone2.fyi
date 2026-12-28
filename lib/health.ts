@@ -104,7 +104,7 @@ const DIMENSION_META: Record<
     label: "Recovery",
     weight: 0.16,
     missingHint:
-      "Add a readiness score or Garmin Body Battery to include recovery.",
+      "Sync readiness or Garmin Body Battery, or add HRV and resting heart rate with a few weeks of history.",
   },
   load: {
     label: "Load",
@@ -468,6 +468,7 @@ function buildRecoveryDimension(
   records: readonly WellnessDay[],
   recentFrom: DateKey,
   to: DateKey,
+  fallback: { hrv: HealthDimension; restingHeartRate: HealthDimension },
 ): HealthDimension {
   const readiness = windowMean(
     records,
@@ -475,20 +476,61 @@ function buildRecoveryDimension(
     to,
     (day) => day.readiness,
   );
-  if (!readiness || readiness.mean <= 0) return emptyDimension("recovery");
-  const average = Math.max(0, Math.min(100, readiness.mean));
-  const score = clampScore(average);
-  const rounded = Math.round(average);
+  if (readiness && readiness.mean > 0) {
+    const average = Math.max(0, Math.min(100, readiness.mean));
+    const score = clampScore(average);
+    const rounded = Math.round(average);
+    const reason =
+      rounded >= 80
+        ? `Your recovery score averages ${rounded} out of 100, so you are bouncing back well day to day.`
+        : rounded >= 60
+          ? `Your recovery score averages ${rounded} out of 100, a steady level.`
+          : `Your recovery score averages ${rounded} out of 100, which suggests you are carrying fatigue.`;
+    return dimension("recovery", {
+      score,
+      valueLabel: `${rounded}`,
+      detail: windowDetail(readiness, "7-day average readiness"),
+      reason,
+    });
+  }
+
+  // No readiness score synced. Estimate recovery from the other recovery
+  // signals that have a baseline: HRV and resting heart rate.
+  const parts: { label: string; score: number; weight: number }[] = [];
+  if (fallback.hrv.score !== null) {
+    parts.push({ label: "HRV", score: fallback.hrv.score, weight: 0.55 });
+  }
+  if (fallback.restingHeartRate.score !== null) {
+    parts.push({
+      label: "resting heart rate",
+      score: fallback.restingHeartRate.score,
+      weight: 0.45,
+    });
+  }
+  if (parts.length === 0) return emptyDimension("recovery");
+  const weightTotal = parts.reduce((sum, part) => sum + part.weight, 0);
+  const score = clampScore(
+    parts.reduce((sum, part) => sum + part.score * part.weight, 0) /
+      weightTotal,
+  );
+  const basis =
+    parts.length === 2
+      ? "HRV and resting heart rate"
+      : parts[0]?.label === "HRV"
+        ? "HRV"
+        : "resting heart rate";
+  const hint =
+    "Add a readiness score or Garmin Body Battery to use your wearable's own recovery score instead.";
   const reason =
-    rounded >= 80
-      ? `Your recovery score averages ${rounded} out of 100, so you are bouncing back well day to day.`
-      : rounded >= 60
-        ? `Your recovery score averages ${rounded} out of 100, a steady level.`
-        : `Your recovery score averages ${rounded} out of 100, which suggests you are carrying fatigue.`;
+    score >= 80
+      ? `No readiness score is synced, so recovery is estimated at ${score} out of 100 from your ${basis}, which suggests you are bouncing back well. ${hint}`
+      : score >= 60
+        ? `No readiness score is synced, so recovery is estimated at ${score} out of 100 from your ${basis}, a steady level. ${hint}`
+        : `No readiness score is synced, so recovery is estimated at ${score} out of 100 from your ${basis}, which suggests you are carrying fatigue. ${hint}`;
   return dimension("recovery", {
     score,
-    valueLabel: `${rounded}`,
-    detail: windowDetail(readiness, "7-day average readiness"),
+    valueLabel: `${score}`,
+    detail: `Estimated from ${basis}`,
     reason,
   });
 }
@@ -668,24 +710,29 @@ function buildAssessmentFromSorted(
   const baselineTo = addDays(latestDate, -7);
   const baselineFrom = addDays(latestDate, -HEALTH_LOOKBACK_DAYS);
 
+  const hrv = buildHrvDimension(
+    valid,
+    recentFrom,
+    latestDate,
+    baselineFrom,
+    baselineTo,
+  );
+  const restingHeartRate = buildRestingHrDimension(
+    valid,
+    recentFrom,
+    latestDate,
+    baselineFrom,
+    baselineTo,
+  );
   const built: Record<HealthDimensionId, HealthDimension> = {
     sleep: buildSleepDimension(valid, recentFrom, latestDate),
-    hrv: buildHrvDimension(
-      valid,
-      recentFrom,
-      latestDate,
-      baselineFrom,
-      baselineTo,
-    ),
-    restingHeartRate: buildRestingHrDimension(
-      valid,
-      recentFrom,
-      latestDate,
-      baselineFrom,
-      baselineTo,
-    ),
+    hrv,
+    restingHeartRate,
     activity: buildStepsDimension(valid, recentFrom, latestDate),
-    recovery: buildRecoveryDimension(valid, recentFrom, latestDate),
+    recovery: buildRecoveryDimension(valid, recentFrom, latestDate, {
+      hrv,
+      restingHeartRate,
+    }),
     load: buildLoadDimension(valid, recentFrom, latestDate),
   };
   const dimensions = HEALTH_DIMENSION_IDS.map((id) => built[id]);
@@ -735,6 +782,8 @@ export type HealthHistoryPoint = {
   /** Overall score on this day, using readings up to and including it. */
   score: number;
   grade: HealthGrade;
+  /** Score of each signal on this day, or null when that signal has no data. */
+  signals: Record<HealthDimensionId, number | null>;
 };
 
 export type HealthGradeChange = {
@@ -805,11 +854,16 @@ export function buildHealthHistory(
       current = buildAssessmentFromSorted(valid, latestDate);
     }
     if (!current) continue;
+    const signals = {} as Record<HealthDimensionId, number | null>;
+    for (const item of current.dimensions) {
+      signals[item.id] = item.score;
+    }
     points.push({
       date: day,
       timeMs: dateKeyToUtcMs(day),
       score: current.score,
       grade: current.grade,
+      signals,
     });
   }
 
@@ -839,4 +893,44 @@ export function buildHealthHistory(
     change: last.score - first.score,
     gradeChanges,
   };
+}
+
+export type HealthContribution = {
+  id: HealthDimensionId;
+  label: string;
+  score: number;
+  /** Percent of the total weight among the signals that have data. */
+  weightShare: number;
+  /** Points this signal adds to the overall 0–100 score. */
+  points: number;
+  /** Points this signal would add at a score of 100. */
+  maxPoints: number;
+};
+
+/**
+ * Split the overall score into the points each signal contributes. Signals
+ * without data stay out, so the points add up to the overall score.
+ */
+export function buildHealthContributions(
+  assessment: HealthAssessment,
+): HealthContribution[] {
+  const available = assessment.dimensions.filter(
+    (item): item is HealthDimension & { score: number } =>
+      item.score !== null,
+  );
+  const totalWeight = available.reduce((sum, item) => sum + item.weight, 0);
+  if (totalWeight <= 0) return [];
+  return available
+    .map((item) => {
+      const maxPoints = (item.weight / totalWeight) * 100;
+      return {
+        id: item.id,
+        label: item.label,
+        score: item.score,
+        weightShare: (item.weight / totalWeight) * 100,
+        points: (item.score / 100) * maxPoints,
+        maxPoints,
+      };
+    })
+    .sort((a, b) => b.points - a.points);
 }

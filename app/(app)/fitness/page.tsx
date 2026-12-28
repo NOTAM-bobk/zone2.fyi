@@ -28,6 +28,7 @@ export default async function FitnessPage() {
       garminConnected={providers.garmin}
       fitbitConnected={providers.fitbit}
       filesOnly={!hasTrainingData}
+      demo={session.demo === true}
     />
   );
 }

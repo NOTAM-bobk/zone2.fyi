@@ -1,23 +1,32 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ChartTooltipCard } from "@/components/fitness/chart-tooltip";
 import {
   formatPatternAxisTick,
+  formatPatternValue,
   type PatternGroup,
   type PatternMetricId,
 } from "@/lib/pattern-analysis";
+import type { UnitSystem } from "@/lib/units";
 import { axisTicks } from "./pattern-utils";
 
-/** Box plots by group, sized to the card and scrollable when groups overflow. */
+/**
+ * Box plots by group, sized to the card and scrollable when groups overflow.
+ * Hover or tap a group to see its summary numbers.
+ */
 export function PatternBoxPlot({
   groups,
   metricId,
+  unitSystem = "metric",
 }: {
   groups: readonly PatternGroup[];
   metricId: PatternMetricId;
+  unitSystem?: UnitSystem;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(0);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -82,15 +91,24 @@ export function PatternBoxPlot({
   const y = (value: number) =>
     top + ((domainHigh - value) / (domainHigh - domainLow)) * plotHeight;
 
+  const activeIndex = groups.findIndex((group) => group.key === activeKey);
+  const activeGroup = activeIndex >= 0 ? groups[activeIndex] : undefined;
+  const activeCenter =
+    activeIndex >= 0
+      ? left + activeIndex * columnWidth + columnWidth / 2
+      : width / 2;
+  const format = (value: number) =>
+    formatPatternValue(metricId, value, unitSystem);
+
   return (
-    <div>
+    <div className="relative">
       <div
         ref={containerRef}
         className="overflow-x-auto rounded-2xl border border-outline bg-surface-muted/30 p-2"
       >
         <svg
           role="img"
-          aria-label={`Box plot of ${metricId} by group across ${groups.length} groups`}
+          aria-label={`Box plot of ${metricId} by group across ${groups.length} groups. Hover or tap a group for details.`}
           width={width}
           height={height}
           viewBox={`0 0 ${width} ${height}`}
@@ -236,11 +254,72 @@ export function PatternBoxPlot({
                 >
                   n={summary.count}
                 </text>
+                <rect
+                  x={left + index * columnWidth}
+                  y={top}
+                  width={columnWidth}
+                  height={plotHeight + bottom}
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onPointerEnter={() => setActiveKey(group.key)}
+                  onPointerLeave={() =>
+                    setActiveKey((current) =>
+                      current === group.key ? null : current,
+                    )
+                  }
+                  onClick={() => setActiveKey(group.key)}
+                />
               </g>
             );
           })}
         </svg>
       </div>
+      {activeGroup ? (
+        <div
+          className="pointer-events-none absolute top-2 z-20 -translate-x-1/2"
+          style={{
+            left: `${Math.min(80, Math.max(20, (activeCenter / width) * 100))}%`,
+          }}
+        >
+          <ChartTooltipCard
+            title={activeGroup.label}
+            subtitle={`${activeGroup.summary.count} ${
+              activeGroup.summary.count === 1 ? "session" : "sessions"
+            }`}
+            items={[
+              {
+                key: "median",
+                label: "Median",
+                value: format(activeGroup.summary.median),
+                color: "var(--chart-ctl)",
+              },
+              {
+                key: "mean",
+                label: "Mean",
+                value: format(activeGroup.summary.mean),
+              },
+              {
+                key: "middle",
+                label: "Middle 50%",
+                value: `${format(activeGroup.summary.q1)} – ${format(activeGroup.summary.q3)}`,
+                color: "var(--chart-pace)",
+              },
+              {
+                key: "range",
+                label: "Range",
+                value: `${format(activeGroup.summary.min)} – ${format(activeGroup.summary.max)}`,
+              },
+            ]}
+            footer={
+              activeGroup.summary.outliers.length > 0
+                ? `${activeGroup.summary.outliers.length} outlier${
+                    activeGroup.summary.outliers.length === 1 ? "" : "s"
+                  } beyond the whiskers`
+                : "No outliers beyond the whiskers"
+            }
+          />
+        </div>
+      ) : null}
       {hasOverflow ? (
         <p className="mt-1.5 text-xs text-muted md:hidden">
           Swipe sideways to see every group.

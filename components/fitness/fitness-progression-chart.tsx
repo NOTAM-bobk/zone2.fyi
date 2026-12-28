@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import {
   Bar,
   CartesianGrid,
@@ -63,6 +64,8 @@ export function FitnessProgressionChart({
 }: {
   progression: FitnessProgression;
 }) {
+  const reduceMotion = useReducedMotion();
+  const animationActive = !reduceMotion;
   const trendLabel = `${progression.trendWindow}-${
     progression.granularity === "week" ? "week" : "month"
   } average`;
@@ -132,7 +135,9 @@ export function FitnessProgressionChart({
             fill="var(--chart-atl)"
             fillOpacity={0.35}
             maxBarSize={24}
-            isAnimationActive={false}
+            isAnimationActive={animationActive}
+            animationDuration={450}
+            animationEasing="ease-out"
           />
           <Line
             yAxisId="ctl"
@@ -148,7 +153,9 @@ export function FitnessProgressionChart({
             }
             activeDot={{ r: 3.5, strokeWidth: 0 }}
             connectNulls
-            isAnimationActive={false}
+            isAnimationActive={animationActive}
+            animationDuration={450}
+            animationEasing="ease-out"
           />
           <Line
             yAxisId="ctl"
@@ -161,7 +168,9 @@ export function FitnessProgressionChart({
             dot={false}
             activeDot={{ r: 3, strokeWidth: 0 }}
             connectNulls
-            isAnimationActive={false}
+            isAnimationActive={animationActive}
+            animationDuration={450}
+            animationEasing="ease-out"
           />
         </ComposedChart>
       </ResponsiveContainer>

@@ -24,7 +24,7 @@ export function PlanningField({
   children: ReactNode;
 }) {
   return (
-    <div className={className}>
+    <div className={className ? `min-w-0 ${className}` : "min-w-0"}>
       <label
         htmlFor={htmlFor}
         className="flex items-baseline justify-between gap-2 text-xs font-semibold text-on-surface"
@@ -66,7 +66,7 @@ export function PlanningControlGroup({
   children: ReactNode;
 }) {
   return (
-    <div className={className}>
+    <div className={className ? `min-w-0 ${className}` : "min-w-0"}>
       <span id={labelId} className="block text-xs font-semibold text-on-surface">
         {label}
       </span>

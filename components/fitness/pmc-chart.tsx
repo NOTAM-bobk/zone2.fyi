@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import {
   Area,
   AreaChart,
@@ -152,6 +153,8 @@ export function PmcChart({
   /** Show the ramp-rate strip under the main chart. */
   rampChart?: boolean;
 }) {
+  const reduceMotion = useReducedMotion();
+  const animationActive = !reduceMotion;
   const rows = buildPmcChartRows(points, projection);
   const projectedPoints = projection?.points ?? [];
   const lastProjected = projectedPoints[projectedPoints.length - 1];
@@ -284,7 +287,9 @@ export function PmcChart({
                 dataKey="form"
                 name="Form (TSB)"
                 barSize={barSize}
-                isAnimationActive={false}
+                isAnimationActive={animationActive}
+                animationDuration={450}
+                animationEasing="ease-out"
               >
                 {rows.map((row) => (
                   <Cell
@@ -310,7 +315,9 @@ export function PmcChart({
                 dot={false}
                 activeDot={{ r: 3.5, strokeWidth: 0 }}
                 connectNulls
-                isAnimationActive={false}
+                isAnimationActive={animationActive}
+                animationDuration={450}
+                animationEasing="ease-out"
               />
             )}
             <Line
@@ -327,7 +334,9 @@ export function PmcChart({
               }
               activeDot={{ r: 3.5, strokeWidth: 0 }}
               connectNulls
-              isAnimationActive={false}
+              isAnimationActive={animationActive}
+              animationDuration={450}
+              animationEasing="ease-out"
             />
             <Line
               yAxisId="load"
@@ -343,7 +352,9 @@ export function PmcChart({
               }
               activeDot={{ r: 3.5, strokeWidth: 0 }}
               connectNulls
-              isAnimationActive={false}
+              isAnimationActive={animationActive}
+              animationDuration={450}
+              animationEasing="ease-out"
             />
             {hasProjection ? (
               <>
@@ -358,7 +369,9 @@ export function PmcChart({
                   dot={false}
                   activeDot={{ r: 3.5, strokeWidth: 0 }}
                   connectNulls
-                  isAnimationActive={false}
+                  isAnimationActive={animationActive}
+                  animationDuration={450}
+                  animationEasing="ease-out"
                 />
                 <Line
                   yAxisId="load"
@@ -371,7 +384,9 @@ export function PmcChart({
                   dot={false}
                   activeDot={{ r: 3.5, strokeWidth: 0 }}
                   connectNulls
-                  isAnimationActive={false}
+                  isAnimationActive={animationActive}
+                  animationDuration={450}
+                  animationEasing="ease-out"
                 />
                 <Line
                   yAxisId="form"
@@ -384,7 +399,9 @@ export function PmcChart({
                   dot={false}
                   activeDot={{ r: 3.5, strokeWidth: 0 }}
                   connectNulls
-                  isAnimationActive={false}
+                  isAnimationActive={animationActive}
+                  animationDuration={450}
+                  animationEasing="ease-out"
                 />
               </>
             ) : null}
@@ -474,7 +491,9 @@ export function PmcChart({
                   dot={false}
                   activeDot={{ r: 3, strokeWidth: 0 }}
                   connectNulls
-                  isAnimationActive={false}
+                  isAnimationActive={animationActive}
+                  animationDuration={450}
+                  animationEasing="ease-out"
                 />
                 {hasProjection ? (
                   <Area
@@ -489,7 +508,9 @@ export function PmcChart({
                     dot={false}
                     activeDot={{ r: 3, strokeWidth: 0 }}
                     connectNulls
-                    isAnimationActive={false}
+                    isAnimationActive={animationActive}
+                    animationDuration={450}
+                    animationEasing="ease-out"
                   />
                 ) : null}
               </AreaChart>

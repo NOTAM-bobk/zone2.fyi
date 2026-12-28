@@ -262,3 +262,145 @@ export function formatWellnessAxisTick(
 ): string {
   return WELLNESS_METRICS[id].formatAxis(value, unitSystem);
 }
+
+export type WellnessMetricSummary = {
+  id: WellnessMetricId;
+  latestValue: number | null;
+  latestDate: DateKey | null;
+  /** Mean of the 7 days ending on the latest reading day. */
+  average7: number | null;
+  /** Mean of the 28 days before the latest 7-day window. */
+  baseline28: number | null;
+  rangeAverage: number | null;
+  rangeMin: number | null;
+  rangeMax: number | null;
+  /** Percent change of the 7-day average against the 4-week baseline. */
+  baselineChangePct: number | null;
+};
+
+/**
+ * Summary numbers for each wellness metric: latest reading, 7-day average,
+ * 4-week baseline, and the range low, high, and average. Records may include
+ * a short lookback before the range so the windows are complete.
+ */
+export function buildWellnessSummaries(
+  records: readonly WellnessDay[],
+  range: DateRange,
+  unitSystem: UnitSystem,
+): WellnessMetricSummary[] {
+  const validRecords = records.filter(
+    (record) => isValidDateKey(record.date) && record.date <= range.to,
+  );
+
+  return WELLNESS_METRIC_IDS.map((id) => {
+    const definition = WELLNESS_METRICS[id];
+    const values = new Map<DateKey, number>();
+    for (const record of validRecords) {
+      const value = definition.getValue(record, unitSystem);
+      if (value !== null && Number.isFinite(value)) {
+        values.set(record.date, value);
+      }
+    }
+
+    let latestDate: DateKey | null = null;
+    for (const date of values.keys()) {
+      if (latestDate === null || date > latestDate) latestDate = date;
+    }
+
+    const windowMean = (
+      from: DateKey,
+      to: DateKey,
+      minCount: number,
+    ): number | null => {
+      let sum = 0;
+      let count = 0;
+      for (let day = from; day <= to; day = addDays(day, 1)) {
+        const value = values.get(day);
+        if (value === undefined) continue;
+        sum += value;
+        count += 1;
+      }
+      return count >= minCount ? round2(sum / count) : null;
+    };
+
+    let rangeSum = 0;
+    let rangeCount = 0;
+    let rangeMin: number | null = null;
+    let rangeMax: number | null = null;
+    for (const [date, value] of values) {
+      if (date < range.from || date > range.to) continue;
+      rangeSum += value;
+      rangeCount += 1;
+      if (rangeMin === null || value < rangeMin) rangeMin = value;
+      if (rangeMax === null || value > rangeMax) rangeMax = value;
+    }
+
+    const latestValue = latestDate ? (values.get(latestDate) ?? null) : null;
+    const average7 = latestDate
+      ? windowMean(addDays(latestDate, -6), latestDate, 1)
+      : null;
+    const baseline28 = latestDate
+      ? windowMean(addDays(latestDate, -34), addDays(latestDate, -7), 3)
+      : null;
+    const baselineChangePct =
+      average7 !== null && baseline28 !== null && baseline28 > 0
+        ? round2(((average7 - baseline28) / baseline28) * 100)
+        : null;
+
+    return {
+      id,
+      latestValue: latestValue !== null ? round2(latestValue) : null,
+      latestDate,
+      average7,
+      baseline28,
+      rangeAverage: rangeCount > 0 ? round2(rangeSum / rangeCount) : null,
+      rangeMin,
+      rangeMax,
+      baselineChangePct,
+    };
+  });
+}
+
+export type WellnessBalancePoint = {
+  id: WellnessMetricId;
+  label: string;
+  average7: number;
+  baseline28: number;
+  /** 7-day average as a percent of the 4-week baseline. 100 is on baseline. */
+  ratioPct: number;
+  changePct: number;
+};
+
+/** Metrics with both a 7-day average and a 4-week baseline, ready to compare. */
+export function buildWellnessBalance(
+  summaries: readonly WellnessMetricSummary[],
+): WellnessBalancePoint[] {
+  const points: WellnessBalancePoint[] = [];
+  for (const summary of summaries) {
+    if (
+      summary.average7 === null ||
+      summary.baseline28 === null ||
+      summary.baseline28 <= 0 ||
+      summary.baselineChangePct === null
+    ) {
+      continue;
+    }
+    points.push({
+      id: summary.id,
+      label: getWellnessMetric(summary.id).label,
+      average7: summary.average7,
+      baseline28: summary.baseline28,
+      ratioPct: round2((summary.average7 / summary.baseline28) * 100),
+      changePct: summary.baselineChangePct,
+    });
+  }
+  return points;
+}
+
+/** Signed percent such as "+6%" or "−4%". */
+export function formatWellnessDeltaPct(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return "—";
+  const rounded = Math.round(value);
+  if (rounded === 0) return "0%";
+  return `${rounded > 0 ? "+" : "−"}${Math.abs(rounded)}%`;
+}

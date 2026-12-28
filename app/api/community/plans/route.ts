@@ -24,7 +24,10 @@ import {
   listPublicCommunityPlans,
   publishMyPlan,
 } from "@/lib/community-plans/supabase";
-import { DEMO_COMMUNITY_PLANS } from "@/lib/demo/community-plans";
+import {
+  BUILT_IN_COMMUNITY_PLANS,
+  DEMO_COMMUNITY_PLANS,
+} from "@/lib/demo/community-plans";
 import { jsonError } from "@/lib/http";
 import { communityPlanPublishLimiter } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
@@ -51,9 +54,10 @@ export async function GET(request: NextRequest) {
   const demo = session?.demo === true;
 
   if (demo || !isCommunityPlanStoreConfigured()) {
-    const plans = filterAndSortCommunityPlans(DEMO_COMMUNITY_PLANS, query).map(
-      toCommunityPlanSummary,
-    );
+    const plans = filterAndSortCommunityPlans(
+      [...DEMO_COMMUNITY_PLANS, ...BUILT_IN_COMMUNITY_PLANS],
+      query,
+    ).map(toCommunityPlanSummary);
     return noStoreJson({
       ok: true,
       configured: isCommunityPlanStoreConfigured(),
@@ -80,7 +84,9 @@ export async function GET(request: NextRequest) {
         ok: true,
         configured: false,
         demo: false,
-        plans: [],
+        plans: filterAndSortCommunityPlans(BUILT_IN_COMMUNITY_PLANS, query).map(
+          toCommunityPlanSummary,
+        ),
         message: COMMUNITY_PLAN_NOT_READY_MESSAGE,
       } satisfies CommunityPlansListResponse);
     }
