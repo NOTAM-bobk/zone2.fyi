@@ -419,7 +419,7 @@ export function RouteDetailView({ routeId }: { routeId: string }) {
                       </div>
                     </dl>
                     {confirming ? (
-                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
                         <Button
                           variant="danger"
                           size="sm"
@@ -447,7 +447,7 @@ export function RouteDetailView({ routeId }: { routeId: string }) {
                           todayKey ?? effort.date,
                         )} from this route`}
                         title="Remove this activity from the route"
-                        className="grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        className="ml-auto grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         <X aria-hidden="true" className="size-4" strokeWidth={1.9} />
                       </button>
