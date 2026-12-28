@@ -45,7 +45,7 @@ export function TrustpilotWidget() {
   return (
     <div
       ref={ref}
-      className="trustpilot-widget min-h-[52px] w-full overflow-hidden rounded-xl"
+      className="trustpilot-widget h-10 w-full overflow-hidden"
       data-locale="en-US"
       data-template-id="56278e9abfbbba0bdcd568bc"
       data-businessunit-id="6b302fa47c9e71396b3091cb"

@@ -2,6 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import {
+  ACTIVITY_LAYOUT_CHANGE_EVENT,
   ACTIVITY_LAYOUT_STORAGE_KEY,
   createDefaultActivityLayout,
   moveChartPanelInLayout,
@@ -60,10 +61,16 @@ function subscribe(listener: () => void): () => void {
     cachedRaw = undefined;
     for (const item of [...listeners]) item();
   };
+  const onLocalChange = () => {
+    cachedRaw = undefined;
+    for (const item of [...listeners]) item();
+  };
   window.addEventListener("storage", onStorage);
+  window.addEventListener(ACTIVITY_LAYOUT_CHANGE_EVENT, onLocalChange);
   return () => {
     listeners.delete(listener);
     window.removeEventListener("storage", onStorage);
+    window.removeEventListener(ACTIVITY_LAYOUT_CHANGE_EVENT, onLocalChange);
   };
 }
 
@@ -77,6 +84,7 @@ function write(next: ActivityLayout): void {
   } catch {
     storageUnavailable = true;
   }
+  window.dispatchEvent(new Event(ACTIVITY_LAYOUT_CHANGE_EVENT));
   notify();
 }
 

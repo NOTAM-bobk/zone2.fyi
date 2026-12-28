@@ -503,7 +503,18 @@ export type AccountDataSection =
   | "progress"
   | "brain"
   | "automation"
-  | "customMetrics";
+  | "customMetrics"
+  | "gear"
+  | "workoutLibrary"
+  | "streamZones"
+  | "savedActivities"
+  | "dashboard"
+  | "routeOverrides"
+  | "annualPlan"
+  | "eventLinks"
+  | "customLaps"
+  | "activityLayout"
+  | "importedCalendar";
 
 /** Column name for each synced section in mytempo_account_data. */
 const ACCOUNT_DATA_COLUMNS: Record<AccountDataSection, string> = {
@@ -512,7 +523,23 @@ const ACCOUNT_DATA_COLUMNS: Record<AccountDataSection, string> = {
   brain: "brain",
   automation: "automation",
   customMetrics: "custom_metrics",
+  gear: "gear",
+  workoutLibrary: "workout_library",
+  streamZones: "stream_zones",
+  savedActivities: "saved_activities",
+  dashboard: "dashboard",
+  routeOverrides: "route_overrides",
+  annualPlan: "annual_plan",
+  eventLinks: "event_links",
+  customLaps: "custom_laps",
+  activityLayout: "activity_layout",
+  importedCalendar: "imported_calendar",
 };
+
+const DATA_SELECT_COLUMNS = Object.values(ACCOUNT_DATA_COLUMNS).join(",");
+const ACTIVITY_METRICS_SELECT_COLUMNS =
+  "settings,progress,brain,automation,custom_metrics";
+const BASE_SELECT_COLUMNS = "settings,progress,brain,automation";
 
 type AccountDataRow = {
   settings?: unknown;
@@ -520,6 +547,17 @@ type AccountDataRow = {
   brain?: unknown;
   automation?: unknown;
   custom_metrics?: unknown;
+  gear?: unknown;
+  workout_library?: unknown;
+  stream_zones?: unknown;
+  saved_activities?: unknown;
+  dashboard?: unknown;
+  route_overrides?: unknown;
+  annual_plan?: unknown;
+  event_links?: unknown;
+  custom_laps?: unknown;
+  activity_layout?: unknown;
+  imported_calendar?: unknown;
   updated_at?: unknown;
 };
 
@@ -529,6 +567,17 @@ export type StoredAccountData = {
   brain: unknown | null;
   automation: unknown | null;
   customMetrics: unknown | null;
+  gear: unknown | null;
+  workoutLibrary: unknown | null;
+  streamZones: unknown | null;
+  savedActivities: unknown | null;
+  dashboard: unknown | null;
+  routeOverrides: unknown | null;
+  annualPlan: unknown | null;
+  eventLinks: unknown | null;
+  customLaps: unknown | null;
+  activityLayout: unknown | null;
+  importedCalendar: unknown | null;
   updatedAt: string | null;
 };
 
@@ -539,27 +588,43 @@ export async function getAccountData(
   try {
     rows = await rest<AccountDataRow[]>("mytempo_account_data", {
       query: {
-        select: "settings,progress,brain,automation,custom_metrics,updated_at",
+        select: `${DATA_SELECT_COLUMNS},updated_at`,
         account_id: `eq.${accountId}`,
         limit: "1",
       },
     });
   } catch (error) {
-    // Deployments that have not run the activity metrics migration yet keep
-    // loading the original four sections instead of failing the whole sync.
+    // Deployments that have not run the newer migrations yet keep loading the
+    // sections whose columns exist instead of failing the whole sync.
     if (
       !(error instanceof AccountStoreError) ||
       error.code !== "account_store_not_ready"
     ) {
       throw error;
     }
-    rows = await rest<AccountDataRow[]>("mytempo_account_data", {
-      query: {
-        select: "settings,progress,brain,automation,updated_at",
-        account_id: `eq.${accountId}`,
-        limit: "1",
-      },
-    });
+    try {
+      rows = await rest<AccountDataRow[]>("mytempo_account_data", {
+        query: {
+          select: `${ACTIVITY_METRICS_SELECT_COLUMNS},updated_at`,
+          account_id: `eq.${accountId}`,
+          limit: "1",
+        },
+      });
+    } catch (retryError) {
+      if (
+        !(retryError instanceof AccountStoreError) ||
+        retryError.code !== "account_store_not_ready"
+      ) {
+        throw retryError;
+      }
+      rows = await rest<AccountDataRow[]>("mytempo_account_data", {
+        query: {
+          select: `${BASE_SELECT_COLUMNS},updated_at`,
+          account_id: `eq.${accountId}`,
+          limit: "1",
+        },
+      });
+    }
   }
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row) return null;
@@ -569,6 +634,17 @@ export async function getAccountData(
     brain: row.brain ?? null,
     automation: row.automation ?? null,
     customMetrics: row.custom_metrics ?? null,
+    gear: row.gear ?? null,
+    workoutLibrary: row.workout_library ?? null,
+    streamZones: row.stream_zones ?? null,
+    savedActivities: row.saved_activities ?? null,
+    dashboard: row.dashboard ?? null,
+    routeOverrides: row.route_overrides ?? null,
+    annualPlan: row.annual_plan ?? null,
+    eventLinks: row.event_links ?? null,
+    customLaps: row.custom_laps ?? null,
+    activityLayout: row.activity_layout ?? null,
+    importedCalendar: row.imported_calendar ?? null,
     updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
   };
 }
@@ -579,26 +655,17 @@ export async function getAccountData(
  */
 export async function ensureAccountData(
   accountId: string,
-  data: {
-    settings: unknown;
-    progress: unknown;
-    brain: unknown;
-    automation: unknown;
-    customMetrics: unknown;
-  },
+  data: Record<AccountDataSection, unknown>,
 ): Promise<void> {
+  const body: Record<string, unknown> = { account_id: accountId };
+  for (const section of Object.keys(ACCOUNT_DATA_COLUMNS) as AccountDataSection[]) {
+    body[ACCOUNT_DATA_COLUMNS[section]] = data[section] ?? null;
+  }
   await rest<null>("mytempo_account_data", {
     method: "POST",
     query: { on_conflict: "account_id" },
     prefer: "resolution=ignore-duplicates,return=minimal",
-    body: {
-      account_id: accountId,
-      settings: data.settings,
-      progress: data.progress,
-      brain: data.brain,
-      automation: data.automation,
-      custom_metrics: data.customMetrics,
-    },
+    body,
   });
 }
 

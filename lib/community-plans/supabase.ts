@@ -911,10 +911,16 @@ export async function deleteCommunityPlan(input: {
 /* Copy and reports                                                           */
 /* -------------------------------------------------------------------------- */
 
+export type CopyCommunityPlanResult = {
+  plan: MyPlan;
+  /** Copy count after this copy, for the page to show right away. */
+  copyCount: number;
+};
+
 export async function copyCommunityPlan(input: {
   accountId: string;
   source: CommunityPlanDetail;
-}): Promise<MyPlan> {
+}): Promise<CopyCommunityPlanResult> {
   const now = new Date().toISOString();
   const source = input.source;
   const inserted = await rest<PlanRow[]>("mytempo_training_plans", {
@@ -948,22 +954,61 @@ export async function copyCommunityPlan(input: {
     );
   }
   // Demo and built-in plans have no stored row to count against.
+  let copyCount = source.copyCount;
   if (!source.demo && !isDemoCommunityPlanId(source.id)) {
-    try {
-      await rest<null>("mytempo_community_plans", {
-        method: "PATCH",
-        query: {
-          id: `eq.${source.id}`,
-          status: "eq.published",
-        },
-        prefer: "return=minimal",
-        body: { copy_count: source.copyCount + 1 },
-      });
-    } catch {
-      // The copy is already saved; a failed counter update must not lose it.
-    }
+    const counted = await incrementCommunityCopyCount(source.id, source.copyCount);
+    if (counted !== null) copyCount = counted;
   }
-  return plan;
+  return { plan, copyCount };
+}
+
+/**
+ * Add one to a published plan's copy count and return the new number. Uses
+ * the atomic database function when it exists, so two copies at the same time
+ * both count; otherwise falls back to a fresh read and PATCH. A failed
+ * counter update never loses the saved copy.
+ */
+async function incrementCommunityCopyCount(
+  planId: string,
+  fallbackCount: number,
+): Promise<number | null> {
+  try {
+    const value = await rest<unknown>("rpc/mytempo_increment_community_plan_copy", {
+      method: "POST",
+      body: { target_id: planId },
+    });
+    const parsed =
+      typeof value === "number"
+        ? value
+        : typeof value === "string" && value.trim() !== ""
+          ? Number(value)
+          : Number.NaN;
+    if (Number.isFinite(parsed) && parsed >= 0) return Math.floor(parsed);
+  } catch {
+    // Older deployments without the function use the fallback below.
+  }
+  let base = fallbackCount;
+  try {
+    const latest = await getPublishedCommunityPlan(planId);
+    if (latest) base = Math.max(base, latest.copyCount);
+  } catch {
+    // Keep the count from the page load when the fresh read fails.
+  }
+  const next = base + 1;
+  try {
+    await rest<null>("mytempo_community_plans", {
+      method: "PATCH",
+      query: {
+        id: `eq.${planId}`,
+        status: "eq.published",
+      },
+      prefer: "return=minimal",
+      body: { copy_count: next },
+    });
+  } catch {
+    // The copy is already saved; a failed counter update must not lose it.
+  }
+  return next;
 }
 
 export async function saveCommunityPlanReport(input: {

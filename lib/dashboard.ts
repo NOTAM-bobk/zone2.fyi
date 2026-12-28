@@ -16,6 +16,7 @@ import {
  */
 
 export const DASHBOARD_STORAGE_KEY = "splitline:dashboard:v1";
+export const DASHBOARD_CHANGE_EVENT = "splitline:dashboard-changed";
 export const DASHBOARD_MAX_CHARTS = 12;
 
 export const DASHBOARD_CHART_TYPES = [

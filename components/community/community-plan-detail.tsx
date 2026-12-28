@@ -16,6 +16,7 @@ import {
   PlanSessionCount,
 } from "@/components/community/plan-structure-view";
 import type { CommunityViewer } from "@/components/community/community-shell";
+import { AnimatedValue } from "@/components/ui/animated-value";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { SportTile } from "@/components/ui/sport-mark";
@@ -123,9 +124,19 @@ export function CommunityPlanDetailView({
     }
     setCopyState({ status: "copying" });
     try {
-      await apiJson(`/api/community/plans/${encodeURIComponent(plan.id)}/copy`, {
-        method: "POST",
-      });
+      const result = await apiJson<{ ok: true; copyCount?: unknown }>(
+        `/api/community/plans/${encodeURIComponent(plan.id)}/copy`,
+        { method: "POST" },
+      );
+      setPlan((current) => ({
+        ...current,
+        copyCount:
+          typeof result.copyCount === "number" &&
+          Number.isFinite(result.copyCount) &&
+          result.copyCount >= 0
+            ? Math.floor(result.copyCount)
+            : current.copyCount + 1,
+      }));
       setCopyState({ status: "success" });
     } catch (caught) {
       setCopyState({
@@ -352,8 +363,13 @@ export function CommunityPlanDetailView({
           </Button>
           <span className="tnum inline-flex items-center gap-1.5 text-xs text-muted">
             <Copy aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
-            {plan.copyCount} {plan.copyCount === 1 ? "copy" : "copies"} ·{" "}
-            <PlanSessionCount structure={plan.structure} />
+            <span>
+              <AnimatedValue
+                text={`${plan.copyCount} ${plan.copyCount === 1 ? "copy" : "copies"}`}
+                mode="count"
+              />{" "}
+              · <PlanSessionCount structure={plan.structure} />
+            </span>
           </span>
         </div>
 

@@ -9,6 +9,7 @@ import {
 import type { CalendarEventSummary } from "@/lib/intervals/types";
 
 export const IMPORTED_CALENDAR_STORAGE_KEY = "splitline:imported-calendar:v1";
+export const IMPORTED_CALENDAR_CHANGE_EVENT = "mytempo:imported-calendar-changed";
 export const MAX_IMPORT_BYTES = 1_000_000;
 export const MAX_IMPORTED_EVENTS = 2_000;
 export const MAX_RECURRENCES = 500;

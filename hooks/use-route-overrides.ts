@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import {
   DEFAULT_ROUTE_OVERRIDES,
+  ROUTE_OVERRIDES_CHANGE_EVENT,
   ROUTE_OVERRIDES_STORAGE_KEY,
   mergeRoutesInOverrides,
   parseRouteOverrides,
@@ -51,10 +52,16 @@ function subscribe(listener: () => void): () => void {
     cachedRaw = undefined;
     notify();
   };
+  const onLocalChange = () => {
+    cachedRaw = undefined;
+    notify();
+  };
   window.addEventListener("storage", onStorage);
+  window.addEventListener(ROUTE_OVERRIDES_CHANGE_EVENT, onLocalChange);
   return () => {
     listeners.delete(listener);
     window.removeEventListener("storage", onStorage);
+    window.removeEventListener(ROUTE_OVERRIDES_CHANGE_EVENT, onLocalChange);
   };
 }
 
@@ -68,6 +75,7 @@ function write(next: RouteOverrides): void {
   } catch {
     storageUnavailable = true;
   }
+  window.dispatchEvent(new Event(ROUTE_OVERRIDES_CHANGE_EVENT));
   notify();
 }
 

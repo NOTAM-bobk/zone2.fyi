@@ -2,12 +2,13 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import {
+  IMPORTED_CALENDAR_CHANGE_EVENT,
   IMPORTED_CALENDAR_STORAGE_KEY,
   parseStoredImportedCalendar,
   type ImportedCalendar,
 } from "@/lib/calendar-import";
 
-const LOCAL_CHANGE_EVENT = "mytempo:imported-calendar-changed";
+const LOCAL_CHANGE_EVENT = IMPORTED_CALENDAR_CHANGE_EVENT;
 
 let cachedRaw: string | null | undefined;
 let cachedCalendar: ImportedCalendar | null = null;
@@ -47,7 +48,10 @@ function subscribe(listener: () => void): () => void {
     cachedRaw = undefined;
     notify();
   };
-  const onLocalChange = () => notify();
+  const onLocalChange = () => {
+    cachedRaw = undefined;
+    notify();
+  };
   window.addEventListener("storage", onStorage);
   window.addEventListener(LOCAL_CHANGE_EVENT, onLocalChange);
   return () => {

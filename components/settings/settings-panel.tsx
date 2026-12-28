@@ -285,7 +285,7 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         label: "API & developers",
         icon: KeyRound,
         keywords:
-          "api key keys token oauth developer developers apps third-party public api access integrations",
+"api key keys token oauth developer developers apps third-party public api access integrations mcp model context protocol agent coming soon",
       },
     ],
   },
@@ -1814,20 +1814,18 @@ export function SettingsPanel({
             href={INSTAGRAM_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium text-on-surface/80 transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+            className="flex h-8 w-full items-center gap-2.5 rounded-lg px-3 text-[0.8125rem] font-medium text-on-surface/80 transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
           >
-            <InstagramLogo className="size-4 shrink-0 text-muted" />
+            <InstagramLogo className="size-3.5 shrink-0 text-muted" />
             Follow on Instagram
             <ExternalLink
               aria-hidden="true"
-              className="ml-auto size-3.5 shrink-0 text-muted"
+              className="ml-auto size-3 shrink-0 text-muted"
               strokeWidth={1.75}
             />
           </a>
-          <div className="mt-3 border-t border-outline pt-3">
-            <div>
-              <TrustpilotWidget />
-            </div>
+          <div className="pt-1">
+            <TrustpilotWidget />
           </div>
         </div>
       </aside>
@@ -1848,20 +1846,18 @@ export function SettingsPanel({
               href={INSTAGRAM_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2.5 rounded-lg text-sm font-medium text-on-surface underline decoration-outline-strong underline-offset-4 transition-colors duration-150 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex items-center gap-2 rounded-lg text-[0.8125rem] font-medium text-on-surface underline decoration-outline-strong underline-offset-4 transition-colors duration-150 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <InstagramLogo className="size-4 shrink-0 text-muted" />
+              <InstagramLogo className="size-3.5 shrink-0 text-muted" />
               Follow on Instagram
               <ExternalLink
                 aria-hidden="true"
-                className="size-3.5 shrink-0 text-muted"
+                className="size-3 shrink-0 text-muted"
                 strokeWidth={1.75}
               />
             </a>
-            <div className="mt-5">
-              <div className="max-w-sm">
-                <TrustpilotWidget />
-              </div>
+            <div className="mt-1.5 max-w-[240px]">
+              <TrustpilotWidget />
             </div>
           </div>
         </div>

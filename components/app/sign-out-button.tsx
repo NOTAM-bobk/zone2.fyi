@@ -149,10 +149,10 @@ export function SignOutButton({
                 id={descriptionId}
                 className="mt-1.5 text-sm leading-relaxed text-muted"
               >
-                Signing out removes your wearable connections and the local
-                copy of Progress, Athlete Brain, Automation, settings, and
-                calendar events from this device. Your zone2 account and the
-                data saved to the backend stay safe.
+                Signing out removes your wearable connections, your synced
+                settings and training data, and calendar events from this
+                device. Your zone2 account and the data saved to the backend
+                stay safe.
               </p>
               <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 <button

@@ -489,7 +489,7 @@ export function RouteDetailView({ routeId }: { routeId: string }) {
             </ul>
             <p className="text-xs leading-relaxed text-muted">
               Wrong match? Remove the activity from this route. It stays out of
-              route matching in this browser.
+              route matching on your account.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Link

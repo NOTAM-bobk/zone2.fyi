@@ -58,6 +58,32 @@ export async function GET() {
             "customMetrics",
             row.customMetrics,
           ),
+          gear: normalizeStoredSection("gear", row.gear),
+          workoutLibrary: normalizeStoredSection(
+            "workoutLibrary",
+            row.workoutLibrary,
+          ),
+          streamZones: normalizeStoredSection("streamZones", row.streamZones),
+          savedActivities: normalizeStoredSection(
+            "savedActivities",
+            row.savedActivities,
+          ),
+          dashboard: normalizeStoredSection("dashboard", row.dashboard),
+          routeOverrides: normalizeStoredSection(
+            "routeOverrides",
+            row.routeOverrides,
+          ),
+          annualPlan: normalizeStoredSection("annualPlan", row.annualPlan),
+          eventLinks: normalizeStoredSection("eventLinks", row.eventLinks),
+          customLaps: normalizeStoredSection("customLaps", row.customLaps),
+          activityLayout: normalizeStoredSection(
+            "activityLayout",
+            row.activityLayout,
+          ),
+          importedCalendar: normalizeStoredSection(
+            "importedCalendar",
+            row.importedCalendar,
+          ),
           updatedAt: row.updatedAt,
         }
       : emptyAccountDataSnapshot();
@@ -67,7 +93,7 @@ export async function GET() {
   }
 }
 
-/** Save one synced section: settings, progress, brain, automation, or custom metrics. */
+/** Save one synced section: settings, progress, brain, automation, custom metrics, gear, and the other athlete data sections. */
 export async function PUT(request: NextRequest) {
   if (!isSameOriginRequest(request)) {
     return jsonError(403, "forbidden", "This request came from another site.");

@@ -139,10 +139,11 @@ export default function CookiesPage() {
           mode, and the Offline snapshot switch. The local storage copy also
           includes Progress, Athlete Brain notes, automation rules, AI chat
           history, saved activities, imported .ics calendar dates, custom
-          metrics for activity files, the device workout library, and gear
-          lists. When you are signed in to a zone2 account, settings, Progress,
-          Athlete Brain, and automation rules also save to the backend so they
-          follow your account. The local copy contains no API keys or session
+          metrics for activity files, the workout library, gear lists, custom
+          stream zones, dashboard layout, activity layout, and route overrides.
+          When you are signed in to a zone2 account, settings, Progress,
+          Athlete Brain, automation rules, and those saved training lists also
+          save to the backend so they follow your account. The local copy contains no API keys or session
           tokens. Signing out clears the synced local sections, and clearing
           site data removes the rest.
         </p>

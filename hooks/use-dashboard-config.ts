@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import {
   addDashboardChart,
   createDefaultDashboardConfig,
+  DASHBOARD_CHANGE_EVENT,
   DASHBOARD_STORAGE_KEY,
   moveDashboardChart,
   parseDashboardConfig,
@@ -51,10 +52,16 @@ function subscribe(listener: () => void): () => void {
     cachedRaw = undefined;
     for (const item of [...listeners]) item();
   };
+  const onLocalChange = () => {
+    cachedRaw = undefined;
+    for (const item of [...listeners]) item();
+  };
   window.addEventListener("storage", onStorage);
+  window.addEventListener(DASHBOARD_CHANGE_EVENT, onLocalChange);
   return () => {
     listeners.delete(listener);
     window.removeEventListener("storage", onStorage);
+    window.removeEventListener(DASHBOARD_CHANGE_EVENT, onLocalChange);
   };
 }
 
@@ -68,6 +75,7 @@ function write(next: DashboardConfig): void {
   } catch {
     storageUnavailable = true;
   }
+  window.dispatchEvent(new Event(DASHBOARD_CHANGE_EVENT));
   notify();
 }
 

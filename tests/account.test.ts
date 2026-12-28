@@ -242,14 +242,54 @@ describe("account password, public ID, and validation rules", () => {
   it("normalizes account sections before saving", () => {
     const defaults = defaultAccountData();
     expect(Object.keys(defaults).sort()).toEqual([
+      "activityLayout",
+      "annualPlan",
       "automation",
       "brain",
+      "customLaps",
       "customMetrics",
+      "dashboard",
+      "eventLinks",
+      "gear",
+      "importedCalendar",
       "progress",
+      "routeOverrides",
+      "savedActivities",
       "settings",
+      "streamZones",
+      "workoutLibrary",
     ]);
     expect(defaults.automation).toEqual([]);
     expect(defaults.customMetrics).toEqual([]);
+    expect(defaults.gear).toEqual({ gear: [], assignments: {} });
+    expect(defaults.workoutLibrary).toEqual([]);
+    expect(defaults.streamZones).toEqual([]);
+    expect(defaults.savedActivities).toEqual([]);
+    expect(defaults.annualPlan).toBeNull();
+    expect(defaults.importedCalendar).toBeNull();
+    for (const section of [
+      "gear",
+      "workoutLibrary",
+      "streamZones",
+      "savedActivities",
+      "dashboard",
+      "routeOverrides",
+      "annualPlan",
+      "eventLinks",
+      "customLaps",
+      "activityLayout",
+      "importedCalendar",
+    ] as const) {
+      expect(() =>
+        normalizeAccountSection(section, defaults[section]),
+      ).not.toThrow();
+    }
+    expect(() => normalizeAccountSection("gear", {})).toThrow(
+      AccountDataValidationError,
+    );
+    expect(() => normalizeAccountSection("customLaps", [])).toThrow(
+      AccountDataValidationError,
+    );
     expect(() => normalizeAccountSection("progress", defaults.progress)).not.toThrow();
     expect(() => normalizeAccountSection("brain", defaults.brain)).not.toThrow();
     expect(() => normalizeAccountSection("settings", { ...DEFAULT_PREFERENCES, theme: "dark" })).not.toThrow();
