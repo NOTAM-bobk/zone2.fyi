@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Copy } from "lucide-react";
+import { AnimatedValue } from "@/components/ui/animated-value";
 import { SportTile } from "@/components/ui/sport-mark";
 import {
   communityGoalLabel,
@@ -85,7 +86,10 @@ export function CommunityPlanCard({ plan }: { plan: CommunityPlanSummary }) {
         </div>
         <span className="tnum inline-flex shrink-0 items-center gap-1 text-xs text-muted">
           <Copy aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
-          {plan.copyCount} {plan.copyCount === 1 ? "copy" : "copies"}
+          <AnimatedValue
+            text={`${plan.copyCount} ${plan.copyCount === 1 ? "copy" : "copies"}`}
+            mode="count"
+          />
         </span>
       </div>
     </article>

@@ -10,7 +10,7 @@ import { computeGearStats, formatGearDistance } from "@/lib/gear";
 
 /**
  * Settings → Gear: a short status of the gear tracker with a link to the full
- * gear page. Gear lives in this browser, like the tracker under Tools.
+ * gear page. Gear saves in this browser and syncs to the signed-in account.
  */
 export function GearSettingsSection({ readOnly = false }: { readOnly?: boolean }) {
   const { state } = useGear(readOnly);
@@ -112,7 +112,7 @@ export function GearSettingsSection({ readOnly = false }: { readOnly?: boolean }
       </div>
 
       <p className="px-1 text-xs leading-relaxed text-muted">
-        Saved in this browser. Also in Tools → Gear.
+        Synced to your account. Also in Tools → Gear.
       </p>
     </div>
   );

@@ -4,6 +4,13 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import {
+  ActivityCardStatGrid,
+  activityPlanAriaText,
+  PlanPercentPill,
+  useActivityPlanPercent,
+  useCalendarCardDisplay,
+} from "@/components/calendar/calendar-card-display";
+import {
   ActivityChip,
   PlannedEventChip,
   getDayItems,
@@ -60,6 +67,8 @@ const HOUR_HEIGHT = 56;
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 const DAY_HEIGHT = HOURS.length * HOUR_HEIGHT;
 const ALL_DAY_LANE_CLASS = "h-[5.5rem]";
+/** Taller all-day lane when larger day cards are on. */
+const LARGE_ALL_DAY_LANE_CLASS = "h-[10rem]";
 const MIN_TIMED_MINUTES = 20;
 const DEFAULT_TIMED_MINUTES = 60;
 const COMPACT_BLOCK_HEIGHT = 38;
@@ -219,7 +228,9 @@ function WeekActivityBlock({
   const metaText = limited
     ? "Limited data"
     : [time, duration, distance].filter(Boolean).join(", ");
-  const ariaLabel = `${activity.name}${metaText ? `, ${metaText}` : ""}. Open activity insights`;
+  const { largeActivityCards } = useCalendarCardDisplay();
+  const plan = useActivityPlanPercent(activity);
+  const ariaLabel = `${activity.name}${metaText ? `, ${metaText}` : ""}${activityPlanAriaText(plan)}. Open activity insights`;
 
   return (
     <Link
@@ -247,22 +258,43 @@ function WeekActivityBlock({
           )}
         />
         <span className="min-w-0 flex-1 px-1.5 py-1.5 lg:px-2">
-          <span className="block truncate text-[0.8rem] font-semibold leading-tight text-on-surface">
-            {activity.name}
-          </span>
-          <span className="tnum mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.66rem] leading-none text-muted">
-            {limited ? (
-              <span>Limited data</span>
-            ) : (
-              <>
-                {time ? <span className="hidden xl:inline">{time}</span> : null}
-                {duration ? <span>{duration}</span> : null}
-                {distance ? (
-                  <span className="hidden lg:inline">{distance}</span>
-                ) : null}
-              </>
+          <span
+            className={cn(
+              "flex min-w-0 items-center gap-1.5",
+              largeActivityCards && "flex-wrap gap-y-1",
             )}
+          >
+            <span
+              className={cn(
+                "block min-w-0 flex-1 truncate text-[0.8rem] font-semibold leading-tight text-on-surface",
+                largeActivityCards && "basis-full",
+              )}
+            >
+              {activity.name}
+            </span>
+            {plan ? (
+              <PlanPercentPill percent={plan.percent} state={plan.state} short />
+            ) : null}
           </span>
+          {largeActivityCards && !limited ? (
+            <ActivityCardStatGrid activity={activity} unitSystem={unitSystem} />
+          ) : (
+            <span className="tnum mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.66rem] leading-none text-muted">
+              {limited ? (
+                <span>Limited data</span>
+              ) : (
+                <>
+                  {time ? (
+                    <span className="hidden xl:inline">{time}</span>
+                  ) : null}
+                  {duration ? <span>{duration}</span> : null}
+                  {distance ? (
+                    <span className="hidden lg:inline">{distance}</span>
+                  ) : null}
+                </>
+              )}
+            </span>
+          )}
         </span>
       </span>
     </Link>
@@ -377,7 +409,8 @@ function WeekTimedActivity({
   const metaText = limited
     ? "Limited data"
     : [time, duration, distance].filter(Boolean).join(" · ");
-  const ariaLabel = `${activity.name}${metaText ? `, ${metaText}` : ""}. Open activity insights`;
+  const plan = useActivityPlanPercent(activity);
+  const ariaLabel = `${activity.name}${metaText ? `, ${metaText}` : ""}${activityPlanAriaText(plan)}. Open activity insights`;
 
   return (
     <Link
@@ -402,8 +435,13 @@ function WeekTimedActivity({
         )}
       />
       <span className="min-w-0 flex-1 px-1.5 py-1 lg:px-2">
-        <span className="block truncate text-[0.72rem] font-semibold leading-tight text-on-surface">
-          {activity.name}
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="block min-w-0 flex-1 truncate text-[0.72rem] font-semibold leading-tight text-on-surface">
+            {activity.name}
+          </span>
+          {plan ? (
+            <PlanPercentPill percent={plan.percent} state={plan.state} short />
+          ) : null}
         </span>
         {showMeta && metaText ? (
           <span className="tnum mt-0.5 block truncate text-[0.62rem] leading-tight text-muted">
@@ -575,6 +613,7 @@ function WeekDayColumn({
   inverted: boolean;
 }) {
   const { setNodeRef, isOver } = useDayDropTarget(day);
+  const { largeDayCards } = useCalendarCardDisplay();
   const isToday = day === todayKey;
   const dayLabel = formatDayLong(day);
 
@@ -608,7 +647,7 @@ function WeekDayColumn({
       <div
         className={cn(
           "scrollbar-none pointer-events-none relative z-0 flex shrink-0 flex-col gap-1 overflow-y-auto border-b border-outline px-1 pb-1.5 pt-2 sm:gap-1.5 sm:px-2",
-          ALL_DAY_LANE_CLASS,
+          largeDayCards ? LARGE_ALL_DAY_LANE_CLASS : ALL_DAY_LANE_CLASS,
         )}
       >
         {layout.allDay.map((item) =>
@@ -841,6 +880,7 @@ export function WeekView({
   inverted?: boolean;
 }) {
   const weekDays = getWeekDays(anchorKey, weekStartsOn);
+  const { largeDayCards } = useCalendarCardDisplay();
   const orderedDays = inverted ? [...weekDays].reverse() : weekDays;
   const layouts = new Map<DateKey, DayLayout>();
   const itemsByDay = new Map<DateKey, DayItem[]>();
@@ -1003,7 +1043,7 @@ export function WeekView({
             <div
               className={cn(
                 "flex items-end justify-end border-b border-outline px-1.5 pb-1.5 text-[0.58rem] font-medium leading-none text-muted",
-                ALL_DAY_LANE_CLASS,
+                largeDayCards ? LARGE_ALL_DAY_LANE_CLASS : ALL_DAY_LANE_CLASS,
               )}
             >
               All day

@@ -269,6 +269,72 @@ export function getLatestPmc(
   };
 }
 
+/**
+ * True when any wellness day has fitness (CTL) or fatigue (ATL) values. When
+ * this is false, the fitness page falls back to uploaded activity files.
+ */
+export function hasWellnessLoad(records: readonly WellnessDay[]): boolean {
+  return records.some(
+    (record) =>
+      isValidDateKey(record.date) &&
+      (record.ctl !== null || record.atl !== null),
+  );
+}
+
+/**
+ * True when the fitness page should read uploaded activity files for its
+ * cards, PMC, and ramp rate: the account has uploads only, or the provider
+ * has no CTL/ATL values to show. Provider requests that are still loading or
+ * failed keep the current provider path.
+ */
+export function needsUploadedFitness(input: {
+  filesOnly: boolean;
+  providerHasLoad: boolean;
+  providerPending: boolean;
+  providerFailed: boolean;
+}): boolean {
+  return (
+    input.filesOnly ||
+    (!input.providerPending && !input.providerFailed && !input.providerHasLoad)
+  );
+}
+
+export type FitnessSourceState = {
+  usingUploaded: boolean;
+  pending: boolean;
+  errorSource: "provider" | "files" | null;
+};
+
+/**
+ * Pick the source for the fitness cards, PMC, and ramp rate. Provider
+ * wellness CTL/ATL stays first. Uploaded daily rows fill in only when
+ * `wantsUploaded` is true and at least one day exists.
+ */
+export function resolveFitnessSource(input: {
+  filesOnly: boolean;
+  wantsUploaded: boolean;
+  providerPending: boolean;
+  providerFailed: boolean;
+  uploadsPending: boolean;
+  uploadsFailed: boolean;
+  uploadCount: number;
+}): FitnessSourceState {
+  const usingUploaded = input.wantsUploaded && input.uploadCount > 0;
+  const pending = input.filesOnly
+    ? input.uploadsPending
+    : input.providerPending || (input.wantsUploaded && input.uploadsPending);
+  const errorSource = input.filesOnly
+    ? input.uploadsFailed
+      ? "files"
+      : null
+    : input.providerFailed
+      ? "provider"
+      : input.wantsUploaded && input.uploadsFailed
+        ? "files"
+        : null;
+  return { usingUploaded, pending, errorSource };
+}
+
 export type FormTone = "fresh" | "neutral" | "working" | "overloaded";
 
 export function describeForm(

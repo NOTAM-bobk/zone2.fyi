@@ -98,9 +98,13 @@ export default function PrivacyPage() {
       <LegalSection title="Data saved to your account">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <strong>Settings, progress, Athlete Brain, and automation.</strong>{" "}
-            When backend sync is on, these four sections save to the Supabase
-            table{" "}
+            <strong>Settings, progress, and saved training data.</strong>{" "}
+            When backend sync is on, settings (including custom heart-rate
+            zones), progress, Athlete Brain, automation rules, custom metric
+            formulas, gear lists, saved workouts, custom stream zones, saved
+            activities, dashboard layout, route overrides, the annual plan
+            draft, event-activity links, custom laps, activity layout, and an
+            imported .ics calendar save to the Supabase table{" "}
             <code className="font-mono text-[0.9em]">mytempo_account_data</code>{" "}
             as JSON. The app keeps a working copy in your browser&apos;s local
             storage. Signing out clears the synced local copy from this device
@@ -364,15 +368,15 @@ export default function PrivacyPage() {
             short-lived Better Auth cookie in the same way.
           </li>
           <li>
-            Display preferences, Progress history, Athlete Brain notes,
+            Display preferences, progress history, Athlete Brain notes,
             automation rules, AI chat history, saved activities, imported
-            .ics calendar dates, custom metrics for activity files, the device
+            .ics calendar dates, custom metrics for activity files, the
             workout library, gear lists, custom stream zones, CSV stream
             edits, activity summary layouts and custom panels, route overrides,
             and imported Strava archive rows are kept in your browser&apos;s
             local storage. Signing out removes the local copy of synced account
-            sections, Progress, Athlete Brain, and automation rules from this
-            device; device-only tool data stays until you clear it.
+            sections from this device; device-only tool data stays until you
+            clear it.
           </li>
           <li>
             If you turn on Offline snapshot in Settings, a read-only copy of

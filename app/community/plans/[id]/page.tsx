@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CommunityPlanDetailView } from "@/components/community/community-plan-detail";
-import {
-  CommunityShell,
-  type CommunityViewer,
-} from "@/components/community/community-shell";
+import { CommunityFrame } from "@/components/community/community-frame";
+import type { CommunityViewer } from "@/components/community/community-shell";
 import { Mascot } from "@/components/ui/mascot";
 import {
   isCommunityPlanOwnedBy,
@@ -76,17 +74,17 @@ export default async function CommunityPlanPage({ params }: PageProps) {
     lookup = await lookupPublicCommunityPlan(id);
   } catch {
     return (
-      <CommunityShell viewer={viewer}>
+      <CommunityFrame viewer={viewer}>
         <PlanUnavailable message="Community plans could not be loaded. Try again in a moment." />
-      </CommunityShell>
+      </CommunityFrame>
     );
   }
   if (lookup.status === "not_found") notFound();
   if (lookup.status === "unavailable") {
     return (
-      <CommunityShell viewer={viewer}>
+      <CommunityFrame viewer={viewer}>
         <PlanUnavailable message={lookup.message} />
-      </CommunityShell>
+      </CommunityFrame>
     );
   }
 
@@ -97,8 +95,8 @@ export default async function CommunityPlanPage({ params }: PageProps) {
       : false;
 
   return (
-    <CommunityShell viewer={viewer}>
+    <CommunityFrame viewer={viewer}>
       <CommunityPlanDetailView plan={plan} viewer={viewer} isOwner={isOwner} />
-    </CommunityShell>
+    </CommunityFrame>
   );
 }

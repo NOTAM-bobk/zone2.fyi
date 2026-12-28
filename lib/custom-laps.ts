@@ -18,6 +18,7 @@ import {
  */
 
 export const ACTIVITY_LAPS_STORAGE_KEY = "splitline:activity-laps:v1";
+export const ACTIVITY_LAPS_CHANGE_EVENT = "splitline:activity-laps-changed";
 export const MAX_CUSTOM_LAPS = 30;
 export const MAX_TRACKED_SEGMENTS = 120;
 

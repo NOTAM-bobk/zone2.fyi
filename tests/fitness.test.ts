@@ -22,6 +22,9 @@ import {
   getFitnessRange,
   getLatestPmc,
   getWellnessFetchRange,
+  hasWellnessLoad,
+  needsUploadedFitness,
+  resolveFitnessSource,
   toVolumeChartRows,
 } from "@/lib/fitness";
 import { addDays, dateKeyToUtcMs } from "@/lib/date-keys";
@@ -201,6 +204,179 @@ describe("getLatestPmc", () => {
       getLatestPmc([wellness("2026-12-18", { hrv: 70 })], "2026-12-18"),
     ).toBeNull();
     expect(getLatestPmc([], "2026-12-18")).toBeNull();
+  });
+
+  it("detects whether wellness days carry fitness or fatigue", () => {
+    expect(hasWellnessLoad([])).toBe(false);
+    expect(hasWellnessLoad([wellness("2026-12-18", { hrv: 70 })])).toBe(false);
+    expect(hasWellnessLoad([wellness("2026-12-18", { ctl: 0, atl: 0 })])).toBe(
+      true,
+    );
+    expect(hasWellnessLoad([wellness("2026-12-18", { atl: 42 })])).toBe(true);
+  });
+});
+
+describe("fitness PMC source", () => {
+  it("keeps provider CTL/ATL first when the provider has load", () => {
+    expect(
+      needsUploadedFitness({
+        filesOnly: false,
+        providerHasLoad: true,
+        providerPending: false,
+        providerFailed: false,
+      }),
+    ).toBe(false);
+    expect(
+      resolveFitnessSource({
+        filesOnly: false,
+        wantsUploaded: false,
+        providerPending: false,
+        providerFailed: false,
+        uploadsPending: true,
+        uploadsFailed: false,
+        uploadCount: 30,
+      }),
+    ).toEqual({ usingUploaded: false, pending: false, errorSource: null });
+  });
+
+  it("waits for provider data and keeps provider errors first", () => {
+    expect(
+      needsUploadedFitness({
+        filesOnly: false,
+        providerHasLoad: false,
+        providerPending: true,
+        providerFailed: false,
+      }),
+    ).toBe(false);
+    expect(
+      resolveFitnessSource({
+        filesOnly: false,
+        wantsUploaded: false,
+        providerPending: true,
+        providerFailed: false,
+        uploadsPending: false,
+        uploadsFailed: false,
+        uploadCount: 0,
+      }),
+    ).toEqual({ usingUploaded: false, pending: true, errorSource: null });
+    expect(
+      needsUploadedFitness({
+        filesOnly: false,
+        providerHasLoad: false,
+        providerPending: false,
+        providerFailed: true,
+      }),
+    ).toBe(false);
+    expect(
+      resolveFitnessSource({
+        filesOnly: false,
+        wantsUploaded: false,
+        providerPending: false,
+        providerFailed: true,
+        uploadsPending: false,
+        uploadsFailed: true,
+        uploadCount: 0,
+      }),
+    ).toEqual({ usingUploaded: false, pending: false, errorSource: "provider" });
+  });
+
+  it("falls back to uploaded files when provider wellness has no CTL/ATL", () => {
+    expect(
+      needsUploadedFitness({
+        filesOnly: false,
+        providerHasLoad: false,
+        providerPending: false,
+        providerFailed: false,
+      }),
+    ).toBe(true);
+    expect(
+      resolveFitnessSource({
+        filesOnly: false,
+        wantsUploaded: true,
+        providerPending: false,
+        providerFailed: false,
+        uploadsPending: true,
+        uploadsFailed: false,
+        uploadCount: 0,
+      }),
+    ).toEqual({ usingUploaded: false, pending: true, errorSource: null });
+    expect(
+      resolveFitnessSource({
+        filesOnly: false,
+        wantsUploaded: true,
+        providerPending: false,
+        providerFailed: false,
+        uploadsPending: false,
+        uploadsFailed: false,
+        uploadCount: 30,
+      }),
+    ).toEqual({ usingUploaded: true, pending: false, errorSource: null });
+    expect(
+      resolveFitnessSource({
+        filesOnly: false,
+        wantsUploaded: true,
+        providerPending: false,
+        providerFailed: false,
+        uploadsPending: false,
+        uploadsFailed: false,
+        uploadCount: 0,
+      }),
+    ).toEqual({ usingUploaded: false, pending: false, errorSource: null });
+    expect(
+      resolveFitnessSource({
+        filesOnly: false,
+        wantsUploaded: true,
+        providerPending: false,
+        providerFailed: false,
+        uploadsPending: false,
+        uploadsFailed: true,
+        uploadCount: 0,
+      }),
+    ).toEqual({ usingUploaded: false, pending: false, errorSource: "files" });
+  });
+
+  it("uses uploaded files for accounts with no wearable connection", () => {
+    expect(
+      needsUploadedFitness({
+        filesOnly: true,
+        providerHasLoad: false,
+        providerPending: true,
+        providerFailed: false,
+      }),
+    ).toBe(true);
+    expect(
+      resolveFitnessSource({
+        filesOnly: true,
+        wantsUploaded: true,
+        providerPending: true,
+        providerFailed: false,
+        uploadsPending: true,
+        uploadsFailed: false,
+        uploadCount: 0,
+      }),
+    ).toEqual({ usingUploaded: false, pending: true, errorSource: null });
+    expect(
+      resolveFitnessSource({
+        filesOnly: true,
+        wantsUploaded: true,
+        providerPending: true,
+        providerFailed: false,
+        uploadsPending: false,
+        uploadsFailed: false,
+        uploadCount: 12,
+      }),
+    ).toEqual({ usingUploaded: true, pending: false, errorSource: null });
+    expect(
+      resolveFitnessSource({
+        filesOnly: true,
+        wantsUploaded: true,
+        providerPending: true,
+        providerFailed: false,
+        uploadsPending: false,
+        uploadsFailed: true,
+        uploadCount: 0,
+      }),
+    ).toEqual({ usingUploaded: false, pending: false, errorSource: "files" });
   });
 });
 

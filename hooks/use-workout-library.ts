@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { WorkoutFormValues } from "@/lib/garmin-mcp/workout-spec";
 import {
+  WORKOUT_LIBRARY_CHANGE_EVENT,
   WORKOUT_LIBRARY_STORAGE_KEY,
   createWorkoutLibraryEntry,
   parseWorkoutLibrary,
@@ -10,7 +11,7 @@ import {
   type WorkoutLibraryEntry,
 } from "@/lib/workout-library";
 
-const LOCAL_CHANGE_EVENT = "zone2:workout-library-changed";
+const LOCAL_CHANGE_EVENT = WORKOUT_LIBRARY_CHANGE_EVENT;
 const EMPTY_LIBRARY: WorkoutLibraryEntry[] = [];
 
 let cachedRaw: string | null | undefined;
@@ -51,7 +52,10 @@ function subscribe(listener: () => void): () => void {
     cachedRaw = undefined;
     notify();
   };
-  const onLocalChange = () => notify();
+  const onLocalChange = () => {
+    cachedRaw = undefined;
+    notify();
+  };
   window.addEventListener("storage", onStorage);
   window.addEventListener(LOCAL_CHANGE_EVENT, onLocalChange);
   return () => {

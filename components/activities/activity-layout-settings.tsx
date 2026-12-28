@@ -247,7 +247,7 @@ export function ActivityLayoutSettings({
                 Customize activity
               </h2>
               <p className="mt-1 text-sm leading-relaxed text-muted">
-                Choose how the summary and charts look. Saved in this browser.
+                Choose how the summary and charts look. Synced to your account.
               </p>
             </div>
             <button
@@ -758,7 +758,7 @@ export function ActivityLayoutSettings({
 
             <section className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-outline pt-5">
               <p className="text-xs leading-relaxed text-muted">
-                Hidden fields and order save for every activity in this browser.
+                Hidden fields and order save for every activity on your account.
                 {layout.panels.length > 0 && !labOn
                   ? " Saved panels stay hidden while Lab features are off."
                   : ""}

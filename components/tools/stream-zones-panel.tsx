@@ -743,9 +743,9 @@ export function StreamZonesPanel() {
       ) : null}
 
       <p className="text-xs leading-relaxed text-muted">
-        Zone sets are saved in this browser on this device. Time in zones uses
-        the recorded samples, so a 1-second activity and a smart-recorded
-        activity can differ slightly.
+        Zone sets are saved in this browser and sync to your account. Time in
+        zones uses the recorded samples, so a 1-second activity and a
+        smart-recorded activity can differ slightly.
       </p>
     </section>
   );

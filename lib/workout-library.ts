@@ -17,8 +17,9 @@ import {
   summarizeWorkoutPlan,
 } from "@/lib/workout-planning";
 
-/** Saved workouts live in this browser, not on a server. */
+/** Saved workouts stay in this browser and sync to the signed-in account. */
 export const WORKOUT_LIBRARY_STORAGE_KEY = "zone2:workout-library:v1";
+export const WORKOUT_LIBRARY_CHANGE_EVENT = "zone2:workout-library-changed";
 export const WORKOUT_LIBRARY_MAX_ENTRIES = 100;
 
 export type WorkoutLibraryEntry = {

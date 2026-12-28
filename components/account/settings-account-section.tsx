@@ -85,14 +85,15 @@ function SyncStatusLine() {
     return (
       <p role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary">
         <Check aria-hidden="true" className="size-3.5" strokeWidth={2.2} />
-        Progress, Athlete Brain, Automation, settings, and calendar events save to your account.
+        Settings, progress, gear, zones, and saved training data save to your
+        account.
       </p>
     );
   }
   return (
     <p className="text-xs leading-relaxed text-muted">
-      Progress, Athlete Brain, Automation, settings, and calendar events sync to
-      your account.
+      Settings, progress, gear, zones, and saved training data sync to your
+      account.
     </p>
   );
 }
@@ -206,11 +207,6 @@ export function SettingsAccountSection({
         body: JSON.stringify({ confirm: "DELETE" }),
       });
       clearAccountLocalData();
-      try {
-        window.localStorage.removeItem("zone2:workout-library:v1");
-      } catch {
-        // Storage may be blocked; the account is already deleted.
-      }
       window.location.assign("/");
     } catch (caught) {
       setDeleteError(

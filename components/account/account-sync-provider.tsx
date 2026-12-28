@@ -17,10 +17,27 @@ import {
 } from "@/lib/account/local";
 import type { AccountInfo } from "@/lib/account/rules";
 import { parseStoredCustomMetrics } from "@/lib/activity-files/custom-metrics";
+import {
+  createDefaultActivityLayout,
+  parseActivityLayout,
+} from "@/lib/activity-layout";
+import { parseAnnualPlanDraft } from "@/lib/annual-plan";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 import { parseStoredRules } from "@/lib/automation";
 import { DEFAULT_BRAIN_STATE, parseBrainState } from "@/lib/brain";
+import { parseStoredImportedCalendar } from "@/lib/calendar-import";
+import { parseActivityLapsStore } from "@/lib/custom-laps";
+import {
+  createDefaultDashboardConfig,
+  parseDashboardConfig,
+} from "@/lib/dashboard";
+import { parseEventActivityLinks } from "@/lib/event-links";
+import { DEFAULT_GEAR_STATE, parseGearState } from "@/lib/gear";
 import { DEFAULT_PREFERENCES, parsePreferences } from "@/lib/prefs";
+import { DEFAULT_ROUTE_OVERRIDES, parseRouteOverrides } from "@/lib/route-overrides";
+import { parseSavedActivities } from "@/lib/saved-activities";
+import { parseStreamZones } from "@/lib/stream-zones";
+import { parseWorkoutLibrary } from "@/lib/workout-library";
 import {
   defaultProgressState,
   parseProgressState,
@@ -68,6 +85,28 @@ function readSectionValue(section: AccountDataSection, raw: string | null): unkn
       return parseStoredRules(raw);
     case "customMetrics":
       return parseStoredCustomMetrics(raw);
+    case "gear":
+      return parseGearState(raw);
+    case "workoutLibrary":
+      return parseWorkoutLibrary(raw);
+    case "streamZones":
+      return parseStreamZones(raw);
+    case "savedActivities":
+      return parseSavedActivities(raw);
+    case "dashboard":
+      return parseDashboardConfig(raw);
+    case "routeOverrides":
+      return parseRouteOverrides(raw);
+    case "annualPlan":
+      return parseAnnualPlanDraft(raw);
+    case "eventLinks":
+      return parseEventActivityLinks(raw);
+    case "customLaps":
+      return parseActivityLapsStore(raw);
+    case "activityLayout":
+      return parseActivityLayout(raw);
+    case "importedCalendar":
+      return parseStoredImportedCalendar(raw);
   }
 }
 
@@ -83,6 +122,28 @@ function defaultSectionValue(section: AccountDataSection): unknown {
       return [];
     case "customMetrics":
       return [];
+    case "gear":
+      return { ...DEFAULT_GEAR_STATE, assignments: {} };
+    case "workoutLibrary":
+      return [];
+    case "streamZones":
+      return [];
+    case "savedActivities":
+      return [];
+    case "dashboard":
+      return createDefaultDashboardConfig();
+    case "routeOverrides":
+      return { ...DEFAULT_ROUTE_OVERRIDES };
+    case "annualPlan":
+      return null;
+    case "eventLinks":
+      return [];
+    case "customLaps":
+      return {};
+    case "activityLayout":
+      return createDefaultActivityLayout();
+    case "importedCalendar":
+      return null;
   }
 }
 
@@ -103,8 +164,9 @@ function writeLocalSection(section: AccountDataSection, raw: string): void {
 }
 
 /**
- * Keeps settings, Progress, Athlete Brain, Automation rules, and custom
- * metric formulas in step with the signed-in account's backend copy. On first load the server copy wins,
+ * Keeps settings, Progress, Athlete Brain, Automation rules, custom metric
+ * formulas, gear, zones, and the other saved training sections in step with
+ * the signed-in account's backend copy. On first load the server copy wins,
  * except the account mode, which stays with this device; when a section has
  * no server copy yet, the current local value is uploaded. Each later local
  * change saves after a short debounce.
@@ -256,6 +318,11 @@ export function AccountSyncProvider({
       }
       const value = readSectionValue(section, localRaw);
       const raw = serializeValue(section, value);
+      // Empty optional sections stay unset until the athlete saves something.
+      if (value === null && localRaw === null) {
+        lastSentRef.current.set(section, raw);
+        continue;
+      }
       if (localRaw !== raw) {
         try {
           window.localStorage.setItem(ACCOUNT_SYNC_STORAGE_KEYS[section], raw);

@@ -13,6 +13,13 @@ export type Shot = {
 };
 
 const DOTS = [0, 1, 2] as const;
+const SHOT_WIDTHS = [480, 720, 960, 1200] as const;
+
+/** Responsive candidates generated from each 1440x900 app capture. */
+function shotSrcSet(src: string): string {
+  const base = src.replace(/\.webp$/, "");
+  return `${SHOT_WIDTHS.map((width) => `${base}-${width}.webp ${width}w`).join(", ")}, ${src} 1440w`;
+}
 
 /** Desktop app capture inside a quiet window frame. */
 export function AppWindow({
@@ -27,6 +34,7 @@ export function AppWindow({
   priority?: boolean;
   className?: string;
 }) {
+  const responsive = shot.width === 1440 && shot.width / shot.height === 1.6;
   return (
     <figure className={cn("lp-window", className)}>
       <div className="lp-window-bar" aria-hidden="true">
@@ -37,10 +45,12 @@ export function AppWindow({
         </span>
         <span className="lp-window-label">{label}</span>
       </div>
-      {/* Local capture: a plain image keeps the page light and cacheable. */}
+      {/* Local capture: plain images keep the page light and cacheable. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={shot.src}
+        srcSet={responsive ? shotSrcSet(shot.src) : undefined}
+        sizes={responsive ? "(max-width: 760px) calc(100vw - 48px), 720px" : undefined}
         alt={shot.alt}
         width={shot.width}
         height={shot.height}
@@ -65,7 +75,7 @@ export function PhoneShot({
 }) {
   return (
     <figure className={cn("lp-phone", className)}>
-      {/* Local capture: a plain image keeps the page light and cacheable. */}
+      {/* Local capture: plain images keep the page light and cacheable. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={shot.src}
@@ -73,6 +83,7 @@ export function PhoneShot({
         width={shot.width}
         height={shot.height}
         loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
         decoding="async"
         draggable={false}
       />

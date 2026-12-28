@@ -6,6 +6,7 @@ import type { RawRouteGroup, RouteGroup } from "@/lib/route-compare";
  * activities removed from matching. Saved in this browser.
  */
 export const ROUTE_OVERRIDES_STORAGE_KEY = "mytempo:route-overrides:v1";
+export const ROUTE_OVERRIDES_CHANGE_EVENT = "mytempo:route-overrides-changed";
 
 export type RouteOverrides = {
   /** Route id -> custom name. */
@@ -28,7 +29,7 @@ export const DEFAULT_ROUTE_OVERRIDES: RouteOverrides = {
   activityNames: {},
 };
 
-const overridesSchema = z.object({
+export const routeOverridesSchema = z.object({
   renames: z.record(z.string().max(64), z.string().trim().min(1).max(80)),
   merges: z.record(z.string().max(64), z.string().max(64)),
   removed: z.array(z.string().min(1).max(128)).max(3_000),
@@ -55,7 +56,7 @@ export function parseRouteOverrides(raw: string | null): RouteOverrides {
   } catch {
     return EMPTY_OVERRIDES;
   }
-  const result = overridesSchema.safeParse(parsed);
+  const result = routeOverridesSchema.safeParse(parsed);
   if (!result.success) return EMPTY_OVERRIDES;
   const { renames, merges, removed, commuteRoutes, activityNames } =
     result.data;

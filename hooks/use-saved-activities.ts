@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   MAX_SAVED_ACTIVITIES,
+  SAVED_ACTIVITIES_CHANGE_EVENT,
   SAVED_ACTIVITIES_STORAGE_KEY,
   parseSavedActivities,
   serializeSavedActivities,
@@ -10,7 +11,7 @@ import {
   type SavedActivityDraft,
 } from "@/lib/saved-activities";
 
-const CHANGE_EVENT = "splitline:saved-activities-changed";
+const CHANGE_EVENT = SAVED_ACTIVITIES_CHANGE_EVENT;
 
 function subscribeSavedActivities(onChange: () => void): () => void {
   window.addEventListener("storage", onChange);

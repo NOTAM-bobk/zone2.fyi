@@ -1,4 +1,8 @@
 import {
+  parseActivityStatEdits,
+  type ActivityStatEdits,
+} from "@/lib/activity-stat-edits";
+import {
   DISPLAY_NAME_MAX,
   normalizePublicId,
   PUBLIC_ID_PATTERN,
@@ -501,7 +505,18 @@ export type AccountDataSection =
   | "progress"
   | "brain"
   | "automation"
-  | "customMetrics";
+  | "customMetrics"
+  | "gear"
+  | "workoutLibrary"
+  | "streamZones"
+  | "savedActivities"
+  | "dashboard"
+  | "routeOverrides"
+  | "annualPlan"
+  | "eventLinks"
+  | "customLaps"
+  | "activityLayout"
+  | "importedCalendar";
 
 /** Column name for each synced section in mytempo_account_data. */
 const ACCOUNT_DATA_COLUMNS: Record<AccountDataSection, string> = {
@@ -510,7 +525,23 @@ const ACCOUNT_DATA_COLUMNS: Record<AccountDataSection, string> = {
   brain: "brain",
   automation: "automation",
   customMetrics: "custom_metrics",
+  gear: "gear",
+  workoutLibrary: "workout_library",
+  streamZones: "stream_zones",
+  savedActivities: "saved_activities",
+  dashboard: "dashboard",
+  routeOverrides: "route_overrides",
+  annualPlan: "annual_plan",
+  eventLinks: "event_links",
+  customLaps: "custom_laps",
+  activityLayout: "activity_layout",
+  importedCalendar: "imported_calendar",
 };
+
+const DATA_SELECT_COLUMNS = Object.values(ACCOUNT_DATA_COLUMNS).join(",");
+const ACTIVITY_METRICS_SELECT_COLUMNS =
+  "settings,progress,brain,automation,custom_metrics";
+const BASE_SELECT_COLUMNS = "settings,progress,brain,automation";
 
 type AccountDataRow = {
   settings?: unknown;
@@ -518,6 +549,17 @@ type AccountDataRow = {
   brain?: unknown;
   automation?: unknown;
   custom_metrics?: unknown;
+  gear?: unknown;
+  workout_library?: unknown;
+  stream_zones?: unknown;
+  saved_activities?: unknown;
+  dashboard?: unknown;
+  route_overrides?: unknown;
+  annual_plan?: unknown;
+  event_links?: unknown;
+  custom_laps?: unknown;
+  activity_layout?: unknown;
+  imported_calendar?: unknown;
   updated_at?: unknown;
 };
 
@@ -527,6 +569,17 @@ export type StoredAccountData = {
   brain: unknown | null;
   automation: unknown | null;
   customMetrics: unknown | null;
+  gear: unknown | null;
+  workoutLibrary: unknown | null;
+  streamZones: unknown | null;
+  savedActivities: unknown | null;
+  dashboard: unknown | null;
+  routeOverrides: unknown | null;
+  annualPlan: unknown | null;
+  eventLinks: unknown | null;
+  customLaps: unknown | null;
+  activityLayout: unknown | null;
+  importedCalendar: unknown | null;
   updatedAt: string | null;
 };
 
@@ -537,27 +590,43 @@ export async function getAccountData(
   try {
     rows = await rest<AccountDataRow[]>("mytempo_account_data", {
       query: {
-        select: "settings,progress,brain,automation,custom_metrics,updated_at",
+        select: `${DATA_SELECT_COLUMNS},updated_at`,
         account_id: `eq.${accountId}`,
         limit: "1",
       },
     });
   } catch (error) {
-    // Deployments that have not run the activity metrics migration yet keep
-    // loading the original four sections instead of failing the whole sync.
+    // Deployments that have not run the newer migrations yet keep loading the
+    // sections whose columns exist instead of failing the whole sync.
     if (
       !(error instanceof AccountStoreError) ||
       error.code !== "account_store_not_ready"
     ) {
       throw error;
     }
-    rows = await rest<AccountDataRow[]>("mytempo_account_data", {
-      query: {
-        select: "settings,progress,brain,automation,updated_at",
-        account_id: `eq.${accountId}`,
-        limit: "1",
-      },
-    });
+    try {
+      rows = await rest<AccountDataRow[]>("mytempo_account_data", {
+        query: {
+          select: `${ACTIVITY_METRICS_SELECT_COLUMNS},updated_at`,
+          account_id: `eq.${accountId}`,
+          limit: "1",
+        },
+      });
+    } catch (retryError) {
+      if (
+        !(retryError instanceof AccountStoreError) ||
+        retryError.code !== "account_store_not_ready"
+      ) {
+        throw retryError;
+      }
+      rows = await rest<AccountDataRow[]>("mytempo_account_data", {
+        query: {
+          select: `${BASE_SELECT_COLUMNS},updated_at`,
+          account_id: `eq.${accountId}`,
+          limit: "1",
+        },
+      });
+    }
   }
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row) return null;
@@ -567,6 +636,17 @@ export async function getAccountData(
     brain: row.brain ?? null,
     automation: row.automation ?? null,
     customMetrics: row.custom_metrics ?? null,
+    gear: row.gear ?? null,
+    workoutLibrary: row.workout_library ?? null,
+    streamZones: row.stream_zones ?? null,
+    savedActivities: row.saved_activities ?? null,
+    dashboard: row.dashboard ?? null,
+    routeOverrides: row.route_overrides ?? null,
+    annualPlan: row.annual_plan ?? null,
+    eventLinks: row.event_links ?? null,
+    customLaps: row.custom_laps ?? null,
+    activityLayout: row.activity_layout ?? null,
+    importedCalendar: row.imported_calendar ?? null,
     updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
   };
 }
@@ -577,26 +657,17 @@ export async function getAccountData(
  */
 export async function ensureAccountData(
   accountId: string,
-  data: {
-    settings: unknown;
-    progress: unknown;
-    brain: unknown;
-    automation: unknown;
-    customMetrics: unknown;
-  },
+  data: Record<AccountDataSection, unknown>,
 ): Promise<void> {
+  const body: Record<string, unknown> = { account_id: accountId };
+  for (const section of Object.keys(ACCOUNT_DATA_COLUMNS) as AccountDataSection[]) {
+    body[ACCOUNT_DATA_COLUMNS[section]] = data[section] ?? null;
+  }
   await rest<null>("mytempo_account_data", {
     method: "POST",
     query: { on_conflict: "account_id" },
     prefer: "resolution=ignore-duplicates,return=minimal",
-    body: {
-      account_id: accountId,
-      settings: data.settings,
-      progress: data.progress,
-      brain: data.brain,
-      automation: data.automation,
-      custom_metrics: data.customMetrics,
-    },
+    body,
   });
 }
 
@@ -933,6 +1004,72 @@ export async function getActivityMeta(
     carbsUsedGrams,
     carbsIngestedGrams,
   };
+}
+
+/**
+ * Save hand-edited stats for one activity, replacing earlier edits. An empty
+ * object clears them so the provider values show again.
+ */
+export async function saveActivityStatEdits(input: {
+  accountId: string;
+  activityId: string;
+  edits: ActivityStatEdits;
+}): Promise<void> {
+  const edits = parseActivityStatEdits(input.edits);
+  await rest<null>("mytempo_activity_notes", {
+    method: "POST",
+    query: { on_conflict: "account_id,activity_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: {
+      account_id: input.accountId,
+      activity_id: input.activityId,
+      stat_edits: edits,
+      updated_at: new Date().toISOString(),
+    },
+  });
+}
+
+/** Hand-edited stats for one activity, or null when there are none. */
+export async function getActivityStatEdits(
+  accountId: string,
+  activityId: string,
+): Promise<ActivityStatEdits | null> {
+  const rows = await rest<{ stat_edits?: unknown }[]>("mytempo_activity_notes", {
+    query: {
+      select: "stat_edits",
+      account_id: `eq.${accountId}`,
+      activity_id: `eq.${activityId}`,
+      limit: "1",
+    },
+  });
+  return parseActivityStatEdits(Array.isArray(rows) ? rows[0]?.stat_edits : null);
+}
+
+/**
+ * Every activity with hand-edited stats on this account, keyed by activity id.
+ * Few activities have edits, so one small read covers a whole list.
+ */
+export async function listActivityStatEdits(
+  accountId: string,
+): Promise<Map<string, ActivityStatEdits>> {
+  const rows = await rest<{ activity_id?: unknown; stat_edits?: unknown }[]>(
+    "mytempo_activity_notes",
+    {
+      query: {
+        select: "activity_id,stat_edits",
+        account_id: `eq.${accountId}`,
+        stat_edits: "not.is.null",
+        limit: "1000",
+      },
+    },
+  );
+  const out = new Map<string, ActivityStatEdits>();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const id = asString(row.activity_id, 80);
+    const edits = parseActivityStatEdits(row.stat_edits);
+    if (id && edits) out.set(id, edits);
+  }
+  return out;
 }
 
 /* -------------------------------------------------------------------------- */

@@ -8,6 +8,7 @@ import type { ActivityDetail, ActivitySummary } from "@/lib/intervals/types";
  */
 
 export const SAVED_ACTIVITIES_STORAGE_KEY = "splitline:saved-activities:v1";
+export const SAVED_ACTIVITIES_CHANGE_EVENT = "splitline:saved-activities-changed";
 export const MAX_SAVED_ACTIVITIES = 100;
 
 const savedActivitySchema = z.object({

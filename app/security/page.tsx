@@ -127,8 +127,11 @@ export default function SecurityPage() {
           hash), the app profile table{" "}
           <code className="font-mono text-[0.9em]">mytempo_accounts</code> (email,
           public ID, optional display name and name-search setting), synced
-          settings, Progress, Athlete Brain, Automation, copies of calendar
-          events you add or edit, activity notes and Garmin activity edits,
+          settings, Progress, Athlete Brain, Automation, gear, saved workouts,
+          stream zones, saved activities, dashboard layout, route overrides,
+          annual plan draft, custom laps, activity layout, imported .ics
+          calendar dates, copies of calendar events you add or edit, activity
+          notes and Garmin activity edits,
           Zone2 Group chat, coaching links, coach-planned activities, coach
           workouts, direct messages, and any activity files you upload in
           Activity files (original file and stream blob in the private Supabase
@@ -143,9 +146,8 @@ export default function SecurityPage() {
           </code>{" "}
           (or stay only in the encrypted cookie when this-device-only storage
           is chosen), and provider activity and wellness history is not copied
-          to the account. Saved activities, custom metrics for activity files,
-          imported .ics calendar dates, and the device workout library stay in
-          this browser only. If you turn on background automation, an encrypted
+          to the account. CSV stream edits and imported Strava archive rows stay
+          in this browser only. If you turn on background automation, an encrypted
           session copy is stored with your automation rules. For site
           analytics, Datasite counts page views without a visitor ID and
           respects Do Not Track, and Google Analytics runs through Google Tag

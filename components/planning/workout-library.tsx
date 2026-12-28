@@ -214,13 +214,13 @@ function WorkoutLibraryCard({
 }
 
 /**
- * Saved workout templates on this device. Load one in the builder to change
- * it, or add a dated copy to the intervals.icu calendar.
+ * Saved workout templates that sync to the account. Load one in the builder
+ * to change it, or add a dated copy to the intervals.icu calendar.
  */
 export function WorkoutLibrary({
   workouts,
   canUseCalendar,
-  description = "Saved workouts on this device. Open one in the builder to change it, or add a dated copy to your intervals.icu calendar.",
+  description = "Saved workouts sync to your account. Open one in the builder to change it, or add a dated copy to your intervals.icu calendar.",
   onLoad,
   onDelete,
   onOpenBuilder,

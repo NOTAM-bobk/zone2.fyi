@@ -164,16 +164,25 @@ const CTA_INCLUDES = [
   "AI Coach and Athlete Brain built in",
 ] as const;
 
+const SHOT_WIDTHS = [480, 720, 960, 1200] as const;
+
+/** Responsive candidates generated from each 1440x900 app capture. */
+function shotSrcSet(src: string): string {
+  const base = src.replace(/\.webp$/, "");
+  return `${SHOT_WIDTHS.map((width) => `${base}-${width}.webp ${width}w`).join(", ")}, ${src} 1440w`;
+}
+
 function LogoMark({ size = 28 }: { size?: number }) {
   return (
     /* eslint-disable-next-line @next/next/no-img-element */
     <img
       className="logo-mark"
-      src="/icons/brand-mark.png"
+      src="/icons/brand-mark-64.png"
       width={size}
       height={size}
       alt=""
       aria-hidden="true"
+      decoding="async"
       draggable={false}
     />
   );
@@ -256,6 +265,7 @@ function AppShot({
   alt,
   width = 1440,
   height = 900,
+  sizes = "(max-width: 760px) calc(100vw - 36px), (max-width: 1240px) calc(100vw - 48px), 1180px",
   priority = false,
   className,
   parallax,
@@ -264,6 +274,7 @@ function AppShot({
   alt: string;
   width?: number;
   height?: number;
+  sizes?: string;
   priority?: boolean;
   className?: string;
   parallax?: number;
@@ -284,10 +295,12 @@ function AppShot({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
+        srcSet={shotSrcSet(src)}
+        sizes={sizes}
         width={width}
         height={height}
         alt={alt}
-        loading="eager"
+        loading={priority ? "eager" : "lazy"}
         decoding="async"
         fetchPriority={priority ? "high" : undefined}
       />
@@ -299,7 +312,15 @@ function PhoneShot({ src, alt, className }: { src: string; alt: string; classNam
   return (
     <figure className={`phone-shot ${className ?? ""}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} width={390} height={844} alt={alt} loading="eager" decoding="async" />
+      <img
+        src={src}
+        width={390}
+        height={844}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        fetchPriority="low"
+      />
     </figure>
   );
 }
@@ -416,6 +437,7 @@ export function LandingPage() {
                 <AppShot
                   src="/screenshots/screen-activities.webp"
                   alt="Stream charts for a morning run in zone2.fyi: heart rate, pace, cadence and elevation on one page."
+                  sizes="(max-width: 760px) calc(100vw - 76px), (max-width: 940px) calc(100vw - 104px), 620px"
                   className="tile-shot"
                   parallax={10}
                 />
@@ -443,6 +465,7 @@ export function LandingPage() {
                 <AppShot
                   src="/screenshots/screen-planning.webp"
                   alt="The Planning page with four ways to plan: Race plan, Plan with AI, Workout builder and Workout library."
+                  sizes="(max-width: 760px) calc(100vw - 76px), (max-width: 940px) calc(100vw - 104px), 440px"
                   className="tile-shot"
                   parallax={10}
                 />
@@ -465,6 +488,7 @@ export function LandingPage() {
                 <AppShot
                   src="/screenshots/screen-recovery.webp"
                   alt="Recovery for the demo athlete: sleep 7h 53m, sleep score 82, HRV 64 ms, resting heart rate 52 bpm, body battery 60, stress 21 and 12,199 steps."
+                  sizes="(max-width: 760px) calc(100vw - 76px), (max-width: 940px) calc(100vw - 108px), 345px"
                   className="tile-shot"
                   parallax={10}
                 />
@@ -481,6 +505,7 @@ export function LandingPage() {
                 <AppShot
                   src="/screenshots/screen-ai.webp"
                   alt="The AI Coach page asking “What should we look at?” with prompts about training load, recovery and upcoming workouts."
+                  sizes="(max-width: 760px) calc(100vw - 76px), (max-width: 940px) calc(100vw - 108px), 345px"
                   className="tile-shot"
                   parallax={10}
                 />
@@ -498,6 +523,7 @@ export function LandingPage() {
                 <AppShot
                   src="/screenshots/screen-progress.webp"
                   alt="Progress for the demo athlete: rank Disciplined, 3,063 XP, a 38-day activity streak and two streak freezes every Monday."
+                  sizes="(max-width: 760px) calc(100vw - 76px), (max-width: 940px) calc(100vw - 108px), 345px"
                   className="tile-shot"
                   parallax={10}
                 />
@@ -620,6 +646,7 @@ export function LandingPage() {
               <AppShot
                 src="/screenshots/screen-ai.webp"
                 alt="The zone2.fyi AI Coach page with the golden hare, a prompt box and quick prompts for training load, recovery, sessions and planning ahead."
+                sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 940px) calc(100vw - 48px), 590px"
               />
               <p className="band-caption mono">AI Coach · built into zone2.fyi</p>
             </div>
@@ -636,11 +663,13 @@ export function LandingPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               className="cta-mascot"
-              src="/icons/mascot/cheer.png"
+              src="/icons/mascot/cheer-256.webp"
               width={132}
               height={132}
               alt=""
               aria-hidden="true"
+              loading="lazy"
+              decoding="async"
               data-reveal
             />
 

@@ -736,10 +736,11 @@ describe("community plan storage", () => {
       updatedAt: "2026-12-12T08:00:00.000Z",
       structure: STRUCTURE,
     };
-    const copy = await copyCommunityPlan({
+    const { plan: copy, copyCount } = await copyCommunityPlan({
       accountId: ACCOUNT_ID,
       source,
     });
+    expect(copyCount).toBe(35);
     expect(copy.source).toEqual({
       planId: COMMUNITY_ID,
       title: "Spring 10K build",
@@ -1270,6 +1271,7 @@ describe("community plans API routes", () => {
     );
     expect(response.status).toBe(200);
     const payload = await response.json();
+    expect(payload.copyCount).toBe(35);
     expect(payload.plan).toMatchObject({
       id: COPY_ID,
       title: "Spring 10K build",

@@ -7,6 +7,7 @@ import {
 } from "@/lib/date-keys";
 import type { DailyFitnessRow } from "@/lib/activity-files/types";
 import type { PmcPoint } from "@/lib/fitness";
+import type { WellnessDay } from "@/lib/intervals/types";
 
 /**
  * Daily fitness scores from uploaded files.
@@ -167,4 +168,29 @@ export function buildDailyFitnessSeries(
     rangeStartMs,
     latestMs,
   };
+}
+
+/**
+ * Shape daily fitness rows as wellness records for the fitness page's PMC,
+ * summary, and projection helpers. Recovery fields stay null: uploaded files
+ * carry training load only.
+ */
+export function dailyFitnessWellnessDays(
+  rows: readonly DailyFitnessRow[],
+): WellnessDay[] {
+  return rows
+    .filter((row) => isValidDateKey(row.day))
+    .map((row) => ({
+      date: row.day,
+      restingHeartRate: null,
+      hrv: null,
+      sleepSeconds: null,
+      sleepScore: null,
+      steps: null,
+      weightKg: null,
+      ctl: row.fitness,
+      atl: row.fatigue,
+      rampRate: null,
+      readiness: null,
+    }));
 }

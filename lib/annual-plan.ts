@@ -26,6 +26,7 @@ import {
  */
 
 export const ANNUAL_PLAN_STORAGE_KEY = "splitline:annual-plan:v1";
+export const ANNUAL_PLAN_CHANGE_EVENT = "splitline:annual-plan-changed";
 export const ANNUAL_PLAN_MAX_WEEKS = 53;
 export const ANNUAL_EVENT_LIMIT = 12;
 export const ANNUAL_MOVE_LIMIT = 500;

@@ -180,7 +180,7 @@ async function postActivityFile(formData: FormData): Promise<UploadResult> {
  * Add an activity from the calendar: upload a FIT, TCX, GPX, or ZIP file, or
  * enter a manual session. Both paths save to intervals.icu through the app
  * proxy so the API key stays on the server. A third mode imports an .ics
- * calendar file from the device and saves its dates on this device.
+ * calendar file from the device and saves its dates in the browser and account.
  */
 export function ActivityUploadDialog({
   defaultDate,
@@ -658,7 +658,7 @@ export function ActivityUploadDialog({
                     label="Calendar file"
                     htmlFor={`${formId}-calendar`}
                     error={calendarFileError}
-                    hint="ICS calendar file, up to 1 MB. Its dates show on your calendar and stay on this device. This replaces any calendar you imported before."
+                    hint="ICS calendar file, up to 1 MB. Its dates show on your calendar and sync to your account. This replaces any calendar you imported before."
                   >
                     <input
                       id={`${formId}-calendar`}

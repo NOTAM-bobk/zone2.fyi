@@ -9,6 +9,7 @@ import {
   Copy,
   KeyRound,
   LoaderCircle,
+  Plug,
   Plus,
   RefreshCw,
 } from "lucide-react";
@@ -584,6 +585,33 @@ export function ApiSettings({
               })}
             </ul>
           )}
+        </div>
+      </SettingsGroup>
+
+      <SettingsGroup
+        title="Coming soon"
+        description="New ways to connect your account."
+      >
+        <div className="px-5 py-4 sm:px-6">
+          <ul role="list" className="list-none">
+            <li className="flex min-w-0 items-start gap-2.5">
+              <span
+                aria-hidden="true"
+                className="mt-px grid size-7 shrink-0 place-items-center rounded-md border border-outline bg-surface-muted text-muted"
+              >
+                <Plug className="size-3.5" strokeWidth={1.75} />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[0.8125rem] font-medium leading-tight text-on-surface">
+                  MCP
+                </span>
+                <span className="mt-0.5 block text-xs leading-snug text-muted">
+                  Connect this MCP to any agent to access your data and ask
+                  about your training.
+                </span>
+              </span>
+            </li>
+          </ul>
         </div>
       </SettingsGroup>
     </>

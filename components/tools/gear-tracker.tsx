@@ -517,7 +517,8 @@ export function GearTracker({ demo = false }: { demo?: boolean }) {
       ) : null}
 
       <p className="text-xs leading-relaxed text-muted">
-        Gear, rules, and manual choices are stored in this browser. Activities
+        Gear, rules, and manual choices are saved in this browser and sync to
+        your account. Activities
         from the last year are counted toward mileage. Automatic rules pick one
         item for an activity; add more by hand to split the distance evenly.
         {` A near-lifespan warning starts at ${Math.round(

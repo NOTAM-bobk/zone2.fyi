@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, LoaderCircle, MessageSquare, Save, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { LoaderCircle, SendHorizontal, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import {
   SegmentedControl,
   type SegmentedOption,
 } from "@/components/ui/segmented-control";
-import { inputClassName } from "@/components/ui/secret-input";
 import {
   useActivityNote,
   useSaveActivityNote,
@@ -18,23 +17,80 @@ import {
   ACTIVITY_NOTE_MAX_LENGTH,
   type ActivityNoteVisibility,
 } from "@/lib/activity-notes";
+import { cn } from "@/lib/utils";
 
 const VISIBILITY_OPTIONS: readonly SegmentedOption<ActivityNoteVisibility>[] = [
   { value: "self", label: "Only me" },
   { value: "coach", label: "My coach" },
 ];
 
+/** Blank lines separate the athlete's messages inside the stored note. */
+const MESSAGE_SEPARATOR = "\n\n";
+
+export function splitNoteMessages(note: string): string[] {
+  return note
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+}
+
+export function joinNoteMessages(messages: readonly string[]): string {
+  return messages.join(MESSAGE_SEPARATOR);
+}
+
+/** One message keeps its own line breaks but never a blank line. */
+function normalizeMessage(text: string): string {
+  return text
+    .trim()
+    .replace(/\n\s*\n+/g, "\n");
+}
+
+function formatStamp(value: string): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 10);
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+type ThreadItem =
+  | {
+      kind: "coach";
+      key: string;
+      author: string;
+      text: string;
+      stamp: string;
+      unread: boolean;
+      sortAt: string;
+    }
+  | {
+      kind: "self";
+      key: string;
+      index: number;
+      text: string;
+      stamp: string;
+      sortAt: string;
+    };
+
 /**
- * Side panel on the activity page for private notes. The athlete chooses if
- * the note stays with them or is visible to their coach.
+ * Notes for one activity in a chat-style panel fixed to the right side.
+ * Coach notes show on the left, the athlete's own messages on the right, and
+ * new messages are sent from the box at the bottom. The athlete chooses if
+ * their notes stay private or are visible to their coach.
  */
 export function ActivityNotesPanel({
+  id,
   activityId,
   activityName,
   activityDate,
   readOnly = false,
   onClose,
 }: {
+  id?: string;
   activityId: string;
   activityName: string;
   activityDate: string;
@@ -45,32 +101,65 @@ export function ActivityNotesPanel({
   const saveNote = useSaveActivityNote(activityId);
   const { mutate: markCoachNotesRead } = useMarkCoachNotesRead(activityId);
   const markedKeyRef = useRef<string | null>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  const [draftNote, setDraftNote] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
   const [draftVisibility, setDraftVisibility] =
     useState<ActivityNoteVisibility | null>(null);
-  const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const saved = noteQuery.data?.note ?? null;
   const savedNote = saved?.note ?? "";
   const savedVisibility: ActivityNoteVisibility = saved?.visibility ?? "self";
-  const note = draftNote ?? savedNote;
   const visibility = draftVisibility ?? savedVisibility;
   const available = noteQuery.data?.available === true;
-  const coachNotes = noteQuery.data?.coachNotes ?? [];
-  const unreadCoachNotes = coachNotes.filter((item) => !item.readAt);
-  const unreadKey = unreadCoachNotes
+  const coachNotes = useMemo(
+    () => noteQuery.data?.coachNotes ?? [],
+    [noteQuery.data?.coachNotes],
+  );
+  const unreadKey = coachNotes
+    .filter((item) => !item.readAt)
     .map((item) => `${item.coachName}:${item.updatedAt}`)
     .join("|");
   const unavailableMessage =
     noteQuery.data?.message ??
-    "Notes need a zone2 account. Sign in to your account to keep notes.";
+    "Notes need a zone2 account. Sign in to keep notes.";
   const disabled = readOnly || !available;
-  const dirty = note !== savedNote || visibility !== savedVisibility;
+  const ownMessages = useMemo(() => splitNoteMessages(savedNote), [savedNote]);
 
-  // Opening the panel with an unread coach note marks it read. The key guard
-  // stops repeat requests while the cache updates.
+  const thread = useMemo<ThreadItem[]>(() => {
+    const items: ThreadItem[] = coachNotes.map((note, index) => ({
+      kind: "coach",
+      key: `coach-${note.coachName}-${note.updatedAt}-${index}`,
+      author: note.coachName,
+      text: note.note,
+      stamp: formatStamp(note.updatedAt),
+      unread: !note.readAt,
+      sortAt: note.updatedAt || note.createdAt || "",
+    }));
+    const ownAt = saved?.updatedAt ?? "";
+    ownMessages.forEach((text, index) => {
+      items.push({
+        kind: "self",
+        key: `self-${index}`,
+        index,
+        text,
+        stamp: index === ownMessages.length - 1 ? formatStamp(ownAt) : "",
+        sortAt: ownAt,
+      });
+    });
+    // Stable sort keeps the athlete's messages in their written order.
+    return items
+      .map((item, order) => ({ item, order }))
+      .sort(
+        (a, b) =>
+          a.item.sortAt.localeCompare(b.item.sortAt) || a.order - b.order,
+      )
+      .map(({ item }) => item);
+  }, [coachNotes, ownMessages, saved?.updatedAt]);
+
+  // Opening the panel with an unread coach note marks it read.
   useEffect(() => {
     if (!unreadKey || readOnly || !available) return;
     if (markedKeyRef.current === unreadKey) return;
@@ -78,46 +167,90 @@ export function ActivityNotesPanel({
     markCoachNotesRead();
   }, [unreadKey, readOnly, available, markCoachNotesRead]);
 
-  async function handleSave() {
-    if (disabled || saveNote.isPending) return;
+  // Keep the newest message in view.
+  useEffect(() => {
+    const node = threadRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [thread.length]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
+  async function save(
+    nextNote: string,
+    nextVisibility: ActivityNoteVisibility,
+  ): Promise<boolean> {
+    if (nextNote.length > ACTIVITY_NOTE_MAX_LENGTH) {
+      setError(
+        `Notes on one activity are limited to ${ACTIVITY_NOTE_MAX_LENGTH.toLocaleString("en-US")} characters.`,
+      );
+      return false;
+    }
     setError(null);
-    setSavedMessage(null);
     try {
       await saveNote.mutateAsync({
-        note,
-        visibility,
+        note: nextNote,
+        visibility: nextVisibility,
         activityName,
         activityDate,
       });
-      setDraftNote(null);
       setDraftVisibility(null);
-      setSavedMessage(
-        visibility === "coach"
-          ? "Note saved. Your coach can see it on your athlete page."
-          : "Note saved. Only you can see it.",
-      );
+      return true;
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not save the note. Try again.");
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not send the note. Try again.",
+      );
+      return false;
+    }
+  }
+
+  async function handleSend() {
+    if (disabled || saveNote.isPending) return;
+    const text = normalizeMessage(message);
+    if (!text) return;
+    const ok = await save(joinNoteMessages([...ownMessages, text]), visibility);
+    if (ok) {
+      setMessage("");
+      inputRef.current?.focus();
+    }
+  }
+
+  async function handleDelete(index: number) {
+    if (disabled || saveNote.isPending) return;
+    await save(
+      joinNoteMessages(ownMessages.filter((_, at) => at !== index)),
+      visibility,
+    );
+  }
+
+  async function handleVisibility(next: ActivityNoteVisibility) {
+    setDraftVisibility(next);
+    // With notes already saved, apply the choice right away.
+    if (!disabled && savedNote && next !== savedVisibility) {
+      await save(savedNote, next);
     }
   }
 
   return (
-    <section
+    <aside
+      id={id}
       aria-labelledby="activity-notes-heading"
-      className="rounded-2xl surface-3d p-6 shadow-panel"
+      className="fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-outline bg-surface shadow-lift sm:w-[24rem]"
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2
-            id="activity-notes-heading"
-            className="display-title text-2xl leading-tight text-on-surface"
-          >
-            Notes
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
-            How did this session feel? Add a note for yourself or your coach.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-4 border-b border-outline px-4 py-3">
+        <h2
+          id="activity-notes-heading"
+          className="display-title text-xl leading-tight text-on-surface"
+        >
+          Notes
+        </h2>
         <button
           type="button"
           onClick={onClose}
@@ -128,180 +261,156 @@ export function ActivityNotesPanel({
         </button>
       </div>
 
-      {noteQuery.isPending ? (
-        <div
-          aria-busy="true"
-          aria-label="Loading note"
-          className="mt-6 space-y-2"
-        >
-          <span className="skeleton block h-28 w-full rounded-xl" />
-          <span className="skeleton block h-9 w-44 rounded-full" />
-        </div>
-      ) : noteQuery.isError ? (
-        <div className="mt-6 space-y-2">
-          <InlineAlert tone="error">
-            {noteQuery.error.message}
-          </InlineAlert>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void noteQuery.refetch()}
-            disabled={noteQuery.isFetching}
-          >
-            {noteQuery.isFetching ? "Trying again..." : "Try again"}
-          </Button>
-        </div>
-      ) : (
-        <div className="mt-6 space-y-4">
-          {disabled ? (
-            <InlineAlert tone="info">
-              {readOnly
-                ? "Demo mode is read-only. Connect your account to keep notes."
-                : unavailableMessage}
-            </InlineAlert>
-          ) : null}
-
-          {coachNotes.length > 0 ? (
-            <div className="space-y-2">
-              <h3 className="text-xs font-medium text-on-surface">
-                From your coach
-              </h3>
-              {coachNotes.map((coachNote, index) => (
-                <article
-                  key={`${coachNote.coachName}-${coachNote.updatedAt}-${index}`}
-                  className="rounded-xl border border-[color-mix(in_oklab,var(--primary)_28%,transparent)] bg-primary-container/25 p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <p className="inline-flex items-center gap-2 text-xs font-semibold text-on-surface">
-                      <MessageSquare
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-primary"
-                        strokeWidth={1.9}
-                      />
-                      {coachNote.coachName}
-                      {coachNote.readAt ? null : (
-                        <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium leading-none text-on-primary">
-                          New
-                        </span>
-                      )}
-                    </p>
-                    {coachNote.updatedAt ? (
-                      <span className="tnum text-xs text-muted">
-                        {coachNote.updatedAt.slice(0, 10)}
+      <div
+        ref={threadRef}
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4"
+        aria-live="polite"
+      >
+        {noteQuery.isPending ? (
+          <div aria-busy="true" aria-label="Loading notes" className="space-y-3">
+            <span className="skeleton block h-12 w-3/4 rounded-2xl" />
+            <span className="skeleton ml-auto block h-12 w-2/3 rounded-2xl" />
+          </div>
+        ) : noteQuery.isError ? (
+          <div className="space-y-2">
+            <InlineAlert tone="error">{noteQuery.error.message}</InlineAlert>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void noteQuery.refetch()}
+              disabled={noteQuery.isFetching}
+            >
+              {noteQuery.isFetching ? "Trying again..." : "Try again"}
+            </Button>
+          </div>
+        ) : (
+          <>
+            {disabled ? (
+              <InlineAlert tone="info">
+                {readOnly
+                  ? "Demo mode is read-only."
+                  : unavailableMessage}
+              </InlineAlert>
+            ) : null}
+            {thread.length === 0 && !disabled ? (
+              <p className="pt-8 text-center text-sm text-muted">
+                No notes yet. How did it feel?
+              </p>
+            ) : null}
+            {thread.map((item) =>
+              item.kind === "coach" ? (
+                <div key={item.key} className="flex flex-col items-start">
+                  <span className="mb-1 flex items-center gap-2 px-1 text-xs font-medium text-muted">
+                    {item.author}
+                    {item.unread ? (
+                      <span className="rounded-full bg-primary px-1.5 py-0.5 text-[0.65rem] font-medium leading-none text-on-primary">
+                        New
                       </span>
                     ) : null}
-                  </div>
-                  <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-on-surface">
-                    {coachNote.note}
+                  </span>
+                  <p className="max-w-[85%] whitespace-pre-line break-words rounded-2xl rounded-bl-md bg-surface-container px-3 py-2 text-sm leading-relaxed text-on-surface">
+                    {item.text}
                   </p>
-                </article>
-              ))}
-            </div>
-          ) : null}
-
-          <div>
-            <label
-              htmlFor="activity-note-text"
-              className="block text-xs font-medium text-on-surface"
-            >
-              Your note
-            </label>
-            <textarea
-              id="activity-note-text"
-              value={note}
-              onChange={(event) => {
-                setDraftNote(event.target.value);
-                setSavedMessage(null);
-              }}
-              maxLength={ACTIVITY_NOTE_MAX_LENGTH}
-              rows={8}
-              disabled={disabled}
-              placeholder="Legs felt strong. Kept the pace easy and steady."
-              className={inputClassName(false, "mt-2 h-auto min-h-32 w-full py-2 text-sm")}
-            />
-            <p className="tnum mt-1 text-right text-xs text-muted">
-              {note.length.toLocaleString("en-US")} /{" "}
-              {ACTIVITY_NOTE_MAX_LENGTH.toLocaleString("en-US")}
-            </p>
-          </div>
-
-          <fieldset className="min-w-0">
-            <legend
-              id="activity-note-visibility-label"
-              className="text-xs font-medium text-on-surface"
-            >
-              Who can see this note
-            </legend>
-            <SegmentedControl
-              name="activity-note-visibility"
-              value={visibility}
-              options={VISIBILITY_OPTIONS}
-              onChange={(value) => {
-                setDraftVisibility(value);
-                setSavedMessage(null);
-              }}
-              labelledBy="activity-note-visibility-label"
-              disabled={disabled}
-              className="mt-2"
-            />
-            <p className="mt-2 text-xs leading-relaxed text-muted">
-              {visibility === "coach"
-                ? "Your coach can read this note on your athlete page. Other people never see it."
-                : "Only you can see this note."}
-            </p>
-          </fieldset>
-
-          {error ? <InlineAlert tone="error">{error}</InlineAlert> : null}
-          {savedMessage ? (
-            <p
-              role="status"
-              className="flex items-start gap-2 text-xs font-medium text-secondary"
-            >
-              <Check
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0"
-                strokeWidth={2.2}
-              />
-              <span className="min-w-0 break-words">{savedMessage}</span>
-            </p>
-          ) : null}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => void handleSave()}
-              disabled={disabled || !dirty || saveNote.isPending}
-            >
-              {saveNote.isPending ? (
-                <LoaderCircle
-                  aria-hidden="true"
-                  className="size-4 animate-spin motion-reduce:animate-none"
-                />
+                  {item.stamp ? (
+                    <span className="tnum mt-1 px-1 text-[0.7rem] text-faint">
+                      {item.stamp}
+                    </span>
+                  ) : null}
+                </div>
               ) : (
-                <Save aria-hidden="true" className="size-4" strokeWidth={1.9} />
-              )}
-              {saveNote.isPending ? "Saving..." : "Save note"}
-            </Button>
-            {dirty && !disabled ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setDraftNote(null);
-                  setDraftVisibility(null);
-                  setError(null);
-                  setSavedMessage(null);
-                }}
-                disabled={saveNote.isPending}
-              >
-                Reset
-              </Button>
-            ) : null}
-          </div>
+                <div key={item.key} className="group flex flex-col items-end">
+                  <div className="flex max-w-[85%] items-center gap-1">
+                    {!disabled ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(item.index)}
+                        aria-label="Delete this note"
+                        className="grid size-7 shrink-0 place-items-center rounded-full text-muted opacity-0 transition-opacity hover:bg-surface-muted hover:text-on-surface focus-visible:opacity-100 group-hover:opacity-100"
+                      >
+                        <Trash2 aria-hidden="true" className="size-3.5" />
+                      </button>
+                    ) : null}
+                    <p className="whitespace-pre-line break-words rounded-2xl rounded-br-md bg-primary px-3 py-2 text-sm leading-relaxed text-on-primary">
+                      {item.text}
+                    </p>
+                  </div>
+                  {item.stamp ? (
+                    <span className="tnum mt-1 px-1 text-[0.7rem] text-faint">
+                      {item.stamp}
+                    </span>
+                  ) : null}
+                </div>
+              ),
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="border-t border-outline px-4 pb-4 pt-3">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span id="activity-note-visibility-label" className="text-xs text-muted">
+            Visible to
+          </span>
+          <SegmentedControl
+            name="activity-note-visibility"
+            value={visibility}
+            options={VISIBILITY_OPTIONS}
+            onChange={(value) => void handleVisibility(value)}
+            labelledBy="activity-note-visibility-label"
+            disabled={disabled || saveNote.isPending}
+          />
         </div>
-      )}
-    </section>
+        {error ? (
+          <div className="mb-2">
+            <InlineAlert tone="error">{error}</InlineAlert>
+          </div>
+        ) : null}
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleSend();
+          }}
+        >
+          <textarea
+            ref={inputRef}
+            aria-label="Write a note"
+            value={message}
+            onChange={(event) => {
+              setMessage(event.target.value);
+              setError(null);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                void handleSend();
+              }
+            }}
+            rows={1}
+            maxLength={ACTIVITY_NOTE_MAX_LENGTH}
+            disabled={disabled}
+            placeholder="Write a note..."
+            className="max-h-32 min-h-10 flex-1 resize-none rounded-2xl border border-outline bg-surface-muted px-3 py-2 text-sm text-on-surface outline-none transition-colors placeholder:text-faint focus:border-primary disabled:opacity-60 [field-sizing:content]"
+          />
+          <button
+            type="submit"
+            aria-label="Send note"
+            disabled={disabled || saveNote.isPending || !message.trim()}
+            className={cn(
+              "grid size-10 shrink-0 place-items-center rounded-full bg-primary text-on-primary transition-opacity disabled:opacity-40",
+            )}
+          >
+            {saveNote.isPending ? (
+              <LoaderCircle
+                aria-hidden="true"
+                className="size-4 animate-spin motion-reduce:animate-none"
+              />
+            ) : (
+              <SendHorizontal aria-hidden="true" className="size-4" />
+            )}
+          </button>
+        </form>
+      </div>
+    </aside>
   );
 }

@@ -40,6 +40,9 @@ describe("preferences", () => {
       calendarShowGoogleCalendar: true,
       googleCalendarOverlayIds: null,
       calendarInverted: false,
+      calendarLargeDayCards: false,
+      calendarLargeActivityCards: false,
+      calendarShowCompliancePercent: false,
       offlineSnapshot: false,
       betaFeatures: false,
       progressEnabled: false,
@@ -76,6 +79,9 @@ describe("preferences", () => {
       calendarShowTodoist: true,
       googleCalendarOverlayIds: ["team@example.com", "team@example.com"],
       calendarInverted: true,
+      calendarLargeDayCards: false,
+      calendarLargeActivityCards: false,
+      calendarShowCompliancePercent: false,
       offlineSnapshot: true,
       betaFeatures: true,
       progressEnabled: false,
@@ -111,6 +117,9 @@ describe("preferences", () => {
       calendarShowGoogleCalendar: true,
       googleCalendarOverlayIds: ["team@example.com"],
       calendarInverted: true,
+      calendarLargeDayCards: false,
+      calendarLargeActivityCards: false,
+      calendarShowCompliancePercent: false,
       offlineSnapshot: true,
       betaFeatures: true,
       progressEnabled: false,
@@ -157,6 +166,9 @@ describe("preferences", () => {
       calendarShowGoogleCalendar: true,
       googleCalendarOverlayIds: null,
       calendarInverted: false,
+      calendarLargeDayCards: false,
+      calendarLargeActivityCards: false,
+      calendarShowCompliancePercent: false,
       offlineSnapshot: false,
       betaFeatures: false,
       progressEnabled: false,
@@ -335,6 +347,13 @@ describe("preferences", () => {
     expect(getNavUnavailableReason("fitness", providers, preferences)).toMatch(
       /Garmin/,
     );
+    // Accounts without a wearable can use Fitness & wellness from uploaded files.
+    expect(
+      getNavUnavailableReason("fitness", providers, preferences, true),
+    ).toBeNull();
+    expect(
+      getNavUnavailableReason("calendar", providers, preferences, true),
+    ).toMatch(/intervals\.icu/);
     expect(
       getNavUnavailableReason(
         "fitness",

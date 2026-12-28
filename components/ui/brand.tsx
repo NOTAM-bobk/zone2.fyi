@@ -18,6 +18,8 @@ export function BrandMark({
       height={size}
       alt=""
       aria-hidden="true"
+      loading="lazy"
+      decoding="async"
       draggable={false}
       className={cn("shrink-0 select-none rounded-[28%]", className)}
     />

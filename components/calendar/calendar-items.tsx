@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { CalendarDays, ListChecks, ListTodo, StickyNote } from "lucide-react";
 import {
-  CalendarDays,
-  ListChecks,
-  ListTodo,
-  StickyNote,
-} from "lucide-react";
+  ActivityCardStatGrid,
+  activityPlanAriaText,
+  PlanPercentPill,
+  useActivityPlanPercent,
+  useCalendarCardDisplay,
+} from "@/components/calendar/calendar-card-display";
 import { ComplianceBadge } from "@/components/calendar/compliance-badge";
 import { LimitedBadge } from "@/components/ui/limited-badge";
 import { SPORT_TONES } from "@/components/ui/sport-mark";
@@ -17,10 +19,7 @@ import type {
   ActivitySummary,
   CalendarEventSummary,
 } from "@/lib/intervals/types";
-import {
-  getComplianceLabel,
-  type EventCompliance,
-} from "@/lib/planning";
+import { getComplianceLabel, type EventCompliance } from "@/lib/planning";
 import { getSportGroup, getSportLabel } from "@/lib/sports";
 import {
   formatDistanceShort,
@@ -91,11 +90,13 @@ export function ActivityChip({
   const load = loadText(activity.trainingLoad);
   const sportLabel = getSportLabel(activity.type);
   const details = [time, duration, distance].filter(Boolean).join(", ");
+  const { largeActivityCards } = useCalendarCardDisplay();
+  const plan = useActivityPlanPercent(activity);
 
   return (
     <Link
       href={`/activities/${encodeURIComponent(activity.id)}`}
-      aria-label={`${activity.name}${details ? `, ${details}` : ""}, load ${load}. Open activity insights`}
+      aria-label={`${activity.name}${details ? `, ${details}` : ""}, load ${load}${activityPlanAriaText(plan)}. Open activity insights`}
       className={cn(
         "group flex w-full items-stretch overflow-hidden rounded-lg border bg-surface text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         limited
@@ -119,21 +120,33 @@ export function ActivityChip({
               {activity.name}
             </span>
             {limited ? <LimitedBadge /> : null}
+            {plan ? (
+              <PlanPercentPill percent={plan.percent} state={plan.state} />
+            ) : null}
           </span>
-          <span className="tnum mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.72rem] text-muted">
-            {limited ? (
-              <span>Strava, details unavailable</span>
-            ) : (
-              <>
-                {time ? <span>{time}</span> : null}
-                {duration ? <span>{duration}</span> : null}
-                {distance ? <span>{distance}</span> : null}
-                {!time && !duration && !distance ? (
-                  <span>{sportLabel}</span>
-                ) : null}
-              </>
-            )}
-          </span>
+          {largeActivityCards && !limited ? (
+            <ActivityCardStatGrid
+              activity={activity}
+              unitSystem={unitSystem}
+              omit={["Load"]}
+              className="grid-cols-3 gap-x-3 text-[0.7rem] sm:grid-cols-4"
+            />
+          ) : (
+            <span className="tnum mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.72rem] text-muted">
+              {limited ? (
+                <span>Strava, details unavailable</span>
+              ) : (
+                <>
+                  {time ? <span>{time}</span> : null}
+                  {duration ? <span>{duration}</span> : null}
+                  {distance ? <span>{distance}</span> : null}
+                  {!time && !duration && !distance ? (
+                    <span>{sportLabel}</span>
+                  ) : null}
+                </>
+              )}
+            </span>
+          )}
         </span>
         <span className="shrink-0 text-right">
           <span className="block text-[0.62rem] text-muted">Load</span>
@@ -164,7 +177,8 @@ export function PlannedEventChip({
   const isGoogleTask = event.category === GOOGLE_TASK_EVENT_CATEGORY;
   const isGoogleCalendar = event.category === GOOGLE_CALENDAR_EVENT_CATEGORY;
   const isTodoist = event.category === TODOIST_EVENT_CATEGORY;
-  const isExternal = isImported || isGoogleTask || isGoogleCalendar || isTodoist;
+  const isExternal =
+    isImported || isGoogleTask || isGoogleCalendar || isTodoist;
   const group = getSportGroup(event.type);
   const time = getEventTimeLabel(event.startDateLocal);
   const state = compliance?.state ?? "upcoming";
