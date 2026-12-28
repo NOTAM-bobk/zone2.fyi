@@ -180,3 +180,239 @@ export const coachActivityShareSchema = z
       .max(COACH_ACTIVITY_SHARE_LIMIT),
   })
   .strict();
+
+/* -------------------------------------------------------------------------- */
+/* Groups and bulk athlete settings                                           */
+/* -------------------------------------------------------------------------- */
+
+export const COACH_GROUP_NAME_MAX = 80;
+export const COACH_BULK_ATHLETE_LIMIT = 50;
+export const COACH_CUSTOM_FIELD_LIMIT = 20;
+
+export const coachGroupIdSchema = coachLinkIdSchema;
+
+export const coachGroupNameSchema = z
+  .string()
+  .transform((value) =>
+    value
+      .replace(/[\u0000-\u001f\u007f]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  )
+  .pipe(
+    z
+      .string()
+      .min(1, "Enter a group name.")
+      .max(
+        COACH_GROUP_NAME_MAX,
+        `Keep the group name to ${COACH_GROUP_NAME_MAX} characters or fewer.`,
+      ),
+  );
+
+export const coachGroupSettingsSchema = z
+  .object({
+    autoAssignCoach: z.boolean().default(false),
+    shareActivities: z.boolean().default(true),
+    allowDirectMessages: z.boolean().default(true),
+    requireAthleteApproval: z.boolean().default(true),
+  })
+  .strict();
+
+export type CoachGroupSettings = z.infer<typeof coachGroupSettingsSchema>;
+
+/** Fill missing group settings with the safe defaults. */
+export function normalizeCoachGroupSettings(raw: unknown): CoachGroupSettings {
+  const parsed = coachGroupSettingsSchema.safeParse(
+    raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : {},
+  );
+  if (parsed.success) return parsed.data;
+  const loose = z
+    .object({
+      autoAssignCoach: z.boolean().catch(false),
+      shareActivities: z.boolean().catch(true),
+      allowDirectMessages: z.boolean().catch(true),
+      requireAthleteApproval: z.boolean().catch(true),
+    })
+    .parse(raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : {});
+  return loose;
+}
+
+const coachGroupSettingsPatchSchema = z
+  .object({
+    autoAssignCoach: z.boolean().optional(),
+    shareActivities: z.boolean().optional(),
+    allowDirectMessages: z.boolean().optional(),
+    requireAthleteApproval: z.boolean().optional(),
+  })
+  .strict();
+
+export const coachGroupCreateSchema = z
+  .object({
+    name: coachGroupNameSchema,
+    defaultCoach: coachPublicIdSchema.nullable().optional(),
+    settings: coachGroupSettingsPatchSchema.optional(),
+  })
+  .strict();
+
+export const coachGroupUpdateSchema = z
+  .object({
+    name: coachGroupNameSchema.optional(),
+    defaultCoach: coachPublicIdSchema.nullable().optional(),
+    settings: coachGroupSettingsPatchSchema.optional(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.name !== undefined ||
+      value.defaultCoach !== undefined ||
+      value.settings !== undefined,
+    { message: "Nothing to update." },
+  );
+
+export const coachGroupMemberAddSchema = z
+  .object({
+    athlete: coachAthleteRefSchema,
+  })
+  .strict();
+
+export const coachCustomFieldSchema = z
+  .object({
+    key: z.string().trim().min(1, "Enter a field name.").max(40, "Keep field names to 40 characters or fewer."),
+    value: z.string().trim().max(200, "Keep field values to 200 characters or fewer."),
+  })
+  .strict();
+
+export const coachCustomFieldsSchema = z
+  .array(coachCustomFieldSchema)
+  .max(
+    COACH_CUSTOM_FIELD_LIMIT,
+    `Use up to ${COACH_CUSTOM_FIELD_LIMIT} custom fields.`,
+  )
+  .superRefine((fields, ctx) => {
+    const seen = new Set<string>();
+    fields.forEach((field, index) => {
+      const key = field.key.toLowerCase();
+      if (seen.has(key)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [index, "key"],
+          message: "Field names must be unique.",
+        });
+      }
+      seen.add(key);
+    });
+  });
+
+function optionalNumberInRange(min: number, max: number, label: string) {
+  return z
+    .number()
+    .finite()
+    .min(min, `${label} must be at least ${min}.`)
+    .max(max, `${label} must be ${max} or less.`)
+    .nullable()
+    .optional();
+}
+
+export const coachAthleteZonesSchema = z
+  .object({
+    ftpWatts: optionalNumberInRange(50, 2_000, "FTP"),
+    maxHeartRate: optionalNumberInRange(100, 250, "Max heart rate"),
+    restingHeartRate: optionalNumberInRange(30, 100, "Resting heart rate"),
+    lthr: optionalNumberInRange(100, 250, "Threshold heart rate"),
+    thresholdPaceMps: optionalNumberInRange(1, 10, "Threshold pace"),
+  })
+  .strict();
+
+export const COACH_ATHLETE_FEATURE_KEYS = [
+  "directMessages",
+  "activityNotes",
+  "calendarPlanning",
+  "planSharing",
+  "groupChat",
+] as const;
+
+export type CoachAthleteFeatureKey = (typeof COACH_ATHLETE_FEATURE_KEYS)[number];
+
+export const coachAthleteFeaturesSchema = z
+  .object({
+    directMessages: z.boolean().optional(),
+    activityNotes: z.boolean().optional(),
+    calendarPlanning: z.boolean().optional(),
+    planSharing: z.boolean().optional(),
+    groupChat: z.boolean().optional(),
+  })
+  .strict();
+
+export const coachAthleteSettingsPatchSchema = z
+  .object({
+    customFields: coachCustomFieldsSchema.optional(),
+    zones: coachAthleteZonesSchema.optional(),
+    features: coachAthleteFeaturesSchema.optional(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.customFields !== undefined ||
+      value.zones !== undefined ||
+      value.features !== undefined,
+    { message: "Choose at least one setting to apply." },
+  );
+
+export const coachAthleteBulkSettingsSchema = z
+  .object({
+    athletes: z
+      .array(coachPublicIdSchema)
+      .min(1, "Select at least one athlete.")
+      .max(
+        COACH_BULK_ATHLETE_LIMIT,
+        `Select up to ${COACH_BULK_ATHLETE_LIMIT} athletes at once.`,
+      )
+      .transform((ids) => [...new Set(ids)]),
+    settings: coachAthleteSettingsPatchSchema,
+  })
+  .strict();
+
+export type CoachAthleteZones = z.infer<typeof coachAthleteZonesSchema>;
+export type CoachAthleteFeatures = z.infer<typeof coachAthleteFeaturesSchema>;
+export type CoachAthleteSettingsPatch = z.infer<
+  typeof coachAthleteSettingsPatchSchema
+>;
+export type CoachAthleteBulkSettingsInput = z.infer<
+  typeof coachAthleteBulkSettingsSchema
+>;
+
+/** Merge only the provided blocks into an athlete's saved settings. */
+export function mergeCoachAthleteSettings(
+  existing: {
+    customFields: { key: string; value: string }[];
+    zones: CoachAthleteZones;
+    features: CoachAthleteFeatures;
+  },
+  patch: CoachAthleteSettingsPatch,
+): {
+  customFields: { key: string; value: string }[];
+  zones: CoachAthleteZones;
+  features: CoachAthleteFeatures;
+} {
+  const zones: CoachAthleteZones = { ...existing.zones };
+  if (patch.zones) {
+    for (const [key, value] of Object.entries(patch.zones)) {
+      if (value !== undefined) {
+        (zones as Record<string, number | null | undefined>)[key] = value;
+      }
+    }
+  }
+  const features: CoachAthleteFeatures = { ...existing.features };
+  if (patch.features) {
+    for (const [key, value] of Object.entries(patch.features)) {
+      if (value !== undefined) {
+        (features as Record<string, boolean | undefined>)[key] = value;
+      }
+    }
+  }
+  return {
+    customFields: patch.customFields ? patch.customFields : existing.customFields,
+    zones,
+    features,
+  };
+}

@@ -1,6 +1,7 @@
 /** Every tool tab id, in tab order. Shared by the tools page and view. */
 export const TOOL_IDS = [
   "zones",
+  "stream-zones",
   "insta",
   "curves",
   "heatmap",

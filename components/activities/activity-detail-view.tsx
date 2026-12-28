@@ -16,6 +16,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  SlidersHorizontal,
   StickyNote,
   Target,
   Unlink,
@@ -37,8 +38,15 @@ import { ActivityOverlayPanel } from "@/components/activities/activity-overlay-p
 import { ActivityGearCard } from "@/components/activities/activity-gear-card";
 import { ActivitySplits } from "@/components/activities/activity-splits";
 import { ActivityWeatherCard } from "@/components/activities/activity-weather-card";
+import { ActivityWeatherAnalysis } from "@/components/activities/activity-weather-analysis";
 import { ActivityZonesPace } from "@/components/activities/activity-zones";
+import { ActivityCustomPanels } from "@/components/activities/activity-custom-panels";
+import { ActivityLayoutSettings } from "@/components/activities/activity-layout-settings";
+import { ActivityStreamCsvPanel } from "@/components/activities/activity-stream-csv-panel";
+import { ActivityStreamZones } from "@/components/activities/activity-stream-zones";
 import { DataError } from "@/components/app/data-error";
+import { usePreferences } from "@/components/providers/preferences-provider";
+import { LabGate } from "@/components/ui/lab-gate";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { LimitedBadge } from "@/components/ui/limited-badge";
@@ -58,10 +66,17 @@ import { useSavedActivities } from "@/hooks/use-saved-activities";
 import { useActivitiesRange } from "@/hooks/use-activities";
 import { useEventsRange } from "@/hooks/use-calendar-data";
 import { useWellnessDay, useWellnessRange } from "@/hooks/use-fitness-data";
+import { useActivityLayout } from "@/hooks/use-activity-layout";
+import { useStreamOverrides } from "@/hooks/use-stream-overrides";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { ApiClientError } from "@/lib/api-client";
 import { computeAerobicDecoupling } from "@/lib/activity-analytics";
+import {
+  applyStatLayout,
+  summaryStatValueClass,
+  summaryStatsClass,
+} from "@/lib/activity-layout";
 import { firstRoutePoint } from "@/lib/activity-route";
 import {
   buildDistanceAxis,
@@ -183,7 +198,13 @@ type CopyState = "idle" | "copied" | "error";
 
 type IntervalSource = "watch" | "auto";
 
-type ActivityTab = "timeline" | "analysis" | "splits" | "route" | "data";
+type ActivityTab =
+  | "timeline"
+  | "analysis"
+  | "splits"
+  | "route"
+  | "data"
+  | "custom";
 
 type TrendTarget = {
   statLabel: string;
@@ -477,6 +498,9 @@ export function ActivityDetailView({
 }) {
   const unitSystem = useUnitSystem();
   const todayKey = useTodayKey();
+  const { preferences } = usePreferences();
+  const { layout } = useActivityLayout();
+  const { effectiveStreams } = useStreamOverrides(activityId);
   const detailQuery = useActivityDetail(activityId);
   const updateActivity = useUpdateActivity(activityId);
   const aroundQuery = useActivitiesAround(activityId);
@@ -501,6 +525,7 @@ export function ActivityDetailView({
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const copyTimerRef = useRef<number | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ActivityTab>("timeline");
   // null = not toggled yet: All fields start open from the md breakpoint
   // (CSS decides, so server and client render the same markup).
@@ -605,7 +630,10 @@ export function ActivityDetailView({
     target?.focus({ preventScroll: true });
   }, [editing]);
 
-  const streams = streamsQuery.data ?? null;
+  const originalStreams = streamsQuery.data ?? null;
+  // CSV stream edits on this device override the provider data everywhere.
+  const streams = effectiveStreams(originalStreams);
+  const visiblePanels = preferences.betaFeatures ? layout.panels : [];
   const weatherPoint = firstRoutePoint(streams);
   const watchIntervals = intervalsQuery.data ?? [];
   const autoIntervals = useMemo(
@@ -674,6 +702,14 @@ export function ActivityDetailView({
   const headerStats = useMemo(
     () => (detail ? buildHeaderStats(detail, unitSystem) : []),
     [detail, unitSystem],
+  );
+  const headerLabels = useMemo(
+    () => headerStats.map((stat) => stat.label),
+    [headerStats],
+  );
+  const displayedHeaderStats = useMemo(
+    () => applyStatLayout(headerStats, layout),
+    [headerStats, layout],
   );
   const effortStats = useMemo(
     () => (statsDetail ? buildEffortStats(statsDetail) : []),
@@ -1189,6 +1225,9 @@ export function ActivityDetailView({
     tabs.push({ id: "route", label: hasRoute ? "Route" : "Weather" });
   }
   tabs.push({ id: "data", label: "Data" });
+  if (visiblePanels.some((panel) => panel.tab === "custom")) {
+    tabs.push({ id: "custom", label: "My panels" });
+  }
   const currentTab: ActivityTab = tabs.some((tab) => tab.id === activeTab)
     ? activeTab
     : "timeline";
@@ -1273,6 +1312,17 @@ export function ActivityDetailView({
                 <span className="hidden sm:inline">
                   {isSaved ? "Saved" : "Save"}
                 </span>
+              </button>
+            ) : null}
+            {!detail.limited ? (
+              <button
+                type="button"
+                onClick={() => setCustomizeOpen(true)}
+                aria-label="Customize activity summary and panels"
+                className={buttonClassName({ variant: "outline", size: "sm" })}
+              >
+                <SlidersHorizontal aria-hidden="true" className="size-4" />
+                <span className="hidden sm:inline">Customize</span>
               </button>
             ) : null}
             <button
@@ -1463,7 +1513,12 @@ export function ActivityDetailView({
 
         {!detail.limited ? (
           <>
-            <div className="mt-8 flex flex-wrap items-end gap-x-6 gap-y-4 sm:gap-x-10">
+            <div
+              className={cn(
+                "mt-8 flex flex-wrap gap-x-6 gap-y-4 sm:gap-x-10",
+                layout.summaryStyle === "row" ? "items-end" : "items-center",
+              )}
+            >
               <nav
                 aria-label="Activity navigation"
                 className="-ml-2 flex w-full items-center gap-0.5 self-center sm:w-auto"
@@ -1505,40 +1560,53 @@ export function ActivityDetailView({
                   </span>
                 )}
               </nav>
-              {headerStats.map((stat) => {
-                const graphable = resolveStatGraph(stat) !== null;
-                const content = (
-                  <>
-                    <span className="block text-left text-xs font-medium text-muted">
-                      {stat.label}
-                    </span>
-                    <span className="display-number mt-2 block whitespace-nowrap text-left text-2xl leading-none text-on-surface sm:text-3xl">
-                      {stat.value}
-                    </span>
-                  </>
-                );
-                return graphable ? (
-                  <button
-                    key={stat.label}
-                    type="button"
-                    onClick={(event) =>
-                      handleStatGraph(stat, event.currentTarget)
-                    }
-                    title={`Open ${stat.label} graph`}
-                    className="group -mx-2 min-h-11 min-w-0 rounded-xl px-2 py-1 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0"
-                  >
-                    {content}
-                    <span className="sr-only">Open {stat.label} graph</span>
-                  </button>
-                ) : (
-                  <div
-                    key={stat.label}
-                    className="-mx-2 min-w-0 px-2 py-1"
-                  >
-                    {content}
-                  </div>
-                );
-              })}
+              {displayedHeaderStats.length > 0 ? (
+                <div className={summaryStatsClass(layout.summaryStyle)}>
+                  {displayedHeaderStats.map((stat) => {
+                    const graphable = resolveStatGraph(stat) !== null;
+                    const content = (
+                      <>
+                        <span className="block text-left text-xs font-medium text-muted">
+                          {stat.label}
+                        </span>
+                        <span
+                          className={cn(
+                            "display-number mt-2 block whitespace-nowrap text-left leading-none text-on-surface",
+                            summaryStatValueClass(layout.summaryStyle),
+                          )}
+                        >
+                          {stat.value}
+                        </span>
+                      </>
+                    );
+                    return graphable ? (
+                      <button
+                        key={stat.label}
+                        type="button"
+                        onClick={(event) =>
+                          handleStatGraph(stat, event.currentTarget)
+                        }
+                        title={`Open ${stat.label} graph`}
+                        className="group -mx-2 min-h-11 min-w-0 rounded-xl px-2 py-1 text-left transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0"
+                      >
+                        {content}
+                        <span className="sr-only">Open {stat.label} graph</span>
+                      </button>
+                    ) : (
+                      <div
+                        key={stat.label}
+                        className="-mx-2 min-w-0 px-2 py-1"
+                      >
+                        {content}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="py-1 text-sm text-muted">
+                  Summary fields are hidden. Use Customize to show them.
+                </p>
+              )}
             </div>
 
             {drafts || effortStats.length > 0 ? (
@@ -2018,6 +2086,13 @@ export function ActivityDetailView({
                         )}
                       </section>
                     ) : null}
+                    <ActivityCustomPanels
+                      tab="timeline"
+                      panels={visiblePanels}
+                      detail={detail}
+                      streams={streams}
+                      unitSystem={unitSystem}
+                    />
                   </>
                 ) : null}
 
@@ -2047,16 +2122,41 @@ export function ActivityDetailView({
                         group={group}
                       />
                     ) : null}
+                    {enabled && streams ? (
+                      <LabGate feature="Stream zones">
+                        <ActivityStreamZones
+                          streams={streams}
+                          type={detail.type}
+                          unitSystem={unitSystem}
+                        />
+                      </LabGate>
+                    ) : null}
+                    <ActivityCustomPanels
+                      tab="analysis"
+                      panels={visiblePanels}
+                      detail={detail}
+                      streams={streams}
+                      unitSystem={unitSystem}
+                    />
                   </>
                 ) : null}
 
                 {currentTab === "splits" && splits.length > 0 ? (
-                  <section
-                    aria-label="Splits"
-                    className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
-                  >
-                    <ActivitySplits splits={splits} unitSystem={unitSystem} />
-                  </section>
+                  <>
+                    <section
+                      aria-label="Splits"
+                      className="rounded-2xl surface-3d p-6 shadow-panel sm:p-8"
+                    >
+                      <ActivitySplits splits={splits} unitSystem={unitSystem} />
+                    </section>
+                    <ActivityCustomPanels
+                      tab="splits"
+                      panels={visiblePanels}
+                      detail={detail}
+                      streams={streams}
+                      unitSystem={unitSystem}
+                    />
+                  </>
                 ) : null}
 
                 {currentTab === "route" ? (
@@ -2076,14 +2176,33 @@ export function ActivityDetailView({
                       </section>
                     ) : null}
                     {detail.startDate ? (
-                      <ActivityWeatherCard
-                        activityId={activityId}
-                        latitude={weatherPoint?.latitude ?? null}
-                        longitude={weatherPoint?.longitude ?? null}
-                        at={detail.startDate}
-                        unitSystem={unitSystem}
-                      />
+                      <>
+                        <ActivityWeatherCard
+                          activityId={activityId}
+                          latitude={weatherPoint?.latitude ?? null}
+                          longitude={weatherPoint?.longitude ?? null}
+                          at={detail.startDate}
+                          unitSystem={unitSystem}
+                        />
+                        <ActivityWeatherAnalysis
+                          activityId={activityId}
+                          latitude={weatherPoint?.latitude ?? null}
+                          longitude={weatherPoint?.longitude ?? null}
+                          at={detail.startDate}
+                          type={detail.type}
+                          durationSeconds={detail.movingTimeSeconds}
+                          streams={streams}
+                          unitSystem={unitSystem}
+                        />
+                      </>
                     ) : null}
+                    <ActivityCustomPanels
+                      tab="route"
+                      panels={visiblePanels}
+                      detail={detail}
+                      streams={streams}
+                      unitSystem={unitSystem}
+                    />
                   </>
                 ) : null}
 
@@ -2099,14 +2218,44 @@ export function ActivityDetailView({
                         unitSystem={unitSystem}
                       />
                     ) : null}
+                    <LabGate feature="Stream CSV editing">
+                      <ActivityStreamCsvPanel
+                        activityId={activityId}
+                        streams={originalStreams}
+                        readOnly={readOnly}
+                      />
+                    </LabGate>
                     <ActivityGearCard activity={detail} readOnly={readOnly} />
+                    <ActivityCustomPanels
+                      tab="data"
+                      panels={visiblePanels}
+                      detail={detail}
+                      streams={streams}
+                      unitSystem={unitSystem}
+                    />
                   </>
+                ) : null}
+
+                {currentTab === "custom" ? (
+                  <ActivityCustomPanels
+                    tab="custom"
+                    panels={visiblePanels}
+                    detail={detail}
+                    streams={streams}
+                    unitSystem={unitSystem}
+                  />
                 ) : null}
               </div>
             </>
           )}
         </div>
       </div>
+
+      <ActivityLayoutSettings
+        open={customizeOpen}
+        onClose={() => setCustomizeOpen(false)}
+        headerLabels={headerLabels}
+      />
 
       {trendTarget && statsDetail && activityDay ? (
         <ActivityStatGraphDialog

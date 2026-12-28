@@ -7,7 +7,9 @@ import {
   mergeRoutesInOverrides,
   parseRouteOverrides,
   removeActivityFromOverrides,
+  renameActivitiesInOverrides,
   renameRouteInOverrides,
+  setRouteCommuteInOverrides,
   type RouteOverrides,
 } from "@/lib/route-overrides";
 
@@ -89,5 +91,23 @@ export function useRouteOverrides() {
     write(removeActivityFromOverrides(getSnapshot(), activityId));
   }, []);
 
-  return { overrides, renameRoute, mergeRoutes, removeActivity };
+  const setRouteCommute = useCallback((routeId: string, commute: boolean) => {
+    write(setRouteCommuteInOverrides(getSnapshot(), routeId, commute));
+  }, []);
+
+  const renameActivities = useCallback(
+    (activityIds: readonly string[], name: string) => {
+      write(renameActivitiesInOverrides(getSnapshot(), activityIds, name));
+    },
+    [],
+  );
+
+  return {
+    overrides,
+    renameRoute,
+    mergeRoutes,
+    removeActivity,
+    setRouteCommute,
+    renameActivities,
+  };
 }

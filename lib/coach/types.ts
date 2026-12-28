@@ -89,3 +89,71 @@ export type CoachSharedActivityNote = {
   coachNote?: string | null;
   coachNoteUpdatedAt?: string | null;
 };
+
+/* -------------------------------------------------------------------------- */
+/* Groups and bulk athlete settings                                           */
+/* -------------------------------------------------------------------------- */
+
+export type CoachGroupSettingsView = {
+  autoAssignCoach: boolean;
+  shareActivities: boolean;
+  allowDirectMessages: boolean;
+  requireAthleteApproval: boolean;
+};
+
+export type CoachGroupLinkStatus = "none" | "pending" | "accepted";
+
+export type CoachGroupMember = {
+  publicId: string;
+  name: string;
+  addedAt: string;
+  /** Status of the link between the group's default coach and this athlete. */
+  coachLinkStatus: CoachGroupLinkStatus;
+};
+
+export type CoachGroup = {
+  id: string;
+  name: string;
+  defaultCoach: { publicId: string; name: string } | null;
+  settings: CoachGroupSettingsView;
+  members: CoachGroupMember[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CoachGroupsResponse = {
+  ok: true;
+  configured: boolean;
+  groups: CoachGroup[];
+};
+
+export type CoachCustomField = { key: string; value: string };
+
+export type CoachAthleteZonesView = {
+  ftpWatts?: number | null;
+  maxHeartRate?: number | null;
+  restingHeartRate?: number | null;
+  lthr?: number | null;
+  thresholdPaceMps?: number | null;
+};
+
+export type CoachAthleteFeaturesView = {
+  directMessages?: boolean;
+  activityNotes?: boolean;
+  calendarPlanning?: boolean;
+  planSharing?: boolean;
+  groupChat?: boolean;
+};
+
+export type CoachAthleteSettingsView = {
+  customFields: CoachCustomField[];
+  zones: CoachAthleteZonesView;
+  features: CoachAthleteFeaturesView;
+  updatedAt: string | null;
+};
+
+export type CoachAthleteSettingsResponse = {
+  ok: true;
+  configured: boolean;
+  settings: Record<string, CoachAthleteSettingsView>;
+};

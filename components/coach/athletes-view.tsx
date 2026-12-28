@@ -7,11 +7,13 @@ import {
   Clock,
   LoaderCircle,
   Plus,
+  Settings2,
   UserPlus,
   Users,
 } from "lucide-react";
 import { AthleteAvatar } from "@/components/app/athlete-avatar";
 import { PageHeading } from "@/components/app/page-heading";
+import { CoachBulkSettings } from "@/components/coach/coach-bulk-settings";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
@@ -225,6 +227,7 @@ export function AthletesView() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const overview = overviewQuery.data ?? null;
   const athletes = overview?.athletes ?? [];
@@ -288,18 +291,31 @@ export function AthletesView() {
   return (
     <div className="space-y-5">
       <PageHeading title="Athletes">
-        <Button
-          onClick={() => {
-            setAddOpen((open) => !open);
-            setFieldError(null);
-            setFormError(null);
-          }}
-          aria-expanded={addOpen}
-          aria-controls="add-athlete-form"
-        >
-          <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
-          Add athlete
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {accepted.length > 0 ? (
+            <Button
+              variant="outline"
+              onClick={() => setBulkOpen((open) => !open)}
+              aria-expanded={bulkOpen}
+              aria-controls="coach-bulk-settings"
+            >
+              <Settings2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+              Configure athletes
+            </Button>
+          ) : null}
+          <Button
+            onClick={() => {
+              setAddOpen((open) => !open);
+              setFieldError(null);
+              setFormError(null);
+            }}
+            aria-expanded={addOpen}
+            aria-controls="add-athlete-form"
+          >
+            <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
+            Add athlete
+          </Button>
+        </div>
       </PageHeading>
 
       <p className="max-w-2xl text-sm leading-relaxed text-muted">
@@ -400,6 +416,15 @@ export function AthletesView() {
       ) : null}
       {actionError ? (
         <InlineAlert tone="error">{actionError}</InlineAlert>
+      ) : null}
+
+      {bulkOpen && accepted.length > 0 ? (
+        <div id="coach-bulk-settings">
+          <CoachBulkSettings
+            athletes={accepted}
+            onClose={() => setBulkOpen(false)}
+          />
+        </div>
       ) : null}
 
       {overviewQuery.isPending && !overview ? (

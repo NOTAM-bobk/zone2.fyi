@@ -367,6 +367,49 @@ export type RouteEffort = {
   type: string | null;
 };
 
+/**
+ * True when one effort looks like a weekday commute: it starts on a weekday
+ * in a usual commute window and is short enough for a daily trip.
+ */
+export function isCommuteLikeEffort(
+  effort: Pick<RouteEffort, "startDateLocal" | "distanceMeters" | "type">,
+): boolean {
+  const raw = effort.startDateLocal;
+  if (!raw) return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(raw);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  if (!Number.isFinite(year + month + day + hour + minute)) return false;
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  if (weekday === 0 || weekday === 6) return false;
+  const minutes = hour * 60 + minute;
+  const morning = minutes >= 5 * 60 && minutes <= 9 * 60 + 30;
+  const evening = minutes >= 15 * 60 + 30 && minutes <= 19 * 60 + 30;
+  if (!morning && !evening) return false;
+  const sport = (effort.type ?? "").toLowerCase();
+  const maxMeters =
+    sport.includes("run") || sport.includes("walk") || sport.includes("hike")
+      ? 20_000
+      : 40_000;
+  return effort.distanceMeters > 0 && effort.distanceMeters <= maxMeters;
+}
+
+/**
+ * True when most efforts on a route look like weekday commutes, so the app
+ * can suggest marking the route as a commute.
+ */
+export function looksLikeCommuteRoute(
+  efforts: readonly RouteEffort[],
+): boolean {
+  if (efforts.length < 2) return false;
+  const commuteLike = efforts.filter(isCommuteLikeEffort).length;
+  return commuteLike >= Math.max(2, Math.ceil(efforts.length * 0.6));
+}
+
 export function activityDateKey(activity: RouteActivityInput): DateKey | null {
   return (
     dateKeyFromDateTime(activity.startDateLocal) ??

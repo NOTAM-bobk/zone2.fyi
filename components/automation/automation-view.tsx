@@ -50,6 +50,7 @@ import {
   useStravaActivities,
   useStravaGear,
 } from "@/hooks/use-strava";
+import { StravaHistoryPanel } from "@/components/automation/strava-history-panel";
 import { useStravaAutomationRunner, useStravaAutomationState } from "@/hooks/use-strava-automation";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { MascotBadge } from "@/components/ui/mascot";
@@ -1740,6 +1741,10 @@ export function AutomationView({
           </ul>
         )}
       </section>
+      <StravaHistoryPanel
+        stravaConnected={stravaConnected}
+        stravaConfigured={stravaConfigured}
+      />
       </div>
 
       <div

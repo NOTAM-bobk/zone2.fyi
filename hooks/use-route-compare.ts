@@ -42,8 +42,14 @@ function sortNewestFirst(
 export function useRouteCompare() {
   const todayKey = useTodayKey();
   const queryClient = useQueryClient();
-  const { overrides, renameRoute, mergeRoutes, removeActivity } =
-    useRouteOverrides();
+  const {
+    overrides,
+    renameRoute,
+    mergeRoutes,
+    removeActivity,
+    setRouteCommute,
+    renameActivities,
+  } = useRouteOverrides();
   const range = useMemo(
     () =>
       todayKey
@@ -130,5 +136,7 @@ export function useRouteCompare() {
     renameRoute,
     mergeRoutes,
     removeActivity,
+    setRouteCommute,
+    renameActivities,
   };
 }

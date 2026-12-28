@@ -17,6 +17,7 @@ const TABS = [
       (path.startsWith("/activities/") &&
         !path.startsWith("/activities/files") &&
         !path.startsWith("/activities/saved") &&
+        !path.startsWith("/activities/archive") &&
         !path.startsWith("/activities/overlay") &&
         !path.startsWith("/activities/metrics")),
   },
@@ -31,6 +32,13 @@ const TABS = [
     label: "Activity files",
     isActive: (path: string) =>
       path === "/activities/files" || path.startsWith("/activities/files/"),
+  },
+  {
+    href: "/activities/archive",
+    label: "Strava archive",
+    isActive: (path: string) =>
+      path === "/activities/archive" ||
+      path.startsWith("/activities/archive/"),
   },
   {
     href: "/activities/overlay",
@@ -48,7 +56,7 @@ const TABS = [
 
 /**
  * Switch between provider activities, saved activities, the file library,
- * Compare, and custom metrics. On its own pages the bar sticks to the top of
+ * Strava archive, Compare, and custom metrics. On its own pages the bar sticks to the top of
  * the viewport and slides away while scrolling down. `inline` renders just
  * the bar so the Activities page can group it with the filters.
  */

@@ -12,8 +12,10 @@ import {
 } from "lucide-react";
 import { DataError } from "@/components/app/data-error";
 import { RouteMonthChart } from "@/components/routes/route-month-chart";
+import { RouteRulesPanel } from "@/components/routes/route-rules-panel";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import { LabGate } from "@/components/ui/lab-gate";
 import { MascotBadge } from "@/components/ui/mascot";
 import { inputClassName } from "@/components/ui/secret-input";
 import { useRouteCompare } from "@/hooks/use-route-compare";
@@ -26,6 +28,7 @@ import {
   describePaceDelta,
   summarizeRoute,
 } from "@/lib/route-compare";
+import { displayActivityName } from "@/lib/route-overrides";
 import { formatDistance, formatPace } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
@@ -72,6 +75,9 @@ export function RouteDetailView({ routeId }: { routeId: string }) {
     renameRoute,
     mergeRoutes,
     removeActivity,
+    setRouteCommute,
+    renameActivities,
+    overrides,
   } = useRouteCompare();
   const unitSystem = useUnitSystem();
   const todayKey = useTodayKey();
@@ -81,6 +87,9 @@ export function RouteDetailView({ routeId }: { routeId: string }) {
   const [removingId, setRemovingId] = useState<string | null>(null);
 
   const route = routes.find((entry) => entry.id === routeId) ?? null;
+  const commuteRoute = route
+    ? overrides.commuteRoutes.includes(route.id)
+    : false;
   const efforts = useMemo(
     () => (route ? buildRouteEfforts(activities, route.effortIds) : []),
     [route, activities],
@@ -274,6 +283,17 @@ export function RouteDetailView({ routeId }: { routeId: string }) {
             ) : null}
           </section>
 
+          <LabGate feature="Route rules">
+            <RouteRulesPanel
+              routeId={route.id}
+              routeName={route.displayName}
+              efforts={efforts}
+              commuteRoute={commuteRoute}
+              onSetCommuteRoute={setRouteCommute}
+              onRenamed={renameActivities}
+            />
+          </LabGate>
+
           {efforts.length < 2 ? (
             <InlineAlert tone="info">
               One effort so far on this route. More efforts on the same route
@@ -388,18 +408,29 @@ export function RouteDetailView({ routeId }: { routeId: string }) {
                     className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
                   >
                     <div className="min-w-0 flex-1 basis-44">
-                      <Link
-                        href={`/activities/${encodeURIComponent(effort.activityId)}`}
-                        className="block break-words text-sm font-medium text-on-surface transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      >
-                        {formatActivityDate(
-                          effort.date,
-                          todayKey ?? effort.date,
-                        )}
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={`/activities/${encodeURIComponent(effort.activityId)}`}
+                          className="block break-words text-sm font-medium text-on-surface transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          {formatActivityDate(
+                            effort.date,
+                            todayKey ?? effort.date,
+                          )}
+                        </Link>
+                        {commuteRoute ? (
+                          <span className="rounded-full bg-data-soft px-2 py-0.5 text-[0.6875rem] font-medium text-on-surface">
+                            Commute
+                          </span>
+                        ) : null}
+                      </div>
                       <p className="tnum mt-0.5 text-xs text-muted">
                         {formatDistance(effort.distanceMeters, unitSystem)} ·{" "}
-                        {effort.name}
+                        {displayActivityName(
+                          overrides,
+                          effort.activityId,
+                          effort.name,
+                        )}
                       </p>
                     </div>
                     <dl className="tnum flex shrink-0 items-center gap-4 text-xs">

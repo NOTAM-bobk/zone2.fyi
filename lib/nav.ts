@@ -38,6 +38,18 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     href: "/fitness",
   },
   {
+    id: "weather",
+    label: "Weather",
+    description: "Outdoor forecast and the best time windows for a run or ride.",
+    href: "/weather",
+  },
+  {
+    id: "fatigue",
+    label: "Fatigue tests",
+    description: "Steady effort tests for fitness and fatigue.",
+    href: "/fatigue-tests",
+  },
+  {
     id: "progress",
     label: "Progress",
     description: "XP, PRs, badges, quests, and achievements.",
@@ -131,9 +143,11 @@ export function getNavUnavailableReason(
     case "calendar":
     case "activities":
     case "fitness":
+    case "fatigue":
       return providers.intervals || providers.garmin || providers.fitbit
         ? null
         : "Unavailable until intervals.icu, Garmin, or Fitbit is connected.";
+    case "weather":
     case "tools":
       // Calculators and curves from uploaded activity files work with no
       // data connection.

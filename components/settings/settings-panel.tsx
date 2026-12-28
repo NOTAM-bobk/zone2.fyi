@@ -20,6 +20,7 @@ import {
   Code2,
   CreditCard,
   ExternalLink,
+  FlaskConical,
   Footprints,
   HeartPulse,
   KeyRound,
@@ -220,6 +221,7 @@ type SectionId =
   | "gear"
   | "zones"
   | "offline"
+  | "lab"
   | "help"
   | "about";
 
@@ -315,6 +317,13 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         keywords:
           "offline snapshot privacy data device activity visibility default just me coach anyone link share",
       },
+      {
+        id: "lab",
+        label: "Lab features",
+        icon: FlaskConical,
+        keywords:
+          "beta experimental lab early access unfinished features csv stream zones custom panels route rules",
+      },
     ],
   },
   {
@@ -340,6 +349,8 @@ const ALL_NAV: readonly NavEntry[] = NAV_GROUPS.flatMap((group) => group.items);
 
 /** Old in-page anchors that other screens still link to. */
 const HASH_SECTIONS: Record<string, SectionId> = {
+  "lab": "lab",
+  "lab-features": "lab",
   "connections-heading": "connections",
   "account-heading": "account",
   "hr-zones-heading": "zones",
@@ -1646,6 +1657,50 @@ export function SettingsPanel({
                   Privacy note
                 </Link>
               </p>
+            </SettingsGroup>
+          </>
+        );
+
+      case "lab":
+        return (
+          <>
+            <SettingsGroup
+              title="Lab features"
+              description="New functionality that may be half finished and change without notice."
+            >
+              <SettingRow
+                labelId="lab-features-label"
+                title="Enable Lab features"
+                description="Turn on experimental tools: CSV stream editing on activities, custom zones for any stream, your own activity panels, and route rules that flag commutes and rename activities. These can be unfinished or buggy."
+                control={
+                  <ToggleSwitch
+                    labelledBy="lab-features-label"
+                    checked={preferences.betaFeatures}
+                    onChange={(value) => setPreference({ betaFeatures: value })}
+                  />
+                }
+              />
+            </SettingsGroup>
+            <SettingsGroup title="What Lab features adds">
+              <ul className="space-y-2 px-5 py-4 text-sm leading-relaxed text-muted sm:px-6">
+                <li>
+                  <span className="font-medium text-on-surface">Stream zones.</span>{" "}
+                  Tools → Stream zones, and time in custom zones on activity pages.
+                </li>
+                <li>
+                  <span className="font-medium text-on-surface">CSV stream data.</span>{" "}
+                  Upload or edit power, heart rate, and other streams on the
+                  activity Data tab.
+                </li>
+                <li>
+                  <span className="font-medium text-on-surface">Custom activity panels.</span>{" "}
+                  Add your own panels to activity tabs from Customize.
+                </li>
+                <li>
+                  <span className="font-medium text-on-surface">Route rules.</span>{" "}
+                  Flag commutes and rename every activity on a repeat route.
+                </li>
+              </ul>
             </SettingsGroup>
           </>
         );

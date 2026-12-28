@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   fetchActivityWeather,
   fetchDayForecast,
+  fetchHourlyForecast,
   parseNwsDayForecast,
+  parseNwsHourlyForecast,
   parseNwsHourlyWeather,
   parseNwsObservationWeather,
   parseOpenMeteoDayForecast,
+  parseOpenMeteoHourlyForecast,
   parseOpenMeteoResponse,
   summaryFromWeatherCode,
   windDirectionLabel,
@@ -1104,6 +1107,185 @@ describe("fetchDayForecast", () => {
         longitude: -74.006,
         date: "2026-12-27",
       }),
+    ).rejects.toMatchObject({ code: "invalid_query", status: 400 });
+  });
+});
+
+describe("hourly forecast", () => {
+  it("parses NWS hourly periods into a sorted series", () => {
+    const points = parseNwsHourlyForecast(nwsHourlyBody());
+    expect(points).toHaveLength(2);
+    expect(points[0]).toEqual({
+      time: "2026-12-22T14:00:00.000Z",
+      temperatureC: 7.2,
+      feelsLikeC: null,
+      windSpeedMps: 3.6,
+      windGustMps: null,
+      windDirectionDeg: 270,
+      humidityPercent: 60,
+      precipitationChancePercent: 0,
+      precipitationMm: null,
+      summary: "Cloudy",
+    });
+    expect(points[1]!.temperatureC).toBe(8.3);
+    expect(points[1]!.windSpeedMps).toBe(5.4);
+    expect(points[1]!.windDirectionDeg).toBe(225);
+    expect(points[1]!.precipitationChancePercent).toBe(1);
+    expect(parseNwsHourlyForecast({})).toEqual([]);
+  });
+
+  it("parses Open-Meteo hourly rows and skips hours without temperature", () => {
+    const body = openMeteoBody({
+      times: [
+        "2026-12-22T11:00:00Z",
+        "2026-12-22T09:00:00Z",
+        "2026-12-22T10:00:00Z",
+      ],
+      temperatures: [8, 6, null],
+    });
+    const points = parseOpenMeteoHourlyForecast(body);
+    expect(points).toHaveLength(2);
+    expect(points[0]!.time).toBe("2026-12-22T09:00:00.000Z");
+    expect(points[0]!.temperatureC).toBe(6);
+    expect(points[1]!.time).toBe("2026-12-22T11:00:00.000Z");
+    expect(points[1]!.temperatureC).toBe(8);
+    expect(points[1]!.feelsLikeC).toBe(8);
+    expect(points[1]!.windSpeedMps).toBe(5);
+    expect(points[1]!.windGustMps).toBe(10);
+    expect(points[1]!.windDirectionDeg).toBe(270);
+    expect(points[1]!.humidityPercent).toBe(64);
+    expect(points[1]!.precipitationChancePercent).toBe(40);
+    expect(points[1]!.precipitationMm).toBe(0.4);
+    expect(points[1]!.summary).toBe("Partly cloudy");
+    expect(parseOpenMeteoHourlyForecast({})).toEqual([]);
+  });
+
+  it("loads hourly forecast hours from the NWS hourly forecast", async () => {
+    const nowMs = Date.parse("2026-12-22T14:00:00Z");
+    const { fetchImpl, calls } = mockFetch((url) => {
+      if (url.pathname.startsWith("/points/")) return json(nwsPointsBody());
+      if (url.pathname === "/gridpoints/OKX/33,42/forecast/hourly") {
+        return json(nwsHourlyBody());
+      }
+      return json({}, 404);
+    });
+    const result = await fetchHourlyForecast(
+      { latitude: 40.7128, longitude: -74.006 },
+      { fetchImpl, nowMs },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.forecast.source).toBe("nws");
+    expect(result.forecast.locationLabel).toBe("New York, NY");
+    expect(result.forecast.hourly).toHaveLength(2);
+    expect(result.forecast.hourly[0]!.time).toBe("2026-12-22T14:00:00.000Z");
+    expect(calls.map((call) => call.url.toString())).toEqual([
+      NWS_POINTS_URL,
+      NWS_HOURLY_URL,
+    ]);
+    expectNwsHeaders(calls);
+  });
+
+  it("falls back to Open-Meteo hourly outside NWS coverage", async () => {
+    const nowMs = Date.parse("2026-12-22T14:30:00Z");
+    const { fetchImpl, calls } = mockFetch((url) => {
+      if (url.hostname === "api.weather.gov") {
+        return json({ status: 404, detail: "InvalidPoint" }, 404);
+      }
+      return json(
+        openMeteoBody({
+          times: [
+            "2026-12-22T13:00:00Z",
+            "2026-12-22T14:00:00Z",
+            "2026-12-22T15:00:00Z",
+            "2026-12-22T16:00:00Z",
+          ],
+          temperatures: [7, 8, 9, 10],
+        }),
+      );
+    });
+    const result = await fetchHourlyForecast(
+      { latitude: 51.5074, longitude: -0.1278 },
+      { fetchImpl, nowMs },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.forecast.source).toBe("open-meteo");
+    expect(result.forecast.locationLabel).toBeNull();
+    expect(result.forecast.hourly.map((point) => point.time)).toEqual([
+      "2026-12-22T14:00:00.000Z",
+      "2026-12-22T15:00:00.000Z",
+      "2026-12-22T16:00:00.000Z",
+    ]);
+    const fallback = calls[1]!.url;
+    expect(fallback.origin).toBe("https://api.open-meteo.com");
+    expect(fallback.pathname).toBe("/v1/forecast");
+    expect(fallback.searchParams.get("latitude")).toBe("51.5074");
+    expect(fallback.searchParams.get("longitude")).toBe("-0.1278");
+    expect(fallback.searchParams.get("hourly")).toContain("temperature_2m");
+    expect(fallback.searchParams.get("hourly")).toContain("wind_gusts_10m");
+    expect(fallback.searchParams.get("wind_speed_unit")).toBe("ms");
+    expect(fallback.searchParams.get("timezone")).toBe("UTC");
+    expect(fallback.searchParams.get("timeformat")).toBe("unixtime");
+    expect(fallback.searchParams.get("forecast_days")).toBe("7");
+  });
+
+  it("falls back to Open-Meteo when the NWS hourly request fails", async () => {
+    const nowMs = Date.parse("2026-12-22T14:30:00Z");
+    const { fetchImpl, calls } = mockFetch((url) => {
+      if (url.hostname === "api.weather.gov") {
+        if (url.pathname.startsWith("/points/")) return json(nwsPointsBody());
+        return json({}, 503);
+      }
+      return json(
+        openMeteoBody({
+          times: ["2026-12-22T15:00:00Z"],
+          temperatures: [11],
+        }),
+      );
+    });
+    const result = await fetchHourlyForecast(
+      { latitude: 40.7128, longitude: -74.006 },
+      { fetchImpl, nowMs },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.forecast.source).toBe("open-meteo");
+    expect(result.forecast.hourly[0]!.temperatureC).toBe(11);
+    expect(calls.map((call) => call.url.origin)).toEqual([
+      "https://api.weather.gov",
+      "https://api.weather.gov",
+      "https://api.open-meteo.com",
+    ]);
+  });
+
+  it("reports no_data when no usable hours come back", async () => {
+    const nowMs = Date.parse("2026-12-22T14:30:00Z");
+    const { fetchImpl } = mockFetch((url) => {
+      if (url.hostname === "api.weather.gov") {
+        return json({ status: 404, detail: "InvalidPoint" }, 404);
+      }
+      return json({ hourly: { time: [], temperature_2m: [] } });
+    });
+    const result = await fetchHourlyForecast(
+      { latitude: 51.5074, longitude: -0.1278 },
+      { fetchImpl, nowMs },
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toBe("no_data");
+  });
+
+  it("throws safe errors when both providers fail and rejects bad coordinates", async () => {
+    const { fetchImpl } = mockFetch(() => json({}, 500));
+    await expect(
+      fetchHourlyForecast(
+        { latitude: 40.7128, longitude: -74.006 },
+        { fetchImpl, nowMs: Date.parse("2026-12-22T14:30:00Z") },
+      ),
+    ).rejects.toMatchObject({ code: "upstream", status: 502 });
+    await expect(
+      fetchHourlyForecast({ latitude: 91, longitude: 0 }),
     ).rejects.toMatchObject({ code: "invalid_query", status: 400 });
   });
 });

@@ -62,6 +62,35 @@ export type DayForecastLookupResult =
   | { ok: true; forecast: DayWeatherForecast }
   | { ok: false; reason: DayForecastUnavailableReason; message: string };
 
+export type HourlyForecastSource = "nws" | "open-meteo";
+
+/** One hour of a forecast, normalized to metric units and UTC ISO time. */
+export type HourlyForecastPoint = {
+  /** ISO timestamp for the start of the hour. */
+  time: string;
+  temperatureC: number;
+  feelsLikeC: number | null;
+  windSpeedMps: number | null;
+  windGustMps: number | null;
+  windDirectionDeg: number | null;
+  humidityPercent: number | null;
+  precipitationChancePercent: number | null;
+  precipitationMm: number | null;
+  summary: string;
+};
+
+export type HourlyForecast = {
+  hourly: HourlyForecastPoint[];
+  source: HourlyForecastSource;
+  locationLabel: string | null;
+};
+
+export type HourlyForecastLookupResult =
+  | { ok: true; forecast: HourlyForecast }
+  | { ok: false; reason: "no_data"; message: string };
+
+export const HOURLY_FORECAST_HOURS = 168;
+
 export class WeatherRequestError extends Error {
   status: number;
   code: string;
@@ -94,6 +123,7 @@ const NWS_MAX_STATIONS = 2;
 const CACHE_MAPPING_TTL_MS = 24 * 60 * 60 * 1_000;
 const CACHE_FORECAST_TTL_MS = 5 * 60 * 1_000;
 const CACHE_OBSERVATION_TTL_MS = 10 * 60 * 1_000;
+const HOURLY_FORECAST_DAYS = 7;
 const HOURLY_FIELDS = [
   "temperature_2m",
   "apparent_temperature",
@@ -546,6 +576,119 @@ export function parseNwsHourlyWeather(
   return periods ? parseNwsHourlyPeriods(periods, atMs) : null;
 }
 
+/** Convert NWS hourly periods into a sorted hourly forecast series. */
+export function parseNwsHourlyForecast(body: unknown): HourlyForecastPoint[] {
+  const periods = nwsPeriods(body);
+  if (!periods) return [];
+  const seen = new Set<number>();
+  const points: { ms: number; point: HourlyForecastPoint }[] = [];
+  for (const period of periods) {
+    if (!isRecord(period)) continue;
+    const startMs =
+      typeof period.startTime === "string" ? Date.parse(period.startTime) : NaN;
+    if (!Number.isFinite(startMs) || seen.has(startMs)) continue;
+    const temperatureC = forecastCelsius(
+      period.temperature,
+      period.temperatureUnit,
+    );
+    if (temperatureC === null) continue;
+    const windSpeed = parseForecastWindSpeedMps(period.windSpeed);
+    const windDirection = windDirectionDegrees(period.windDirection);
+    const humidity = quantityNumber(period.relativeHumidity);
+    const precipitationChance = quantityNumber(
+      period.probabilityOfPrecipitation,
+    );
+    const heatIndex = quantityCelsius(period.heatIndex);
+    const windChill = quantityCelsius(period.windChill);
+    const feelsLike = heatIndex ?? windChill;
+    seen.add(startMs);
+    points.push({
+      ms: startMs,
+      point: {
+        time: new Date(startMs).toISOString(),
+        temperatureC: round1(temperatureC),
+        feelsLikeC: feelsLike === null ? null : round1(feelsLike),
+        windSpeedMps:
+          windSpeed === null ? null : round1(Math.max(0, windSpeed)),
+        windGustMps: null,
+        windDirectionDeg:
+          windDirection === null ? null : round1(windDirection),
+        humidityPercent:
+          humidity === null ? null : round1(clampNumber(humidity, 0, 100)),
+        precipitationChancePercent:
+          precipitationChance === null
+            ? null
+            : round1(clampNumber(precipitationChance, 0, 100)),
+        precipitationMm: null,
+        summary: clipText(period.shortForecast, 80) ?? "Hourly forecast",
+      },
+    });
+  }
+  points.sort((a, b) => a.ms - b.ms);
+  return points.map((entry) => entry.point);
+}
+
+/** Parse an Open-Meteo hourly forecast response into a sorted series. */
+export function parseOpenMeteoHourlyForecast(
+  body: unknown,
+): HourlyForecastPoint[] {
+  if (!isRecord(body) || !isRecord(body.hourly)) return [];
+  const hourly = body.hourly;
+  const times = Array.isArray(hourly.time) ? hourly.time : null;
+  const temperatures = Array.isArray(hourly.temperature_2m)
+    ? hourly.temperature_2m
+    : null;
+  if (!times || !temperatures) return [];
+  const valueAt = (key: string, index: number): number | null => {
+    const values = hourly[key];
+    return Array.isArray(values) ? finiteOrNull(values[index]) : null;
+  };
+  const seen = new Set<number>();
+  const points: { ms: number; point: HourlyForecastPoint }[] = [];
+  for (let index = 0; index < times.length; index += 1) {
+    const ms = timestampMs(times[index]);
+    const temperature = finiteOrNull(temperatures[index]);
+    if (ms === null || temperature === null || seen.has(ms)) continue;
+    const windSpeed = valueAt("wind_speed_10m", index);
+    const windGust = valueAt("wind_gusts_10m", index);
+    const windDirection = valueAt("wind_direction_10m", index);
+    const humidity = valueAt("relative_humidity_2m", index);
+    const precipitation = valueAt("precipitation", index);
+    const precipitationChance = valueAt("precipitation_probability", index);
+    const apparent = valueAt("apparent_temperature", index);
+    const code = valueAt("weather_code", index);
+    seen.add(ms);
+    points.push({
+      ms,
+      point: {
+        time: new Date(ms).toISOString(),
+        temperatureC: round1(temperature),
+        feelsLikeC: apparent === null ? null : round1(apparent),
+        windSpeedMps:
+          windSpeed === null ? null : round1(Math.max(0, windSpeed)),
+        windGustMps: windGust === null ? null : round1(Math.max(0, windGust)),
+        windDirectionDeg:
+          windDirection === null
+            ? null
+            : round1(normalizeDegrees(windDirection)),
+        humidityPercent:
+          humidity === null ? null : round1(clampNumber(humidity, 0, 100)),
+        precipitationChancePercent:
+          precipitationChance === null
+            ? null
+            : round1(clampNumber(precipitationChance, 0, 100)),
+        precipitationMm:
+          precipitation === null
+            ? null
+            : round1(Math.max(0, precipitation)),
+        summary: summaryFromWeatherCode(code),
+      },
+    });
+  }
+  points.sort((a, b) => a.ms - b.ms);
+  return points.map((entry) => entry.point);
+}
+
 /**
  * Parse an NWS station observations response. Picks the observation closest
  * to the activity time that has a temperature. Older readings come from the
@@ -800,6 +943,9 @@ const nwsHourlyCache = new TtlCache<unknown[]>({ maxEntries: 200 });
 const nwsDailyCache = new TtlCache<unknown[]>({ maxEntries: 200 });
 const nwsStationsCache = new TtlCache<string[]>({ maxEntries: 200 });
 const nwsObservationsCache = new TtlCache<unknown | null>({ maxEntries: 300 });
+const hourlyForecastCache = new TtlCache<HourlyForecastLookupResult>({
+  maxEntries: 200,
+});
 
 function buildLocationLabel(city: unknown, state: unknown): string | null {
   const cityText = clipText(city, 60);
@@ -1130,6 +1276,98 @@ async function fetchOpenMeteoDayForecast(
 }
 
 /* ------------------------------ Public lookups ------------------------------ */
+
+export type HourlyForecastLookupInput = {
+  latitude: number;
+  longitude: number;
+};
+
+/**
+ * Look up an hourly forecast for a place: about the next 7 days from the NWS
+ * hourly forecast (US coverage), with the Open-Meteo hourly forecast as the
+ * global fallback. Hours before the current hour are dropped.
+ */
+export async function fetchHourlyForecast(
+  input: HourlyForecastLookupInput,
+  options: WeatherLookupOptions = {},
+): Promise<HourlyForecastLookupResult> {
+  if (!isValidCoordinate(input.latitude, input.longitude)) {
+    throw new WeatherRequestError("invalid_query", 400);
+  }
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const nowMs = options.nowMs ?? Date.now();
+  const useCache = !options.fetchImpl;
+  const key = `${input.latitude.toFixed(3)},${input.longitude.toFixed(3)}`;
+
+  const load = async (): Promise<HourlyForecastLookupResult> => {
+    try {
+      const points = await loadNwsPoints(
+        input.latitude,
+        input.longitude,
+        fetchImpl,
+        useCache,
+      );
+      if (points.covered) {
+        const periods = await loadNwsPeriods(
+          points.hourlyUrl,
+          "hourly",
+          fetchImpl,
+          useCache,
+        );
+        const hourly = parseNwsHourlyForecast({ properties: { periods } })
+          .filter(
+            (point) => Date.parse(point.time) + 3_600_000 > nowMs,
+          )
+          .slice(0, HOURLY_FORECAST_HOURS);
+        if (hourly.length > 0) {
+          return {
+            ok: true,
+            forecast: {
+              hourly,
+              source: "nws",
+              locationLabel: points.locationLabel,
+            },
+          };
+        }
+      }
+    } catch (error) {
+      if (error instanceof WeatherRequestError && error.status === 400) {
+        throw error;
+      }
+      // NWS is unavailable or returned an unexpected response. Open-Meteo
+      // still has an hourly forecast for the place, so try it before giving up.
+    }
+
+    const url = new URL(OPEN_METEO_FORECAST_URL);
+    url.searchParams.set("latitude", input.latitude.toFixed(4));
+    url.searchParams.set("longitude", input.longitude.toFixed(4));
+    url.searchParams.set("hourly", HOURLY_FIELDS);
+    url.searchParams.set("wind_speed_unit", "ms");
+    url.searchParams.set("timezone", "UTC");
+    url.searchParams.set("timeformat", "unixtime");
+    url.searchParams.set("forecast_days", String(HOURLY_FORECAST_DAYS));
+    const result = await fetchOpenMeteoJson(fetchImpl, url.toString());
+    if (!result.ok) throw new WeatherRequestError("upstream", 502);
+    const hourly = parseOpenMeteoHourlyForecast(result.body)
+      .filter((point) => Date.parse(point.time) + 3_600_000 > nowMs)
+      .slice(0, HOURLY_FORECAST_HOURS);
+    if (hourly.length === 0) {
+      return {
+        ok: false,
+        reason: "no_data",
+        message: "Hourly forecast data is not available for this place right now.",
+      };
+    }
+    return {
+      ok: true,
+      forecast: { hourly, source: "open-meteo", locationLabel: null },
+    };
+  };
+
+  return useCache
+    ? hourlyForecastCache.getOrLoad(key, CACHE_FORECAST_TTL_MS, load)
+    : load();
+}
 
 export type WeatherLookupInput = {
   latitude: number;

@@ -35,6 +35,8 @@ export const NAV_ITEM_IDS = [
   "calendar",
   "activities",
   "fitness",
+  "weather",
+  "fatigue",
   // Legacy id kept only so older saved preferences stay valid. Recovery now
   // lives on Fitness & wellness and has no sidebar item.
   "recovery",
@@ -72,6 +74,8 @@ export const preferencesSchema = z.object({
     .default(null),
   calendarInverted: z.boolean().default(false),
   offlineSnapshot: z.boolean().default(false),
+  /** Lab features that may be half finished. Off by default. */
+  betaFeatures: z.boolean().default(false),
   progressEnabled: z.boolean().default(false),
   progressInlineBadges: z.boolean().default(false),
   streakEnabled: z.boolean().default(true),
@@ -138,6 +142,7 @@ export const preferencesPatchSchema = z
       .nullable()
       .optional(),
     offlineSnapshot: z.boolean().optional(),
+    betaFeatures: z.boolean().optional(),
     progressEnabled: z.boolean().optional(),
     progressInlineBadges: z.boolean().optional(),
     streakEnabled: z.boolean().optional(),
@@ -194,6 +199,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   googleCalendarOverlayIds: null,
   calendarInverted: false,
   offlineSnapshot: false,
+  betaFeatures: false,
   progressEnabled: false,
   progressInlineBadges: false,
   streakEnabled: true,

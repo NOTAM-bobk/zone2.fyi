@@ -323,10 +323,12 @@ export default function PrivacyPage() {
             Display preferences, Progress history, Athlete Brain notes,
             automation rules, AI chat history, saved activities, imported
             .ics calendar dates, custom metrics for activity files, the device
-            workout library, and gear lists are kept in your browser&apos;s
+            workout library, gear lists, custom stream zones, CSV stream
+            edits, activity summary layouts and custom panels, route overrides,
+            and imported Strava archive rows are kept in your browser&apos;s
             local storage. Signing out removes the local copy of synced account
             sections, Progress, Athlete Brain, and automation rules from this
-            device.
+            device; device-only tool data stays until you clear it.
           </li>
           <li>
             If you turn on Offline snapshot in Settings, a read-only copy of

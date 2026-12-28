@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import dynamic from "next/dynamic";
 import {
   CalendarClock,
+  CalendarRange,
   Dumbbell,
   Library,
   Users,
@@ -20,7 +21,7 @@ import type { ProviderStatus } from "@/lib/providers";
 import type { WorkoutLibraryEntry } from "@/lib/workout-library";
 import { cn } from "@/lib/utils";
 
-type PlanningMode = "race" | "ai" | "workout" | "library";
+type PlanningMode = "race" | "annual" | "ai" | "workout" | "library";
 
 const PLANNING_MODES: readonly {
   id: PlanningMode;
@@ -28,6 +29,7 @@ const PLANNING_MODES: readonly {
   icon: LucideIcon;
 }[] = [
   { id: "race", label: "Race plan", icon: CalendarClock },
+  { id: "annual", label: "Annual plan", icon: CalendarRange },
   { id: "ai", label: "Plan with AI", icon: WandSparkles },
   { id: "workout", label: "Workout builder", icon: Dumbbell },
   { id: "library", label: "Workout library", icon: Library },
@@ -56,6 +58,13 @@ function PlannerPanelSkeleton() {
 
 const planBuilder = dynamic(
   () => import("@/components/planning/plan-builder").then((mod) => mod.PlanBuilder),
+  { loading: () => <PlannerPanelSkeleton /> },
+);
+const annualPlanBuilder = dynamic(
+  () =>
+    import("@/components/planning/annual-plan-builder").then(
+      (mod) => mod.AnnualPlanBuilder,
+    ),
   { loading: () => <PlannerPanelSkeleton /> },
 );
 const aiPlanBuilder = dynamic(
@@ -98,6 +107,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
   const loadTokenRef = useRef(0);
   const tabRefs = useRef<Record<PlanningMode, HTMLButtonElement | null>>({
     race: null,
+    annual: null,
     ai: null,
     workout: null,
     library: null,
@@ -142,6 +152,7 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
   }
 
   const PlanBuilder = planBuilder;
+  const AnnualPlanBuilder = annualPlanBuilder;
   const AiPlanBuilder = aiPlanBuilder;
   const WorkoutBuilder = workoutBuilder;
   const WorkoutLibrary = workoutLibrary;
@@ -223,6 +234,19 @@ export function WorkoutPlanner({ providers }: { providers: ProviderStatus }) {
           className="focus-visible:outline-none"
         >
           <PlanBuilder canAddToCalendar={canUseCalendar} />
+        </div>
+      ) : null}
+
+      {visited.has("annual") ? (
+        <div
+          id="planning-panel-annual"
+          role="tabpanel"
+          aria-labelledby="planning-tab-annual"
+          tabIndex={0}
+          hidden={mode !== "annual"}
+          className="focus-visible:outline-none"
+        >
+          <AnnualPlanBuilder canAddToCalendar={canUseCalendar} />
         </div>
       ) : null}
 

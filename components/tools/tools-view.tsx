@@ -12,6 +12,7 @@ export type { ToolId };
 
 const TOOL_LABELS: Record<ToolId, string> = {
   zones: "Zones",
+  "stream-zones": "Stream zones",
   insta: "Insta",
   curves: "Curves",
   heatmap: "Heatmap",
@@ -86,6 +87,11 @@ function lazyTool(
 const TOOL_PANELS: Record<ToolId, ComponentType<ToolPanelProps>> = {
   zones: lazyTool(() =>
     import("@/components/tools/zones-viewer").then((mod) => mod.ZonesViewer),
+  ),
+  "stream-zones": lazyTool(() =>
+    import("@/components/tools/stream-zones-tool").then(
+      (mod) => mod.StreamZonesTool,
+    ),
   ),
   insta: lazyTool(() =>
     import("@/components/tools/instagram-post").then((mod) => mod.InstagramPost),

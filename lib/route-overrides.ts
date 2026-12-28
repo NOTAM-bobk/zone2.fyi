@@ -14,32 +14,51 @@ export type RouteOverrides = {
   merges: Record<string, string>;
   /** Activity ids that never join a route. */
   removed: string[];
+  /** Route ids marked as commute routes. */
+  commuteRoutes: string[];
+  /** Activity id -> local name override set when efforts are renamed. */
+  activityNames: Record<string, string>;
 };
 
 export const DEFAULT_ROUTE_OVERRIDES: RouteOverrides = {
   renames: {},
   merges: {},
   removed: [],
+  commuteRoutes: [],
+  activityNames: {},
 };
 
 const overridesSchema = z.object({
   renames: z.record(z.string().max(64), z.string().trim().min(1).max(80)),
   merges: z.record(z.string().max(64), z.string().max(64)),
   removed: z.array(z.string().min(1).max(128)).max(3_000),
+  commuteRoutes: z.array(z.string().min(1).max(64)).max(500).optional(),
+  activityNames: z
+    .record(z.string().min(1).max(128), z.string().trim().min(1).max(120))
+    .optional(),
 });
+
+const EMPTY_OVERRIDES: RouteOverrides = {
+  renames: {},
+  merges: {},
+  removed: [],
+  commuteRoutes: [],
+  activityNames: {},
+};
 
 /** Parse saved overrides; bad data is dropped and never thrown. */
 export function parseRouteOverrides(raw: string | null): RouteOverrides {
-  if (!raw) return { renames: {}, merges: {}, removed: [] };
+  if (!raw) return EMPTY_OVERRIDES;
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return { renames: {}, merges: {}, removed: [] };
+    return EMPTY_OVERRIDES;
   }
   const result = overridesSchema.safeParse(parsed);
-  if (!result.success) return { renames: {}, merges: {}, removed: [] };
-  const { renames, merges, removed } = result.data;
+  if (!result.success) return EMPTY_OVERRIDES;
+  const { renames, merges, removed, commuteRoutes, activityNames } =
+    result.data;
   const cleanMerges: Record<string, string> = {};
   for (const [from, into] of Object.entries(merges).slice(0, 500)) {
     if (from !== into) cleanMerges[from] = into;
@@ -48,6 +67,10 @@ export function parseRouteOverrides(raw: string | null): RouteOverrides {
     renames: renames ?? {},
     merges: cleanMerges,
     removed: [...new Set(removed)],
+    commuteRoutes: [...new Set(commuteRoutes ?? [])],
+    activityNames: Object.fromEntries(
+      Object.entries(activityNames ?? {}).slice(0, 3_000),
+    ),
   };
 }
 
@@ -181,4 +204,49 @@ export function removeActivityFromOverrides(
 ): RouteOverrides {
   if (overrides.removed.includes(activityId)) return overrides;
   return { ...overrides, removed: [...overrides.removed, activityId] };
+}
+
+/** Mark or unmark a route as a commute route. */
+export function setRouteCommuteInOverrides(
+  overrides: RouteOverrides,
+  routeId: string,
+  commute: boolean,
+): RouteOverrides {
+  const existing = overrides.commuteRoutes.includes(routeId);
+  if (existing === commute) return overrides;
+  return {
+    ...overrides,
+    commuteRoutes: commute
+      ? [...overrides.commuteRoutes, routeId].slice(-500)
+      : overrides.commuteRoutes.filter((id) => id !== routeId),
+  };
+}
+
+/** Store the new name for activities renamed on the provider. */
+export function renameActivitiesInOverrides(
+  overrides: RouteOverrides,
+  activityIds: readonly string[],
+  name: string,
+): RouteOverrides {
+  const trimmed = name.trim().slice(0, 120);
+  if (trimmed === "" || activityIds.length === 0) return overrides;
+  const activityNames = { ...overrides.activityNames };
+  for (const activityId of activityIds) {
+    if (activityId) activityNames[activityId] = trimmed;
+  }
+  return {
+    ...overrides,
+    activityNames: Object.fromEntries(
+      Object.entries(activityNames).slice(-3_000),
+    ),
+  };
+}
+
+/** Name to show for an effort: the local rename, else the provider name. */
+export function displayActivityName(
+  overrides: RouteOverrides,
+  activityId: string,
+  fallback: string,
+): string {
+  return overrides.activityNames[activityId] ?? fallback;
 }
