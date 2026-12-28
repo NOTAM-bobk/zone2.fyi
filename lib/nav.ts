@@ -132,9 +132,17 @@ export function getNavUnavailableReason(
     case "calendar":
     case "activities":
     case "dashboard":
+      return providers.intervals || providers.garmin || providers.fitbit
+        ? null
+        : "Unavailable until intervals.icu, Garmin, or Fitbit is connected.";
     case "fitness":
     case "fatigue":
-      return providers.intervals || providers.garmin || providers.fitbit
+      // Accounts without a wearable can use Fitness & wellness from their
+      // uploaded activity files.
+      return providers.intervals ||
+        providers.garmin ||
+        providers.fitbit ||
+        hasAccount
         ? null
         : "Unavailable until intervals.icu, Garmin, or Fitbit is connected.";
     case "weather":

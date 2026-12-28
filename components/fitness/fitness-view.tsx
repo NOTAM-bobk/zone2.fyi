@@ -9,6 +9,7 @@ import {
   Target,
   TrendingUp,
 } from "lucide-react";
+import { PageHeading } from "@/components/app/page-heading";
 import { ActivityZones } from "@/components/activities/activity-zones";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
 import { FeelRecoveryInsights } from "@/components/fitness/feel-recovery-insights";
@@ -48,6 +49,7 @@ import { Reveal } from "@/components/ui/reveal";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatHelp } from "@/components/ui/stat-help";
+import { useActivityFilesOverview } from "@/hooks/use-activity-files";
 import {
   useActivityZones,
   useFitnessActivities,
@@ -56,6 +58,7 @@ import {
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { MascotBadge } from "@/components/ui/mascot";
+import { dailyFitnessWellnessDays } from "@/lib/activity-files/fitness";
 import { formatDateRange, formatDayShort } from "@/lib/calendar-format";
 import type { DateRange } from "@/lib/calendar";
 import {
@@ -83,8 +86,11 @@ import {
   getLatestPmc,
   getPmcAnchor,
   getProjectionRaces,
+  hasWellnessLoad,
+  needsUploadedFitness,
   PMC_PROJECTION_DEFAULT_DAYS,
   PMC_RACE_LOOKAHEAD_DAYS,
+  resolveFitnessSource,
   shouldDrawPmcFormBars,
   VOLUME_GRANULARITY_OPTIONS,
   VOLUME_METRIC_OPTIONS,
@@ -334,10 +340,13 @@ export function FitnessView({
   intervalsConnected = true,
   garminConnected = false,
   fitbitConnected = false,
+  filesOnly = false,
 }: {
   intervalsConnected?: boolean;
   garminConnected?: boolean;
   fitbitConnected?: boolean;
+  /** No wearable connection: fitness and form come from uploaded files. */
+  filesOnly?: boolean;
 }) {
   const today = useTodayKey();
   const unitSystem = useUnitSystem();
@@ -391,9 +400,10 @@ export function FitnessView({
   // them is open, so the first load does not read the same days twice. Zone
   // summaries use the activity range; the chart still totals the visible
   // range only.
-  const showActivityQueries = tab === "fitness" || tab === "volume";
-  const showVolumeQueries = tab === "volume";
-  const wellnessQuery = useWellnessRange(trainingFetchRange);
+  const showActivityQueries =
+    !filesOnly && (tab === "fitness" || tab === "volume");
+  const showVolumeQueries = !filesOnly && tab === "volume";
+  const wellnessQuery = useWellnessRange(trainingFetchRange, !filesOnly);
   const activitiesQuery = useFitnessActivities(
     activityFetchRange,
     showActivityQueries,
@@ -404,6 +414,49 @@ export function FitnessView({
     showVolumeQueries,
   );
   const lifetimeWellnessQuery = useWellnessRange(allTimeRange, showVolumeQueries);
+
+  // Uploaded activity files carry daily fitness scores. Use them for the PMC,
+  // fitness cards, and ramp rate when provider wellness data has no CTL/ATL
+  // (Fitbit, upload-only accounts, or wellness records without load).
+  // intervals.icu and Garmin CTL/ATL stay first when they are present.
+  const providerHasLoad = useMemo(
+    () => hasWellnessLoad(wellnessQuery.data ?? []),
+    [wellnessQuery.data],
+  );
+  const wantsUploadedFitness = needsUploadedFitness({
+    filesOnly,
+    providerHasLoad,
+    providerPending: wellnessQuery.isPending,
+    providerFailed: wellnessQuery.isError,
+  });
+  const activityFilesQuery = useActivityFilesOverview(wantsUploadedFitness);
+  const uploadedWellness = useMemo(
+    () => dailyFitnessWellnessDays(activityFilesQuery.data?.daily ?? []),
+    [activityFilesQuery.data],
+  );
+  const fitnessSource = resolveFitnessSource({
+    filesOnly,
+    wantsUploaded: wantsUploadedFitness,
+    providerPending: wellnessQuery.isPending,
+    providerFailed: wellnessQuery.isError,
+    uploadsPending: activityFilesQuery.isPending,
+    uploadsFailed: activityFilesQuery.isError,
+    uploadCount: uploadedWellness.length,
+  });
+  const usingUploadedFitness = fitnessSource.usingUploaded;
+  const pmcRecords = useMemo(
+    () =>
+      usingUploadedFitness ? uploadedWellness : (wellnessQuery.data ?? []),
+    [uploadedWellness, usingUploadedFitness, wellnessQuery.data],
+  );
+  const fitnessPending = fitnessSource.pending;
+  const fitnessErrorSource = fitnessSource.errorSource;
+  const fitnessError =
+    fitnessErrorSource === "provider"
+      ? (wellnessQuery.error ?? null)
+      : fitnessErrorSource === "files"
+        ? (activityFilesQuery.error ?? null)
+        : null;
 
   const weekStartsOn = preferences.firstDayOfWeek;
   // Weekly targets need events from the first chart week through the end of
@@ -460,17 +513,16 @@ export function FitnessView({
   );
 
   const pmcPoints = useMemo(
-    () =>
-      range ? buildPmcSeries(wellnessQuery.data ?? [], range) : [],
-    [range, wellnessQuery.data],
+    () => (range ? buildPmcSeries(pmcRecords, range) : []),
+    [pmcRecords, range],
   );
   const pmcSummary = useMemo(
-    () => (today ? getLatestPmc(wellnessQuery.data ?? [], today) : null),
-    [today, wellnessQuery.data],
+    () => (today ? getLatestPmc(pmcRecords, today) : null),
+    [pmcRecords, today],
   );
   const pmcAnchor = useMemo(
-    () => (today ? getPmcAnchor(wellnessQuery.data ?? [], today) : null),
-    [today, wellnessQuery.data],
+    () => (today ? getPmcAnchor(pmcRecords, today) : null),
+    [pmcRecords, today],
   );
   const projectionRaces = useMemo(
     () =>
@@ -493,7 +545,11 @@ export function FitnessView({
   // Projections use planned load from intervals.icu calendar events, so they
   // stay off when those events are not available.
   const projection = useMemo(() => {
-    if (!today || !intervalsConnected || !pmcAnchor) return null;
+    // Planned-load projections need provider CTL/ATL history; uploaded-file
+    // estimates do not project forward.
+    if (!today || !intervalsConnected || !pmcAnchor || usingUploadedFitness) {
+      return null;
+    }
     if (!eventsQuery.data) return null;
     const horizonEnd = selectedProjectionRace
       ? selectedProjectionRace.date
@@ -511,19 +567,20 @@ export function FitnessView({
     pmcAnchor,
     selectedProjectionRace,
     today,
+    usingUploadedFitness,
     wellnessQuery.data,
   ]);
 
   useEffect(() => {
     if (!preferences.offlineSnapshot || !today) return;
-    if (wellnessQuery.isPending || wellnessQuery.isError) return;
+    if (fitnessPending || fitnessError) return;
     void saveFitnessOfflineSnapshot(pmcSummary);
   }, [
+    fitnessError,
+    fitnessPending,
     pmcSummary,
     preferences.offlineSnapshot,
     today,
-    wellnessQuery.isError,
-    wellnessQuery.isPending,
   ]);
   const wellnessSeries = useMemo(
     () =>
@@ -671,8 +728,9 @@ export function FitnessView({
 
   return (
     <div className="space-y-6 sm:space-y-8">
+      {filesOnly ? <PageHeading title="Fitness & wellness" /> : null}
       <header className="flex flex-wrap items-center gap-2 sm:gap-3">
-        <FitnessTabs tab={tab} onTabChange={setTab} />
+        {!filesOnly ? <FitnessTabs tab={tab} onTabChange={setTab} /> : null}
         <div className="flex min-w-0 items-center">
           <span id="fitness-range-label" className="sr-only">
             Date range
@@ -692,27 +750,41 @@ export function FitnessView({
         />
       </header>
 
-      {wellnessQuery.isPending ? (
+      {fitnessPending ? (
         <SummarySkeleton />
-      ) : wellnessQuery.isError ? (
+      ) : fitnessError ? (
         <section
           aria-label="Fitness data error"
           className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
         >
           <SectionError
-            title="Fitness and wellness data could not load"
-            error={wellnessQuery.error}
-            onRetry={() => void wellnessQuery.refetch()}
-            isRetrying={wellnessQuery.isFetching}
+            title={
+              fitnessErrorSource === "files"
+                ? "Fitness data could not load"
+                : "Fitness and wellness data could not load"
+            }
+            error={fitnessError}
+            onRetry={() => {
+              if (fitnessErrorSource === "provider") {
+                void wellnessQuery.refetch();
+              } else {
+                void activityFilesQuery.refetch();
+              }
+            }}
+            isRetrying={
+              fitnessErrorSource === "provider"
+                ? wellnessQuery.isFetching
+                : activityFilesQuery.isFetching
+            }
           />
         </section>
       ) : (
         <div
           key={tab}
-          id={`fitness-panel-${tab}`}
-          role="tabpanel"
-          aria-labelledby={`fitness-tab-${tab}`}
-          tabIndex={0}
+          id={filesOnly ? undefined : `fitness-panel-${tab}`}
+          role={filesOnly ? undefined : "tabpanel"}
+          aria-labelledby={filesOnly ? undefined : `fitness-tab-${tab}`}
+          tabIndex={filesOnly ? undefined : 0}
           className="row-enter space-y-6 focus-visible:outline-none sm:space-y-8"
         >
           {tab === "fitness" ? (
@@ -726,16 +798,38 @@ export function FitnessView({
                 <EmptyPanel
                   pose="stretch"
                   icon={TrendingUp}
-                  title="No fitness data yet"
+                  title={
+                    filesOnly
+                      ? activityFilesQuery.data?.available === false
+                        ? "Fitness data is not available"
+                        : "No uploaded activity files yet"
+                      : "No fitness data yet"
+                  }
                   body={
-                    garminConnected
-                      ? "Finish Garmin activities with training load to see fitness and form."
-                      : fitbitConnected && !intervalsConnected
-                        ? "Fitbit does not record training load, so fitness and form are not shown. Your workouts are on the Volume tab, and sleep, heart rate, and steps are on the Wellness tab."
-                        : "Finish activities with training load, or sync wellness data in intervals.icu, to see fitness and form."
+                    filesOnly
+                      ? activityFilesQuery.data?.available === false
+                        ? activityFilesQuery.data.message
+                        : "Upload an activity file to see fitness and form from its training load."
+                      : garminConnected
+                        ? "Finish Garmin activities with training load to see fitness and form."
+                        : fitbitConnected && !intervalsConnected
+                          ? "Fitbit does not record training load, so fitness and form are not shown. Your workouts are on the Volume tab, and sleep, heart rate, and steps are on the Wellness tab."
+                          : "Finish activities with training load, or sync wellness data in intervals.icu, to see fitness and form."
                   }
                 >
-                  {intervalsConnected ? (
+                  {filesOnly ? (
+                    activityFilesQuery.data?.available === false ? null : (
+                      <Link
+                        href="/activities/files"
+                        className={buttonClassName({
+                          variant: "outline",
+                          size: "sm",
+                        })}
+                      >
+                        Upload activity files
+                      </Link>
+                    )
+                  ) : intervalsConnected ? (
                     <a
                       href="https://intervals.icu"
                       target="_blank"
@@ -842,8 +936,9 @@ export function FitnessView({
                       Fitness and form
                     </h2>
                     <p className="mt-0.5 text-xs text-muted">
-                      Training Stress Score (TSS) from each session drives
-                      fitness, fatigue, and form.
+                      {usingUploadedFitness
+                        ? "Training Stress Score (TSS) from your uploaded activity files drives fitness, fatigue, and form."
+                        : "Training Stress Score (TSS) from each session drives fitness, fatigue, and form."}
                     </p>
                   </div>
                   <ul
@@ -931,7 +1026,7 @@ export function FitnessView({
               </section>
               </Reveal>
 
-              {intervalsConnected && pmcAnchor ? (
+              {intervalsConnected && !usingUploadedFitness && pmcAnchor ? (
                 <Reveal>
                   <RaceProjection
                     races={projectionRaces}
@@ -948,6 +1043,7 @@ export function FitnessView({
                 </Reveal>
               ) : null}
 
+              {!filesOnly ? (
               <Reveal>
               <section
                 aria-labelledby="workload-heading"
@@ -1109,8 +1205,9 @@ export function FitnessView({
                 )}
               </section>
               </Reveal>
+              ) : null}
 
-              {thisWeekLoad && nextWeekLoad ? (
+              {!filesOnly && thisWeekLoad && nextWeekLoad ? (
               <Reveal>
               <section
                 aria-labelledby="load-target-heading"

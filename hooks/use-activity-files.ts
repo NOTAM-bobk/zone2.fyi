@@ -39,10 +39,11 @@ export function activityFileStreamsQueryKey(fileId: string) {
 }
 
 /** Summaries and daily fitness scores from Postgres. */
-export function useActivityFilesOverview() {
+export function useActivityFilesOverview(enabled = true) {
   return useQuery<ActivityFilesOverview, Error>({
     queryKey: activityFilesQueryKey(),
     queryFn: () => apiJson<ActivityFilesOverview>("/api/activity-files"),
+    enabled,
     staleTime: OVERVIEW_STALE_MS,
     retry: shouldRetryApiQuery,
     retryDelay: apiRetryDelay,

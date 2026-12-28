@@ -2,8 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   buildDailyFitnessSeries,
   computeDailyFitness,
+  dailyFitnessWellnessDays,
   extendDailyFitnessRows,
 } from "@/lib/activity-files/fitness";
+import {
+  buildPmcSeries,
+  getLatestPmc,
+  hasWellnessLoad,
+} from "@/lib/fitness";
 import { ActivityFileParseError } from "@/lib/activity-files/normalize";
 import {
   decodeStreamsBlob,
@@ -195,6 +201,62 @@ describe("daily fitness scores", () => {
     expect(extendDailyFitnessRows(rows, "2026-12-03")).toEqual(rows);
     expect(extendDailyFitnessRows(rows, "2026-12-01")).toEqual(rows);
     expect(extendDailyFitnessRows([], "2026-12-05")).toEqual([]);
+  });
+
+  it("feeds the fitness page PMC, cards, and ramp rate", () => {
+    const rows = computeDailyFitness(
+      Array.from({ length: 10 }, (_, index) => ({
+        day: `2026-12-${String(index + 1).padStart(2, "0")}`,
+        load: 60,
+      })),
+      "2026-12-10",
+    );
+    const records = dailyFitnessWellnessDays(rows);
+    expect(records).toHaveLength(10);
+    expect(records[0]).toEqual({
+      date: "2026-12-01",
+      restingHeartRate: null,
+      hrv: null,
+      sleepSeconds: null,
+      sleepScore: null,
+      steps: null,
+      weightKg: null,
+      ctl: rows[0]!.fitness,
+      atl: rows[0]!.fatigue,
+      rampRate: null,
+      readiness: null,
+    });
+    expect(hasWellnessLoad(records)).toBe(true);
+    expect(hasWellnessLoad(dailyFitnessWellnessDays([]))).toBe(false);
+    // Days without a valid date are dropped.
+    expect(
+      dailyFitnessWellnessDays([{ ...rows[0]!, day: "2026-13-40" }]),
+    ).toEqual([]);
+
+    const points = buildPmcSeries(records, {
+      from: "2026-12-01",
+      to: "2026-12-10",
+    });
+    expect(points).toHaveLength(10);
+    expect(points[0]).toMatchObject({
+      date: "2026-12-01",
+      ctl: rows[0]!.fitness,
+      atl: rows[0]!.fatigue,
+      form: rows[0]!.form,
+      rampRate: null,
+    });
+    // Day 8 compares with day 1, the same weekly change as the file card.
+    const weekChange =
+      Math.round((rows[7]!.fitness - rows[0]!.fitness) * 10) / 10;
+    expect(points[7]!.rampRate).toBe(weekChange);
+
+    expect(getLatestPmc(records, "2026-12-10")).toEqual({
+      date: "2026-12-10",
+      ctl: rows[9]!.fitness,
+      atl: rows[9]!.fatigue,
+      form: rows[9]!.form,
+      rampRate: Math.round((rows[9]!.fitness - rows[2]!.fitness) * 10) / 10,
+    });
   });
 
   it("builds chart points with date keys and a latest summary", () => {

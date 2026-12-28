@@ -335,6 +335,13 @@ describe("preferences", () => {
     expect(getNavUnavailableReason("fitness", providers, preferences)).toMatch(
       /Garmin/,
     );
+    // Accounts without a wearable can use Fitness & wellness from uploaded files.
+    expect(
+      getNavUnavailableReason("fitness", providers, preferences, true),
+    ).toBeNull();
+    expect(
+      getNavUnavailableReason("calendar", providers, preferences, true),
+    ).toMatch(/intervals\.icu/);
     expect(
       getNavUnavailableReason(
         "fitness",
