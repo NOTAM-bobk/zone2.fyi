@@ -62,6 +62,7 @@ export default async function ToolsPage({
       intervalsConnected={providers.intervals}
       filesOnly={!hasTrainingData}
       fitbitOnly={fitbitOnly}
+      demo={Boolean(session.demo)}
     />
   );
 }

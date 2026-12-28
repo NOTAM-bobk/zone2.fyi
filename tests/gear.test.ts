@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  GEAR_NEAR_ALERT_RATIO,
   GEAR_STORAGE_KEY,
   LEGACY_SHOES_STORAGE_KEY,
   addGearToState,
@@ -7,6 +8,7 @@ import {
   autoAssignGear,
   buildGearInput,
   buildQuickGearInput,
+  computeGearPeriodTotals,
   computeGearStats,
   countGearActivities,
   createGear,
@@ -26,6 +28,7 @@ import {
   parseGearState,
   removeGearFromState,
   resolveGearForActivity,
+  setDefaultGearInState,
   updateGearInState,
   type Gear,
   type GearActivity,
@@ -272,8 +275,8 @@ describe("gear form validation", () => {
 
 describe("gear defaults and quick form", () => {
   it("suggests alert distances and defaults per kind", () => {
-    expect(defaultAlertDistance("shoes", "metric")).toBe("650");
-    expect(defaultAlertDistance("shoes", "imperial")).toBe("400");
+    expect(defaultAlertDistance("shoes", "metric")).toBe("800");
+    expect(defaultAlertDistance("shoes", "imperial")).toBe("500");
     expect(defaultAlertDistance("bike", "metric")).toBe("5000");
     expect(defaultAlertDistance("bike", "imperial")).toBe("3000");
     expect(defaultAlertDistance("other", "metric")).toBe("300");
@@ -304,7 +307,7 @@ describe("gear defaults and quick form", () => {
     if (shoe.ok) {
       expect(shoe.input.kind).toBe("shoes");
       expect(shoe.input.startingMeters).toBe(0);
-      expect(shoe.input.alertMeters).toBe(650_000);
+      expect(shoe.input.alertMeters).toBe(800_000);
       expect(shoe.input.autoAssign).toBe(true);
       expect(shoe.input.paceRule).toBe("any");
     }
@@ -1003,5 +1006,191 @@ describe("saved gear normalization and sport matching", () => {
     expect(gearMatchesActivity(bike, run())).toBe(false);
     expect(gearMatchesActivity(other, run())).toBe(false);
     expect(gearMatchesActivity(other, ride())).toBe(false);
+  });
+});
+
+describe("gear lifespan, retirement, and metadata", () => {
+  const today = "2026-06-15";
+
+  it("defaults running shoes to 800 km or 500 mi and uses 85% as the near warning", () => {
+    expect(GEAR_NEAR_ALERT_RATIO).toBe(0.85);
+    const shoe = gear({ id: "shoe", alertMeters: 800_000 });
+    const at84 = computeGearStats(
+      [shoe],
+      {},
+      [run({ id: "a", distanceMeters: 672_000 })],
+      { today },
+    );
+    expect(at84.shoe?.status).toBe("ok");
+    const at85 = computeGearStats(
+      [shoe],
+      {},
+      [run({ id: "a", distanceMeters: 680_000 })],
+      { today },
+    );
+    expect(at85.shoe?.status).toBe("near");
+    const at100 = computeGearStats(
+      [shoe],
+      {},
+      [run({ id: "a", distanceMeters: 800_000 })],
+      { today },
+    );
+    expect(at100.shoe?.status).toBe("alert");
+  });
+
+  it("parses brand, purchase date, and retired state and keeps retired gear out of auto rules", () => {
+    const result = buildGearInput(
+      {
+        ...draft({
+          brand: "Nike",
+          purchasedOn: "2026-03-01",
+          retired: true,
+        }),
+      },
+      "metric",
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.input.brand).toBe("Nike");
+    expect(result.input.purchasedOn).toBe("2026-03-01");
+    expect(result.input.retired).toBe(true);
+
+    const badDate = buildGearInput(
+      draft({ purchasedOn: "2026-13-40" }),
+      "metric",
+    );
+    expect(badDate.ok).toBe(false);
+
+    const item = createGear(
+      {
+        name: "Old trainer",
+        kind: "shoes",
+        startingMeters: 700_000,
+        alertMeters: 800_000,
+        autoAssign: true,
+        paceRule: "any",
+        paceSecondsPerKm: null,
+        brand: "Nike",
+        purchasedOn: "2026-03-01",
+        retired: true,
+      },
+      CREATED,
+      "retired-shoe",
+    );
+    const state = parseGearState(
+      JSON.stringify({ gear: [item], assignments: {} }),
+    );
+    expect(state.gear[0]).toMatchObject({
+      brand: "Nike",
+      purchasedOn: "2026-03-01",
+      retired: true,
+    });
+    // Retired gear never receives automatic assignments and shows as retired.
+    expect(autoAssignGear(state.gear, run())).toBeNull();
+    const stats = computeGearStats(state.gear, {}, [], { today });
+    expect(stats["retired-shoe"]?.status).toBe("retired");
+
+    const draftValues = gearToDraft(item, "metric");
+    expect(draftValues.brand).toBe("Nike");
+    expect(draftValues.purchasedOn).toBe("2026-03-01");
+    expect(draftValues.retired).toBe(true);
+  });
+
+  it("applies a default shoe per sport before automatic rules", () => {
+    const daily = gear({ id: "daily", name: "Daily" });
+    const trail = gear({
+      id: "trail",
+      name: "Trail",
+      createdAt: "2026-01-02T00:00:00.000Z",
+    });
+    const bike = gear({
+      id: "bike",
+      name: "Road bike",
+      kind: "bike",
+      alertMeters: 5_000_000,
+    });
+    const defaults = { run: "trail", ride: "bike" };
+    expect(
+      resolveGearForActivity([daily, trail, bike], {}, run(), defaults).map(
+        (item) => item.id,
+      ),
+    ).toEqual(["trail"]);
+    expect(
+      resolveGearForActivity([daily, trail, bike], {}, ride(), defaults).map(
+        (item) => item.id,
+      ),
+    ).toEqual(["bike"]);
+    // Manual choices still beat the sport default.
+    expect(
+      resolveGearForActivity(
+        [daily, trail, bike],
+        { "run-1": ["daily"] },
+        run(),
+        defaults,
+      ).map((item) => item.id),
+    ).toEqual(["daily"]);
+
+    let state: GearState = { gear: [daily, trail, bike], assignments: {} };
+    state = setDefaultGearInState(state, "run", "trail");
+    state = setDefaultGearInState(state, "ride", "bike");
+    expect(state.defaults).toEqual({ run: "trail", ride: "bike" });
+    // A shoe cannot be the default for rides.
+    expect(setDefaultGearInState(state, "ride", "daily")).toBe(state);
+    expect(setDefaultGearInState(state, "run", null).defaults).toEqual({
+      ride: "bike",
+    });
+
+    const parsed = parseGearState(JSON.stringify(state));
+    expect(parsed.defaults).toEqual({ run: "trail", ride: "bike" });
+    // Defaults for unknown gear ids are dropped.
+    const dropped = parseGearState(
+      JSON.stringify({ gear: [daily], assignments: {}, defaults: { run: "gone" } }),
+    );
+    expect(dropped.defaults).toBeUndefined();
+  });
+
+  it("totals distance per gear for this week and this month", () => {
+    const daily = gear({ id: "daily", alertMeters: 800_000 });
+    const trail = gear({
+      id: "trail",
+      name: "Trail",
+      alertMeters: 800_000,
+      createdAt: "2026-01-02T00:00:00.000Z",
+    });
+    const activities = [
+      // Monday of the current week (2026-06-15 is a Monday).
+      run({ id: "mon", distanceMeters: 10_000, startDateLocal: "2026-06-15T07:00:00" }),
+      // Previous week, same month.
+      run({ id: "prev", distanceMeters: 8_000, startDateLocal: "2026-06-10T07:00:00" }),
+      // Previous month.
+      run({ id: "may", distanceMeters: 20_000, startDateLocal: "2026-05-31T07:00:00" }),
+    ];
+    const totals = computeGearPeriodTotals(
+      [daily, trail],
+      { prev: ["trail"], may: ["trail"] },
+      activities,
+      { today, weekStartsOn: 1 },
+    );
+    expect(totals.daily).toEqual({ weekMeters: 10_000, monthMeters: 10_000 });
+    expect(totals.trail).toEqual({ weekMeters: 0, monthMeters: 8_000 });
+    // Without manual choices, the prior week in the same month counts too.
+    const automatic = computeGearPeriodTotals(
+      [daily, trail],
+      {},
+      activities,
+      { today, weekStartsOn: 1 },
+    );
+    expect(automatic.daily).toEqual({
+      weekMeters: 10_000,
+      monthMeters: 18_000,
+    });
+    // With Sunday as the week start, Monday 15 June is still in this week.
+    const sundayStart = computeGearPeriodTotals(
+      [daily, trail],
+      { prev: ["trail"], may: ["trail"] },
+      activities,
+      { today, weekStartsOn: 0 },
+    );
+    expect(sundayStart.daily?.weekMeters).toBe(10_000);
   });
 });

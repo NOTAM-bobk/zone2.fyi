@@ -4,6 +4,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useActivitiesRange } from "@/hooks/use-activities";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { addDays } from "@/lib/date-keys";
+import { buildDemoGearState } from "@/lib/demo/gear";
 import {
   DEFAULT_GEAR_STATE,
   GEAR_STORAGE_KEY,
@@ -14,6 +15,7 @@ import {
   migrateLegacyShoesState,
   parseGearState,
   removeGearFromState,
+  setDefaultGearInState,
   updateGearInState,
   type Gear,
   type GearInput,
@@ -98,27 +100,43 @@ function writeState(next: GearState): void {
 /**
  * Gear tracker state in this browser: shoes, bikes, and other gear, plus
  * manual activity choices and helpers to add, edit, delete, and assign gear.
+ * In the read-only demo session it returns sample shoes and ignores changes.
  */
-export function useGear() {
-  const state = useSyncExternalStore(
+export function useGear(demo = false) {
+  const stored = useSyncExternalStore(
     subscribe,
     getSnapshot,
     getServerSnapshot,
   );
+  const todayKey = useTodayKey();
+  const demoState = useMemo(
+    () => (demo ? buildDemoGearState(todayKey ?? "2026-12-19") : null),
+    [demo, todayKey],
+  );
+  const state = demoState ?? stored;
 
-  const addGear = useCallback((input: GearInput): Gear => {
-    const item = createGear(input, new Date().toISOString());
-    writeState(addGearToState(getSnapshot(), item));
-    return item;
-  }, []);
+  const addGear = useCallback(
+    (input: GearInput): Gear => {
+      const item = createGear(input, new Date().toISOString());
+      if (!demo) writeState(addGearToState(getSnapshot(), item));
+      return item;
+    },
+    [demo],
+  );
 
-  const updateGear = useCallback((id: string, input: GearInput) => {
-    writeState(updateGearInState(getSnapshot(), id, input));
-  }, []);
+  const updateGear = useCallback(
+    (id: string, input: GearInput) => {
+      if (!demo) writeState(updateGearInState(getSnapshot(), id, input));
+    },
+    [demo],
+  );
 
-  const deleteGear = useCallback((id: string) => {
-    writeState(removeGearFromState(getSnapshot(), id));
-  }, []);
+  const deleteGear = useCallback(
+    (id: string) => {
+      if (!demo) writeState(removeGearFromState(getSnapshot(), id));
+    },
+    [demo],
+  );
 
   /**
    * Set the manual gear for one activity. Pass undefined to return to
@@ -126,12 +144,29 @@ export function useGear() {
    */
   const setActivityGear = useCallback(
     (activityId: string, gearIds: string[] | undefined) => {
-      writeState(assignGearInState(getSnapshot(), activityId, gearIds));
+      if (!demo) {
+        writeState(assignGearInState(getSnapshot(), activityId, gearIds));
+      }
     },
-    [],
+    [demo],
   );
 
-  return { state, addGear, updateGear, deleteGear, setActivityGear };
+  /** Set the default gear for a sport group, or null to clear it. */
+  const setDefaultGear = useCallback(
+    (sport: string, gearId: string | null) => {
+      if (!demo) writeState(setDefaultGearInState(getSnapshot(), sport, gearId));
+    },
+    [demo],
+  );
+
+  return {
+    state,
+    addGear,
+    updateGear,
+    deleteGear,
+    setActivityGear,
+    setDefaultGear,
+  };
 }
 
 /** Activities from the last year, newest first, for gear matching and recent lists. */

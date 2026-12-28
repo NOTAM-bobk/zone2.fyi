@@ -57,6 +57,7 @@ export default async function ActivitiesPage({
         <ActivitiesView
           tabs={<ActivityFilesTabs inline />}
           initialCustomRange={initialCustomRange}
+          demo={Boolean(session.demo)}
         />
       ) : (
         <>

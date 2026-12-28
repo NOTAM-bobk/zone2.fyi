@@ -13,7 +13,9 @@ import {
   X,
 } from "lucide-react";
 import { ActivityRow } from "@/components/activities/activity-row";
+import { GearSummary } from "@/components/activities/gear-summary";
 import { DataError } from "@/components/app/data-error";
+import { RoutesLink } from "@/components/routes/routes-link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SportFilter } from "@/components/ui/sport-filter";
@@ -101,10 +103,13 @@ function ListSkeleton() {
 export function ActivitiesView({
   initialCustomRange,
   tabs,
+  demo = false,
 }: {
   initialCustomRange: ActivityDateRange | null;
   /** Optional tab bar shown above the filters in the sticky header group. */
   tabs?: ReactNode;
+  /** Demo sessions show sample gear and read-only controls. */
+  demo?: boolean;
 }) {
   const todayKey = useTodayKey();
   const unitSystem = useUnitSystem();
@@ -591,6 +596,9 @@ export function ActivitiesView({
           </button>
         </div>
       ) : null}
+
+      <RoutesLink />
+      <GearSummary demo={demo} />
 
       {showInitialSkeleton ? (
         <ListSkeleton />

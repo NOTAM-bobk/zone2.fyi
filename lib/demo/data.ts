@@ -56,6 +56,24 @@ function weekDayOf(date: DateKey): number {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
 }
 
+const DEMO_TREND_EPOCH_DAY = Math.floor(Date.UTC(2026, 0, 1) / 86_400_000);
+const DEMO_TREND_CYCLE_DAYS = 240;
+
+/** Progress from 0 to 1 across a repeating training block. */
+function demoTrainingProgress(date: DateKey): number {
+  const days = dayIndexOf(date) - DEMO_TREND_EPOCH_DAY;
+  return (
+    (((days % DEMO_TREND_CYCLE_DAYS) + DEMO_TREND_CYCLE_DAYS) %
+      DEMO_TREND_CYCLE_DAYS) /
+    DEMO_TREND_CYCLE_DAYS
+  );
+}
+
+/** Seconds per kilometre for the Friday Evening Run, getting faster over time. */
+function eveningRunPace(date: DateKey): number {
+  return 330 - demoTrainingProgress(date) * 28;
+}
+
 function eventIdForDay(date: DateKey): string {
   return String(80_000 + (Math.abs(dayIndexOf(date)) % 100_000));
 }
@@ -114,12 +132,14 @@ function baseMetrics(kind: DemoKind, date: DateKey): DaySchedule | null {
       };
     }
     if (dow === 5) {
+      // The Friday loop gets slightly faster across the demo trend window so
+      // the repeat route shows month-over-month progress.
       const distance = 5000;
       return {
         kind,
         name: "Evening Run",
         distanceMeters: distance,
-        timeSeconds: Math.round((distance / 1000) * 314),
+        timeSeconds: Math.round((distance / 1000) * eveningRunPace(date)),
         type: SPORT_TYPES.run,
         hour: 18,
         minute: 15,
@@ -278,6 +298,9 @@ function heartRateFor(schedule: DaySchedule, date: DateKey): number | null {
   const wave = Math.round(Math.sin(dayIndexOf(date) / 3) * 4);
   if (schedule.kind === "strength") return null;
   if (schedule.name === "Intervals") return 162 + wave;
+  if (schedule.name === "Evening Run") {
+    return Math.round(148 - demoTrainingProgress(date) * 6 + wave * 0.5);
+  }
   if (schedule.kind === "run") {
     return (schedule.name === "Sunday Long Run" ? 143 : 147) + wave;
   }
@@ -759,6 +782,17 @@ export function demoActivityStreams(
   const rotation = ((Math.abs(dayIndex) % 12) / 12) * Math.PI;
   const cosRotation = Math.cos(rotation);
   const sinRotation = Math.sin(rotation);
+  // Two repeat routes for the repeat route comparison: the Friday Evening Run
+  // always follows the Riverside loop, and Intervals always follows the track
+  // oval. Small day-to-day GPS jitter keeps them realistic while matching.
+  const routeKind =
+    detail.name === "Evening Run"
+      ? "riverside"
+      : detail.name === "Intervals"
+        ? "track"
+        : null;
+  const routeJitterLat = Math.sin(dayIndex * 2.3) * 0.00004;
+  const routeJitterLng = Math.cos(dayIndex * 1.9) * 0.00004;
   const hillHeight = Math.min(
     170,
     Math.max(0, ((distance ?? 0) / 1_000) * 12),
@@ -794,20 +828,48 @@ export function demoActivityStreams(
     temp.push(12);
     if (hasRoute) {
       const angle = t * Math.PI * 2;
-      const localLat =
-        Math.sin(angle) * 0.009 * loopScale +
-        Math.sin(angle * 3) * 0.0015 * loopScale;
-      const localLng =
-        Math.sin(angle * 0.5) * 0.02 * loopScale +
-        Math.cos(angle) * 0.004 * loopScale;
-      const rotatedLat = localLat * cosRotation - localLng * sinRotation;
-      const rotatedLng = localLat * sinRotation + localLng * cosRotation;
-      latitude.push(
-        Number((47.3769 + shiftLat + rotatedLat).toFixed(6)),
-      );
-      longitude.push(
-        Number((8.5417 + shiftLng + rotatedLng).toFixed(6)),
-      );
+      if (routeKind === "riverside") {
+        const localLat =
+          Math.sin(angle) * 0.0085 + Math.sin(angle * 2) * 0.0012;
+        const localLng =
+          Math.cos(angle) * 0.0125 +
+          Math.sin(angle * 3) * 0.0008 +
+          Math.sin(angle) * 0.0016;
+        latitude.push(
+          Number(
+            (47.3769 + routeJitterLat + localLat).toFixed(6),
+          ),
+        );
+        longitude.push(
+          Number(
+            (8.5417 + routeJitterLng + localLng).toFixed(6),
+          ),
+        );
+      } else if (routeKind === "track") {
+        const localLat = Math.sin(angle) * 0.0024;
+        const localLng = Math.cos(angle) * 0.0036;
+        latitude.push(
+          Number((47.3864 + routeJitterLat + localLat).toFixed(6)),
+        );
+        longitude.push(
+          Number((8.5566 + routeJitterLng + localLng).toFixed(6)),
+        );
+      } else {
+        const localLat =
+          Math.sin(angle) * 0.009 * loopScale +
+          Math.sin(angle * 3) * 0.0015 * loopScale;
+        const localLng =
+          Math.sin(angle * 0.5) * 0.02 * loopScale +
+          Math.cos(angle) * 0.004 * loopScale;
+        const rotatedLat = localLat * cosRotation - localLng * sinRotation;
+        const rotatedLng = localLat * sinRotation + localLng * cosRotation;
+        latitude.push(
+          Number((47.3769 + shiftLat + rotatedLat).toFixed(6)),
+        );
+        longitude.push(
+          Number((8.5417 + shiftLng + rotatedLng).toFixed(6)),
+        );
+      }
     } else {
       latitude.push(null);
       longitude.push(null);

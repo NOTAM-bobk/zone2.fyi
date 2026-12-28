@@ -43,6 +43,7 @@ type ToolPanelProps = {
   intervalsConnected: boolean;
   filesOnly?: boolean;
   fitbitOnly?: boolean;
+  demo?: boolean;
 };
 
 /** Matches the shared tool card frame while a tool chunk loads on demand. */
@@ -166,11 +167,13 @@ export function ToolsView({
   intervalsConnected = true,
   filesOnly = false,
   fitbitOnly = false,
+  demo = false,
 }: {
   initialTool?: ToolId;
   intervalsConnected?: boolean;
   filesOnly?: boolean;
   fitbitOnly?: boolean;
+  demo?: boolean;
 }) {
   const [tool, setTool] = useState<ToolId>(initialTool);
   const [previousInitial, setPreviousInitial] = useState(initialTool);
@@ -319,6 +322,7 @@ export function ToolsView({
           intervalsConnected={intervalsConnected}
           filesOnly={filesOnly}
           fitbitOnly={fitbitOnly}
+          demo={demo}
         />
       </div>
     </div>

@@ -103,6 +103,9 @@ export function GearForm({
         autoAssign: draft.autoAssign,
         paceRule: draft.paceRule,
         pace: draft.pace,
+        brand: draft.brand ?? "",
+        purchasedOn: draft.purchasedOn ?? "",
+        retired: draft.retired ?? false,
       },
       unitSystem,
     );
@@ -142,7 +145,8 @@ export function GearForm({
           </h2>
           <p className={fieldHintClassName}>
             Distances are in{" "}
-            {unitSystem === "imperial" ? "miles" : "kilometres"}.
+            {unitSystem === "imperial" ? "miles" : "kilometres"}. Running
+            shoes default to 800 km (500 mi).
           </p>
         </div>
         <button
@@ -171,26 +175,89 @@ export function GearForm({
           </div>
         </div>
 
-        <div>
-          <label htmlFor="gear-name" className={labelClassName}>
-            Name
-          </label>
-          <input
-            id="gear-name"
-            type="text"
-            value={draft.name}
-            onChange={(event) => setDraft({ ...draft, name: event.target.value })}
-            maxLength={80}
-            placeholder={
-              draft.kind === "bike"
-                ? "Canyon Endurace — road bike"
-                : draft.kind === "shoes"
-                  ? "Pegasus 41 — daily trainer"
-                  : "Blue wetsuit"
-            }
-            aria-invalid={formError?.field === "name" ? true : undefined}
-            className={inputClassName(formError?.field === "name", "mt-1.5")}
-          />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="gear-name" className={labelClassName}>
+              Name
+            </label>
+            <input
+              id="gear-name"
+              type="text"
+              value={draft.name}
+              onChange={(event) =>
+                setDraft({ ...draft, name: event.target.value })
+              }
+              maxLength={80}
+              placeholder={
+                draft.kind === "bike"
+                  ? "Canyon Endurace"
+                  : draft.kind === "shoes"
+                    ? "Pegasus 41"
+                    : "Blue wetsuit"
+              }
+              aria-invalid={formError?.field === "name" ? true : undefined}
+              className={inputClassName(formError?.field === "name", "mt-1.5")}
+            />
+          </div>
+          <div>
+            <label htmlFor="gear-brand" className={labelClassName}>
+              Brand (optional)
+            </label>
+            <input
+              id="gear-brand"
+              type="text"
+              value={draft.brand ?? ""}
+              onChange={(event) =>
+                setDraft({ ...draft, brand: event.target.value })
+              }
+              maxLength={80}
+              placeholder={
+                draft.kind === "bike"
+                  ? "Canyon"
+                  : draft.kind === "shoes"
+                    ? "Nike"
+                    : ""
+              }
+              className={inputClassName(false, "mt-1.5")}
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="gear-purchased" className={labelClassName}>
+              Purchase date (optional)
+            </label>
+            <input
+              id="gear-purchased"
+              type="date"
+              value={draft.purchasedOn ?? ""}
+              onChange={(event) =>
+                setDraft({ ...draft, purchasedOn: event.target.value })
+              }
+              className={inputClassName(false, "tnum mt-1.5")}
+            />
+          </div>
+          <div>
+            <label htmlFor="gear-alert" className={labelClassName}>
+              Lifespan ({unitLabel})
+            </label>
+            <input
+              id="gear-alert"
+              type="text"
+              inputMode="decimal"
+              value={draft.alert}
+              onChange={(event) =>
+                setDraft({ ...draft, alert: event.target.value })
+              }
+              placeholder={defaultAlertDistance(draft.kind, unitSystem)}
+              aria-invalid={formError?.field === "alert" ? true : undefined}
+              className={inputClassName(formError?.field === "alert", "mt-1.5")}
+            />
+            <p className={fieldHintClassName}>
+              You get a warning near this distance, at 85%.
+            </p>
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -215,26 +282,6 @@ export function GearForm({
             />
             <p className={fieldHintClassName}>
               Distance already on it before today.
-            </p>
-          </div>
-          <div>
-            <label htmlFor="gear-alert" className={labelClassName}>
-              Alert at mileage ({unitLabel})
-            </label>
-            <input
-              id="gear-alert"
-              type="text"
-              inputMode="decimal"
-              value={draft.alert}
-              onChange={(event) =>
-                setDraft({ ...draft, alert: event.target.value })
-              }
-              placeholder={defaultAlertDistance(draft.kind, unitSystem)}
-              aria-invalid={formError?.field === "alert" ? true : undefined}
-              className={inputClassName(formError?.field === "alert", "mt-1.5")}
-            />
-            <p className={fieldHintClassName}>
-              You get an alert when total mileage reaches this value.
             </p>
           </div>
         </div>
@@ -331,6 +378,28 @@ export function GearForm({
             ) : null}
           </fieldset>
         )}
+
+        {draft.id ? (
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-outline bg-surface-muted/40 p-4">
+            <input
+              type="checkbox"
+              checked={draft.retired ?? false}
+              onChange={(event) =>
+                setDraft({ ...draft, retired: event.target.checked })
+              }
+              className="mt-0.5 accent-[var(--primary)]"
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-on-surface">
+                Retired
+              </span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                Retired gear stays in a retired list and is not assigned to new
+                activities.
+              </span>
+            </span>
+          </label>
+        ) : null}
 
         {formError ? (
           <InlineAlert tone="error">{formError.message}</InlineAlert>

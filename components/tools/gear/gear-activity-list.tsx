@@ -36,8 +36,10 @@ const REVEAL_LIMIT = 30;
 export function GearActivityList({
   gear,
   assignments,
+  defaults,
   activities,
   unitSystem,
+  readOnly = false,
   isPending,
   isError,
   error,
@@ -47,8 +49,10 @@ export function GearActivityList({
 }: {
   gear: readonly Gear[];
   assignments: Readonly<Record<string, string[]>>;
+  defaults?: Readonly<Record<string, string>>;
   activities: readonly ActivitySummary[];
   unitSystem: UnitSystem;
+  readOnly?: boolean;
   isPending: boolean;
   isError: boolean;
   error: unknown;
@@ -75,9 +79,9 @@ export function GearActivityList({
             Recent activities
           </h2>
           <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted">
-            Add one or more items to any activity. When two or more are added,
-            the distance is split evenly. Manual choices override the auto
-            rules.
+            {readOnly
+              ? "Sample activities and the gear each one uses."
+              : "Pick the gear for any activity. Add a second item by hand to split the distance evenly. Manual choices override the automatic rules."}
           </p>
         </div>
         <Button
@@ -145,12 +149,19 @@ export function GearActivityList({
               duration,
             ].filter(Boolean) as string[];
             const manual = isManualAssignment(assignments, activity.id);
-            const assigned = resolveGearForActivity(gear, assignments, activity);
+            const assigned = resolveGearForActivity(
+              gear,
+              assignments,
+              activity,
+              defaults,
+            );
             const assignedIds = assigned.map((item) => item.id);
             const auto = autoAssignGear(gear, activity);
             const addable = gear.filter(
-              (item) => !assignedIds.includes(item.id),
+              (item) => !item.retired && !assignedIds.includes(item.id),
             );
+            const activeGear = gear.filter((item) => !item.retired);
+            const singleSelect = assignedIds.length <= 1;
             const selectId = `gear-for-${activity.id}`;
             return (
               <li
@@ -166,7 +177,7 @@ export function GearActivityList({
                     >
                       {activity.name}
                     </Link>
-                    {manual ? (
+                    {manual && !readOnly ? (
                       <span className="rounded-full bg-surface-container px-1.5 py-0.5 text-[0.65rem] font-medium text-muted">
                         Manual
                       </span>
@@ -175,80 +186,110 @@ export function GearActivityList({
                   <p className="tnum mt-0.5 text-xs text-muted">
                     {meta.join(" · ")}
                   </p>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    {assigned.length === 0 ? (
-                      <span className="text-xs text-muted">No gear</span>
-                    ) : (
-                      assigned.map((item) => (
-                        <GearChip
-                          key={item.id}
-                          name={item.name}
-                          kind={item.kind}
-                          removeLabel={`Remove ${item.name} from ${activity.name}`}
-                          onRemove={() =>
-                            onSetActivityGear(
-                              activity.id,
-                              assignedIds.filter((id) => id !== item.id),
-                            )
-                          }
-                        />
-                      ))
-                    )}
-                    {assigned.length > 1 ? (
-                      <span className="text-[0.68rem] text-muted">
-                        Split evenly
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                  {manual ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onSetActivityGear(activity.id, undefined)
-                      }
-                      className="rounded-md px-1.5 py-1 text-[0.68rem] font-medium text-muted underline-offset-2 transition-colors hover:text-on-surface hover:underline"
-                    >
-                      Use auto
-                    </button>
+                  {readOnly || !singleSelect ? (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {assigned.length === 0 ? (
+                        <span className="text-xs text-muted">No gear</span>
+                      ) : (
+                        assigned.map((item) => (
+                          <GearChip
+                            key={item.id}
+                            name={item.name}
+                            kind={item.kind}
+                            removeLabel={`Remove ${item.name} from ${activity.name}`}
+                            onRemove={
+                              readOnly
+                                ? undefined
+                                : () =>
+                                    onSetActivityGear(
+                                      activity.id,
+                                      assignedIds.filter(
+                                        (id) => id !== item.id,
+                                      ),
+                                    )
+                            }
+                          />
+                        ))
+                      )}
+                      {assigned.length > 1 ? (
+                        <span className="text-[0.68rem] text-muted">
+                          Split evenly
+                        </span>
+                      ) : null}
+                    </div>
                   ) : null}
-                  <label htmlFor={selectId} className="sr-only">
-                    Add gear to {activity.name}
-                  </label>
-                  <select
-                    id={selectId}
-                    value=""
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      if (!value) return;
-                      if (value === "__none__") {
-                        onSetActivityGear(activity.id, []);
-                      } else {
-                        onSetActivityGear(activity.id, [...assignedIds, value]);
-                      }
-                    }}
-                    title={
-                      !manual && auto
-                        ? `Automatic: ${auto.name}`
-                        : undefined
-                    }
-                    className={inputClassName(
-                      false,
-                      "h-8 w-auto min-w-36 max-w-full py-0 text-xs",
-                    )}
-                  >
-                    <option value="">Add gear…</option>
-                    {addable.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name} · {gearKindLabel(item.kind)}
-                      </option>
-                    ))}
-                    {assignedIds.length > 0 && !manual ? (
-                      <option value="__none__">No gear</option>
-                    ) : null}
-                  </select>
                 </div>
+                {!readOnly ? (
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    {manual ? (
+                      <button
+                        type="button"
+                        onClick={() => onSetActivityGear(activity.id, undefined)}
+                        className="rounded-md px-1.5 py-1 text-[0.68rem] font-medium text-muted underline-offset-2 transition-colors hover:text-on-surface hover:underline"
+                      >
+                        Use auto
+                      </button>
+                    ) : null}
+                    <label htmlFor={selectId} className="sr-only">
+                      {singleSelect
+                        ? `Gear for ${activity.name}`
+                        : `Add gear to ${activity.name}`}
+                    </label>
+                    {singleSelect ? (
+                      <select
+                        id={selectId}
+                        value={assignedIds[0] ?? ""}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          onSetActivityGear(
+                            activity.id,
+                            value === "" ? [] : [value],
+                          );
+                        }}
+                        title={
+                          !manual && auto
+                            ? `Automatic: ${auto.name}`
+                            : undefined
+                        }
+                        className={inputClassName(
+                          false,
+                          "h-8 w-auto min-w-36 max-w-full py-0 text-xs",
+                        )}
+                      >
+                        <option value="">No gear</option>
+                        {activeGear.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name} · {gearKindLabel(item.kind)}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <select
+                        id={selectId}
+                        value=""
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          if (!value) return;
+                          onSetActivityGear(activity.id, [
+                            ...assignedIds,
+                            value,
+                          ]);
+                        }}
+                        className={inputClassName(
+                          false,
+                          "h-8 w-auto min-w-36 max-w-full py-0 text-xs",
+                        )}
+                      >
+                        <option value="">Add gear…</option>
+                        {addable.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name} · {gearKindLabel(item.kind)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                ) : null}
               </li>
             );
           })}

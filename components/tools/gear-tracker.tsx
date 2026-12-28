@@ -7,34 +7,48 @@ import { GearCard } from "@/components/tools/gear/gear-card";
 import { GearForm } from "@/components/tools/gear/gear-form";
 import { Button } from "@/components/ui/button";
 import { GearKindIcon } from "@/components/ui/gear-mark";
+import { InlineAlert } from "@/components/ui/inline-alert";
+import { inputClassName } from "@/components/ui/secret-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useGear, useRecentGearActivities } from "@/hooks/use-gear";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import {
+  GEAR_DEFAULT_SPORTS,
   GEAR_KINDS,
+  GEAR_NEAR_ALERT_RATIO,
   computeGearStats,
   countGearActivities,
   defaultGearDraft,
   formatGearDistance,
+  gearKindFitsSport,
   gearKindLabel,
   gearToDraft,
   type Gear,
+  type GearDefaultSport,
   type GearDraft,
   type GearInput,
   type GearKind,
 } from "@/lib/gear";
+import { SPORT_GROUPS } from "@/lib/sports";
 
 type KindFilter = "all" | GearKind;
 type FormSeed = { key: number; draft: GearDraft };
 
 /**
- * Gear tracker: shoes, bikes, and other gear with mileage, alert rules, and
- * per-activity choices. The add/edit form, gear cards, and recent activity
- * list live in their own components.
+ * Gear tracker: shoes, bikes, and other gear with mileage, lifespan warnings,
+ * default gear per sport, and per-activity choices. The add/edit form, gear
+ * cards, and recent activity list live in their own components.
  */
-export function GearTracker() {
-  const { state, addGear, updateGear, deleteGear, setActivityGear } = useGear();
+export function GearTracker({ demo = false }: { demo?: boolean }) {
+  const {
+    state,
+    addGear,
+    updateGear,
+    deleteGear,
+    setActivityGear,
+    setDefaultGear,
+  } = useGear(demo);
   const hasGear = state.gear.length > 0;
   const { activities, isPending, isError, error, isFetching, refetch } =
     useRecentGearActivities(hasGear);
@@ -45,15 +59,17 @@ export function GearTracker() {
     () =>
       computeGearStats(state.gear, state.assignments, activities, {
         today: todayKey,
+        defaults: state.defaults,
       }),
-    [state.gear, state.assignments, activities, todayKey],
+    [state.gear, state.assignments, state.defaults, activities, todayKey],
   );
   const countedActivities = useMemo(
     () =>
       countGearActivities(state.gear, state.assignments, activities, {
         today: todayKey,
+        defaults: state.defaults,
       }),
-    [state.gear, state.assignments, activities, todayKey],
+    [state.gear, state.assignments, state.defaults, activities, todayKey],
   );
 
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
@@ -61,12 +77,14 @@ export function GearTracker() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  const activeGear = state.gear.filter((item) => !item.retired);
+  const retiredGear = state.gear.filter((item) => item.retired);
   const presentKinds = useMemo(
     () =>
       GEAR_KINDS.filter((kind) =>
-        state.gear.some((item) => item.kind === kind),
+        activeGear.some((item) => item.kind === kind),
       ),
-    [state.gear],
+    [activeGear],
   );
   const activeFilter: KindFilter =
     kindFilter === "all" || presentKinds.includes(kindFilter)
@@ -74,17 +92,17 @@ export function GearTracker() {
       : "all";
   const visibleKinds = activeFilter === "all" ? presentKinds : [activeFilter];
   const filterOptions: readonly { value: KindFilter; label: string }[] = [
-    { value: "all", label: `All (${state.gear.length})` },
+    { value: "all", label: `All (${activeGear.length})` },
     ...presentKinds.map((kind) => ({
       value: kind as KindFilter,
-      label: `${gearKindLabel(kind)} (${state.gear.filter((item) => item.kind === kind).length})`,
+      label: `${gearKindLabel(kind)} (${activeGear.filter((item) => item.kind === kind).length})`,
     })),
   ];
 
-  const alertGear = state.gear.filter(
+  const alertGear = activeGear.filter(
     (item) => stats[item.id]?.status === "alert",
   );
-  const nearGear = state.gear.filter(
+  const nearGear = activeGear.filter(
     (item) => stats[item.id]?.status === "near",
   );
 
@@ -104,7 +122,8 @@ export function GearTracker() {
   }
 
   function openAdd() {
-    const kind: GearKind = activeFilter === "all" ? "shoes" : activeFilter;
+    const kind: GearKind =
+      activeFilter === "all" ? "shoes" : (activeFilter as GearKind);
     openForm({ id: null, ...defaultGearDraft(kind, unitSystem) });
   }
 
@@ -130,6 +149,27 @@ export function GearTracker() {
     setStatusMessage(`Deleted ${item.name}.`);
   }
 
+  function handleToggleRetired(item: Gear) {
+    const next = !item.retired;
+    updateGear(item.id, {
+      name: item.name,
+      kind: item.kind,
+      startingMeters: item.startingMeters,
+      alertMeters: item.alertMeters,
+      autoAssign: item.autoAssign,
+      paceRule: item.paceRule,
+      paceSecondsPerKm: item.paceSecondsPerKm,
+      ...(item.brand !== undefined ? { brand: item.brand } : {}),
+      ...(item.purchasedOn !== undefined
+        ? { purchasedOn: item.purchasedOn }
+        : {}),
+      retired: next,
+    });
+    setStatusMessage(
+      next ? `Retired ${item.name}.` : `Brought back ${item.name}.`,
+    );
+  }
+
   return (
     <div className="space-y-6">
       <section aria-labelledby="gear-tracker-heading" className="space-y-4">
@@ -143,15 +183,23 @@ export function GearTracker() {
             </h2>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
               Add each pair of shoes, bike, or other gear you train with. Track
-              mileage from your activities, choose which runs or rides count
-              automatically, and get an alert at your set mileage.
+              mileage from your activities, set one default shoe per sport, and
+              get a warning before a shoe wears out.
             </p>
           </div>
-          <Button size="sm" onClick={openAdd} disabled={form !== null}>
-            <Plus aria-hidden="true" className="size-3.5" strokeWidth={2} />
-            Add gear
-          </Button>
+          {!demo ? (
+            <Button size="sm" onClick={openAdd} disabled={form !== null}>
+              <Plus aria-hidden="true" className="size-3.5" strokeWidth={2} />
+              Add gear
+            </Button>
+          ) : null}
         </div>
+
+        {demo ? (
+          <InlineAlert tone="info">
+            Demo gear is sample data. Changes are off in the demo.
+          </InlineAlert>
+        ) : null}
 
         {statusMessage ? (
           <p
@@ -185,10 +233,10 @@ export function GearTracker() {
                   />
                   <p className="min-w-0 leading-relaxed">
                     <span className="font-semibold">{item.name}</span> reached
-                    its alert mileage (
+                    its lifespan (
                     {formatGearDistance(stat.totalMeters, unitSystem)} of{" "}
                     {formatGearDistance(item.alertMeters, unitSystem)}). Time to
-                    replace it or raise the alert.
+                    replace it, or raise the lifespan.
                   </p>
                 </div>
               );
@@ -209,9 +257,10 @@ export function GearTracker() {
                   />
                   <p className="min-w-0 leading-relaxed">
                     <span className="font-semibold">{item.name}</span> is at{" "}
-                    {Math.round(stat.progress * 100)}% of its alert mileage (
+                    {Math.round(stat.progress * 100)}% of its lifespan (
                     {formatGearDistance(stat.totalMeters, unitSystem)} of{" "}
-                    {formatGearDistance(item.alertMeters, unitSystem)}).
+                    {formatGearDistance(item.alertMeters, unitSystem)}). It will
+                    be time to replace soon.
                   </p>
                 </div>
               );
@@ -219,12 +268,78 @@ export function GearTracker() {
           </div>
         ) : null}
 
+        {activeGear.length > 0 ? (
+          <section
+            aria-labelledby="gear-defaults-heading"
+            className="rounded-2xl surface-3d p-4 shadow-panel sm:p-5"
+          >
+            <h3
+              id="gear-defaults-heading"
+              className="text-sm font-semibold text-on-surface"
+            >
+              Default gear per sport
+            </h3>
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">
+              New activities in this sport use this gear unless you pick another
+              one on the activity.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {GEAR_DEFAULT_SPORTS.map((sport) => {
+                const choices = activeGear.filter((item) =>
+                  gearKindFitsSport(item.kind, sport),
+                );
+                const selectId = `gear-default-${sport}`;
+                const current = state.defaults?.[sport] ?? "";
+                const value = choices.some((item) => item.id === current)
+                  ? current
+                  : "";
+                return (
+                  <div key={sport} className="min-w-0">
+                    <label
+                      htmlFor={selectId}
+                      className="block text-xs font-medium text-on-surface"
+                    >
+                      {SPORT_GROUPS[sport as GearDefaultSport].label}
+                    </label>
+                    <select
+                      id={selectId}
+                      value={value}
+                      disabled={demo || choices.length === 0}
+                      onChange={(event) =>
+                        setDefaultGear(
+                          sport,
+                          event.target.value === "" ? null : event.target.value,
+                        )
+                      }
+                      className={inputClassName(false, "mt-1.5 h-9 text-sm")}
+                    >
+                      <option value="">No default</option>
+                      {choices.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                    {choices.length === 0 ? (
+                      <p className="mt-1 text-xs text-muted">
+                        {sport === "run"
+                          ? "Add running shoes to set a default."
+                          : "Add a bike to set a default."}
+                      </p>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
         {hasGear ? (
           <dl className="grid grid-cols-3 gap-3">
             <div className="rounded-2xl surface-3d px-4 py-3 shadow-panel">
-              <dt className="text-xs font-medium text-muted">Gear</dt>
+              <dt className="text-xs font-medium text-muted">Active gear</dt>
               <dd className="display-number tnum mt-1 text-lg text-on-surface">
-                {state.gear.length}
+                {activeGear.length}
               </dd>
             </div>
             <div className="rounded-2xl surface-3d px-4 py-3 shadow-panel">
@@ -236,10 +351,10 @@ export function GearTracker() {
               </dd>
             </div>
             <div className="rounded-2xl surface-3d px-4 py-3 shadow-panel">
-              <dt className="text-xs font-medium text-muted">Alerts</dt>
+              <dt className="text-xs font-medium text-muted">Warnings</dt>
               <dd className="display-number tnum mt-1 text-lg text-on-surface">
                 {alertGear.length > 0
-                  ? `${alertGear.length} reached`
+                  ? `${alertGear.length} to replace`
                   : nearGear.length > 0
                     ? `${nearGear.length} near`
                     : "None"}
@@ -267,7 +382,7 @@ export function GearTracker() {
         ) : null}
       </section>
 
-      {form ? (
+      {form && !demo ? (
         <GearForm
           key={form.key}
           seed={form.draft}
@@ -277,13 +392,13 @@ export function GearTracker() {
         />
       ) : null}
 
-      {hasGear ? (
+      {activeGear.length > 0 ? (
         <section aria-labelledby="gear-cards-heading" className="space-y-4">
           <h2 id="gear-cards-heading" className="sr-only">
             Your gear
           </h2>
           {visibleKinds.map((kind) => {
-            const items = state.gear.filter((item) => item.kind === kind);
+            const items = activeGear.filter((item) => item.kind === kind);
             if (items.length === 0) return null;
             return (
               <div key={kind} className="space-y-2.5">
@@ -302,10 +417,12 @@ export function GearTracker() {
                         stat={stat}
                         confirming={confirmDeleteId === item.id}
                         unitSystem={unitSystem}
+                        readOnly={demo}
                         onEdit={() => openEdit(item)}
                         onAskDelete={() => setConfirmDeleteId(item.id)}
                         onCancelDelete={() => setConfirmDeleteId(null)}
                         onDelete={() => handleDelete(item)}
+                        onToggleRetired={() => handleToggleRetired(item)}
                       />
                     );
                   })}
@@ -313,6 +430,38 @@ export function GearTracker() {
               </div>
             );
           })}
+        </section>
+      ) : null}
+
+      {retiredGear.length > 0 ? (
+        <section aria-labelledby="gear-retired-heading" className="space-y-2.5">
+          <h2
+            id="gear-retired-heading"
+            className="display-title text-[1.1rem] text-on-surface"
+          >
+            Retired gear
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {retiredGear.map((item) => {
+              const stat = stats[item.id];
+              if (!stat) return null;
+              return (
+                <GearCard
+                  key={item.id}
+                  item={item}
+                  stat={stat}
+                  confirming={confirmDeleteId === item.id}
+                  unitSystem={unitSystem}
+                  readOnly={demo}
+                  onEdit={() => openEdit(item)}
+                  onAskDelete={() => setConfirmDeleteId(item.id)}
+                  onCancelDelete={() => setConfirmDeleteId(null)}
+                  onDelete={() => handleDelete(item)}
+                  onToggleRetired={() => handleToggleRetired(item)}
+                />
+              );
+            })}
+          </div>
         </section>
       ) : null}
 
@@ -331,16 +480,22 @@ export function GearTracker() {
             Track your gear mileage
           </h2>
           <p className="mx-auto mt-1 max-w-lg text-sm leading-relaxed text-muted">
-            Add shoes, a bike, or other gear with its starting mileage and alert
-            mileage. Shoes count runs, bikes count rides, and you can add any
-            gear to an activity by hand.
+            Add shoes, a bike, or other gear with its starting mileage and
+            lifespan. Running shoes default to 800 km (500 mi), and you can
+            change it for each pair.
           </p>
-          <div className="mt-4">
-            <Button size="sm" onClick={openAdd}>
-              <Plus aria-hidden="true" className="size-3.5" strokeWidth={2} />
-              Add your first gear
-            </Button>
-          </div>
+          {!demo ? (
+            <div className="mt-4">
+              <Button size="sm" onClick={openAdd}>
+                <Plus
+                  aria-hidden="true"
+                  className="size-3.5"
+                  strokeWidth={2}
+                />
+                Add your first gear
+              </Button>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -348,8 +503,10 @@ export function GearTracker() {
         <GearActivityList
           gear={state.gear}
           assignments={state.assignments}
+          defaults={state.defaults}
           activities={activities}
           unitSystem={unitSystem}
+          readOnly={demo}
           isPending={isPending}
           isError={isError}
           error={error}
@@ -363,6 +520,9 @@ export function GearTracker() {
         Gear, rules, and manual choices are stored in this browser. Activities
         from the last year are counted toward mileage. Automatic rules pick one
         item for an activity; add more by hand to split the distance evenly.
+        {` A near-lifespan warning starts at ${Math.round(
+          GEAR_NEAR_ALERT_RATIO * 100,
+        )}%.`}
       </p>
     </div>
   );

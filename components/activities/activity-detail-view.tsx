@@ -2099,7 +2099,7 @@ export function ActivityDetailView({
                         unitSystem={unitSystem}
                       />
                     ) : null}
-                    <ActivityGearCard activity={detail} />
+                    <ActivityGearCard activity={detail} readOnly={readOnly} />
                   </>
                 ) : null}
               </div>

@@ -49,14 +49,16 @@ const FIELD_LABEL_CLASS = "block text-xs font-medium text-on-surface";
  */
 export function ActivityGearCard({
   activity,
+  readOnly = false,
 }: {
   activity: GearActivity & { id: string; name: string };
+  readOnly?: boolean;
 }) {
-  const { state, addGear, setActivityGear } = useGear();
+  const { state, addGear, setActivityGear } = useGear(readOnly);
   const unitSystem = useUnitSystem();
   const unitLabel = distanceUnitLabel(unitSystem);
   const todayKey = useTodayKey();
-  const { gear, assignments } = state;
+  const { gear, assignments, defaults } = state;
   const hasGear = gear.length > 0;
 
   const {
@@ -65,16 +67,19 @@ export function ActivityGearCard({
     isError: activitiesError,
   } = useRecentGearActivities(hasGear);
 
-  const resolved = resolveGearForActivity(gear, assignments, activity);
+  const resolved = resolveGearForActivity(gear, assignments, activity, defaults);
   const resolvedIds = resolved.map((item) => item.id);
   const manual = isManualAssignment(assignments, activity.id);
 
   const stats = useMemo(
     () =>
       hasGear
-        ? computeGearStats(gear, assignments, activities, { today: todayKey })
+        ? computeGearStats(gear, assignments, activities, {
+            today: todayKey,
+            defaults,
+          })
         : null,
-    [assignments, activities, gear, hasGear, todayKey],
+    [assignments, activities, defaults, gear, hasGear, todayKey],
   );
 
   const group = getSportGroup(activity.type);
@@ -90,7 +95,7 @@ export function ActivityGearCard({
 
   // With no gear yet the add form is always shown, so the athlete can start
   // tracking from the activity itself.
-  const formVisible = !hasGear || formOpen;
+  const formVisible = !readOnly && (!hasGear || formOpen);
 
   function updateDraft<K extends keyof QuickGearDraftValues>(
     field: K,
@@ -220,14 +225,20 @@ export function ActivityGearCard({
                         <span className="min-w-0 flex-1 break-words text-sm font-semibold text-on-surface">
                           {item.name}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => removeFromActivity(item.id)}
-                          aria-label={`Remove ${item.name} from this activity`}
-                          className="grid size-6 shrink-0 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        >
-                          <X aria-hidden="true" className="size-4" strokeWidth={2} />
-                        </button>
+                        {!readOnly ? (
+                          <button
+                            type="button"
+                            onClick={() => removeFromActivity(item.id)}
+                            aria-label={`Remove ${item.name} from this activity`}
+                            className="grid size-6 shrink-0 place-items-center rounded-md text-muted transition-colors duration-150 hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            <X
+                              aria-hidden="true"
+                              className="size-4"
+                              strokeWidth={2}
+                            />
+                          </button>
+                        ) : null}
                       </div>
                       {showStat ? (
                         <div className="mt-1 max-w-[18rem]">
@@ -256,18 +267,20 @@ export function ActivityGearCard({
               {resolved.length > 1
                 ? "Distance is split evenly across this gear. "
                 : ""}
-              {manual
-                ? "Set on this activity."
-                : resolved[0]
-                  ? `${describeGearAuto(resolved[0], unitSystem)}.`
-                  : hasGear
-                    ? "Automatic rules count shoes on runs and bikes on rides."
-                    : "New shoes count every run and new bikes count every ride."}
+              {readOnly
+                ? "Sample gear in the demo."
+                : manual
+                  ? "Set on this activity."
+                  : resolved[0]
+                    ? `${describeGearAuto(resolved[0], unitSystem)}.`
+                    : hasGear
+                      ? "Automatic rules count shoes on runs and bikes on rides."
+                      : "New shoes count every run and new bikes count every ride."}
             </p>
           </div>
         </div>
 
-        {hasGear ? (
+        {hasGear && !readOnly ? (
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <label htmlFor="activity-gear-add-select" className="sr-only">
               Add gear to this activity

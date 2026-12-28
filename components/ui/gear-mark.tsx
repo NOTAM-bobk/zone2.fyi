@@ -18,20 +18,23 @@ export const GEAR_KIND_OPTIONS: readonly { value: GearKind; label: string }[] =
 
 export const GEAR_STATUS_LABEL: Record<GearStatus, string> = {
   ok: "On track",
-  near: "Near alert",
-  alert: "Alert",
+  near: "Near lifespan",
+  alert: "Time to replace",
+  retired: "Retired",
 };
 
 export const GEAR_STATUS_PILL: Record<GearStatus, string> = {
   ok: "bg-secondary-container/60 text-on-secondary-container",
   near: "bg-primary-container text-on-primary-container",
   alert: "bg-error-container text-on-error-container",
+  retired: "bg-surface-container text-muted",
 };
 
 const GEAR_STATUS_BAR: Record<GearStatus, string> = {
   ok: "bg-secondary",
   near: "bg-primary",
   alert: "bg-error",
+  retired: "bg-outline-strong",
 };
 
 /** Small sport-neutral mark for a gear kind. Decorative only. */
@@ -67,7 +70,7 @@ export function GearProgressBar({
   return (
     <div
       role="progressbar"
-      aria-label={`${name} mileage to alert`}
+      aria-label={`${name} mileage to lifespan`}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}

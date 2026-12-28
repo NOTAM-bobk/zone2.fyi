@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { addDays, isValidDateKey, type DateKey } from "@/lib/date-keys";
+import {
+  addDays,
+  isValidDateKey,
+  startOfWeekKey,
+  type DateKey,
+} from "@/lib/date-keys";
 import { getSportGroup } from "@/lib/sports";
 import {
   displayDistanceToMeters,
@@ -34,9 +39,15 @@ export type Gear = {
   id: string;
   name: string;
   kind: GearKind;
+  /** Optional brand, for example Nike or Canyon. */
+  brand?: string;
+  /** Optional purchase date, YYYY-MM-DD. */
+  purchasedOn?: DateKey | null;
+  /** Retired gear stays visible in a retired list and is never auto-assigned. */
+  retired?: boolean;
   /** Distance already on the gear before tracking started, in metres. */
   startingMeters: number;
-  /** Alert distance for the total mileage, in metres. */
+  /** Lifespan or alert distance for the total mileage, in metres. */
   alertMeters: number;
   /** Add matching activities (runs for shoes, rides for bikes) automatically. */
   autoAssign: boolean;
@@ -56,7 +67,13 @@ export type GearState = {
    * the activity's distance evenly across that gear.
    */
   assignments: Record<string, string[]>;
+  /** Default gear id per sport group, for example { run: "gear-1" }. */
+  defaults?: Record<string, string>;
 };
+
+/** Sports that can have one default gear item. */
+export const GEAR_DEFAULT_SPORTS = ["run", "ride"] as const;
+export type GearDefaultSport = (typeof GEAR_DEFAULT_SPORTS)[number];
 
 export const DEFAULT_GEAR_STATE: GearState = {
   gear: [],
@@ -73,7 +90,7 @@ export type GearActivity = {
   startDate?: string | null;
 };
 
-export type GearStatus = "ok" | "near" | "alert";
+export type GearStatus = "ok" | "near" | "alert" | "retired";
 
 export type GearStat = {
   gearId: string;
@@ -86,8 +103,8 @@ export type GearStat = {
   status: GearStatus;
 };
 
-/** Alerts start at 90% of the alert mileage. */
-export const GEAR_NEAR_ALERT_RATIO = 0.9;
+/** Early warning starts at 85% of the lifespan. */
+export const GEAR_NEAR_ALERT_RATIO = 0.85;
 
 /* -------------------------------------------------------------------------- */
 /* Storage                                                                    */
@@ -97,6 +114,18 @@ const gearSchema = z.object({
   id: z.string().trim().min(1).max(64),
   name: z.string().trim().min(1).max(80),
   kind: z.enum(GEAR_KINDS).default("shoes"),
+  brand: z.string().trim().max(80).optional(),
+  purchasedOn: z
+    .string()
+    .optional()
+    .transform((value) =>
+      value === undefined
+        ? undefined
+        : isValidDateKey(value)
+          ? value
+          : null,
+    ),
+  retired: z.boolean().optional(),
   startingMeters: z.number().finite().min(0).max(10_000_000),
   alertMeters: z.number().finite().positive().max(10_000_000),
   autoAssign: z.boolean(),
@@ -165,7 +194,16 @@ function parseGearRecord(record: Record<string, unknown>): GearState {
       if (ids.length > 0 || rawIds.length === 0) assignments[activityId] = ids;
     }
   }
-  return { gear, assignments };
+  const defaults: Record<string, string> = {};
+  if (isRecord(record.defaults)) {
+    for (const sport of GEAR_DEFAULT_SPORTS) {
+      const value = record.defaults[sport];
+      if (typeof value === "string" && gearIds.has(value)) defaults[sport] = value;
+    }
+  }
+  return Object.keys(defaults).length > 0
+    ? { gear, assignments, defaults }
+    : { gear, assignments };
 }
 
 /** Parse saved gear and overrides. Bad data is dropped, never thrown. */
@@ -285,6 +323,36 @@ export function assignGearInState(
   return { ...state, assignments };
 }
 
+/**
+ * Set the default gear for one sport group, or pass null to clear it. Only a
+ * gear id that belongs to a sport-fitting item is kept.
+ */
+export function setDefaultGearInState(
+  state: GearState,
+  sport: string,
+  gearId: string | null,
+): GearState {
+  const defaults = { ...(state.defaults ?? {}) };
+  if (gearId === null) {
+    delete defaults[sport];
+  } else {
+    const item = state.gear.find((entry) => entry.id === gearId);
+    if (!item || !gearKindFitsSport(item.kind, sport)) return state;
+    defaults[sport] = gearId;
+  }
+  return { ...state, defaults };
+}
+
+/** True when a gear kind fits a sport group id such as "run" or "ride". */
+export function gearKindFitsSport(
+  kind: GearKind,
+  sport: string,
+): boolean {
+  if (kind === "shoes") return sport === "run";
+  if (kind === "bike") return sport === "ride";
+  return false;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Units and form helpers                                                     */
 /* -------------------------------------------------------------------------- */
@@ -342,14 +410,15 @@ export function perKmPaceToDisplay(
     : secondsPerKm;
 }
 
-/** A sensible starting alert distance for a new item, in display units. */
+/** A sensible starting lifespan for a new item, in display units. */
 export function defaultAlertDistance(
   kind: GearKind,
   units: UnitSystem,
 ): string {
   if (kind === "bike") return units === "imperial" ? "3000" : "5000";
   if (kind === "other") return units === "imperial" ? "200" : "300";
-  return units === "imperial" ? "400" : "650";
+  // Running shoes last about 800 km or 500 miles.
+  return units === "imperial" ? "500" : "800";
 }
 
 export type GearDraftValues = {
@@ -360,6 +429,9 @@ export type GearDraftValues = {
   autoAssign: boolean;
   paceRule: GearPaceRule;
   pace: string;
+  brand?: string;
+  purchasedOn?: string;
+  retired?: boolean;
 };
 
 export type GearFormResult =
@@ -382,6 +454,9 @@ export function defaultGearDraft(
     autoAssign: kind !== "other",
     paceRule: "any",
     pace: "",
+    brand: "",
+    purchasedOn: "",
+    retired: false,
   };
 }
 
@@ -403,6 +478,11 @@ export function gearToDraft(item: Gear, units: UnitSystem): GearDraft {
       item.paceSecondsPerKm !== null
         ? paceSecondsToInput(perKmPaceToDisplay(item.paceSecondsPerKm, units))
         : "",
+    ...(item.brand !== undefined ? { brand: item.brand } : {}),
+    ...(item.purchasedOn !== undefined && item.purchasedOn !== null
+      ? { purchasedOn: item.purchasedOn }
+      : {}),
+    ...(item.retired === true ? { retired: true } : {}),
   };
 }
 
@@ -501,8 +581,37 @@ export function buildGearInput(
     return {
       ok: false,
       field: "alert",
-      error: "Enter an alert mileage above 0.",
+      error: "Enter a lifespan above 0.",
     };
+  }
+
+  let brand: string | undefined;
+  if (values.brand !== undefined) {
+    const trimmed = values.brand.trim();
+    if (trimmed.length > 80) {
+      return {
+        ok: false,
+        field: "name",
+        error: "Keep the brand to 80 characters or fewer.",
+      };
+    }
+    brand = trimmed;
+  }
+
+  let purchasedOn: DateKey | null | undefined;
+  if (values.purchasedOn !== undefined) {
+    const trimmed = values.purchasedOn.trim();
+    if (trimmed === "") {
+      purchasedOn = null;
+    } else if (isValidDateKey(trimmed)) {
+      purchasedOn = trimmed;
+    } else {
+      return {
+        ok: false,
+        field: "alert",
+        error: "Enter a valid purchase date.",
+      };
+    }
   }
 
   const autoAssign = kind === "other" ? false : values.autoAssign;
@@ -534,6 +643,9 @@ export function buildGearInput(
       autoAssign,
       paceRule,
       paceSecondsPerKm,
+      ...(brand !== undefined ? { brand } : {}),
+      ...(purchasedOn !== undefined ? { purchasedOn } : {}),
+      ...(values.retired !== undefined ? { retired: values.retired } : {}),
     },
   };
 }
@@ -605,7 +717,8 @@ export function autoAssignGear(
   activity: AssignableActivity,
 ): Gear | null {
   const candidates = gear.filter(
-    (item) => item.autoAssign && gearMatchesActivity(item, activity),
+    (item) =>
+      !item.retired && item.autoAssign && gearMatchesActivity(item, activity),
   );
   const sorted = [...candidates].sort(
     (a, b) =>
@@ -634,6 +747,7 @@ export function resolveGearForActivity(
   gear: readonly Gear[],
   assignments: Readonly<Record<string, string[]>>,
   activity: AssignableActivity,
+  defaults?: Readonly<Record<string, string>>,
 ): Gear[] {
   const activityId = activity.id;
   if (activityId && isManualAssignment(assignments, activityId)) {
@@ -649,6 +763,15 @@ export function resolveGearForActivity(
       }
     }
     return resolved;
+  }
+  // The default gear for the sport wins over general automatic rules.
+  const group = getSportGroup(activity.type);
+  const defaultId = defaults?.[group];
+  if (defaultId) {
+    const item = gear.find((entry) => entry.id === defaultId);
+    if (item && !item.retired && kindFitsSport(item.kind, activity)) {
+      return [item];
+    }
   }
   const auto = autoAssignGear(gear, activity);
   return auto ? [auto] : [];
@@ -668,8 +791,12 @@ function* resolvedActivityShares(
   gear: readonly Gear[],
   assignments: Readonly<Record<string, string[]>>,
   activities: readonly GearActivity[],
-  options: { today: DateKey | null; historyDays?: number },
-): Generator<{ resolved: Gear[]; distance: number }> {
+  options: {
+    today: DateKey | null;
+    historyDays?: number;
+    defaults?: Readonly<Record<string, string>>;
+  },
+): Generator<{ resolved: Gear[]; distance: number; day: DateKey | null }> {
   const historyDays = options.historyDays ?? 365;
   const cutoff =
     options.today !== null
@@ -680,9 +807,14 @@ function* resolvedActivityShares(
     if (distance === null || !(distance > 0)) continue;
     const day = activityDay(activity);
     if (cutoff !== null && day !== null && day < cutoff) continue;
-    const resolved = resolveGearForActivity(gear, assignments, activity);
+    const resolved = resolveGearForActivity(
+      gear,
+      assignments,
+      activity,
+      options.defaults,
+    );
     if (resolved.length === 0) continue;
-    yield { resolved, distance };
+    yield { resolved, distance, day };
   }
 }
 
@@ -694,7 +826,11 @@ export function computeGearStats(
   gear: readonly Gear[],
   assignments: Readonly<Record<string, string[]>>,
   activities: readonly GearActivity[],
-  options: { today: DateKey | null; historyDays?: number },
+  options: {
+    today: DateKey | null;
+    historyDays?: number;
+    defaults?: Readonly<Record<string, string>>;
+  },
 ): Record<string, GearStat> {
   const totals = new Map<
     string,
@@ -725,8 +861,9 @@ export function computeGearStats(
     const addedMeters = Math.round(total.addedMeters);
     const totalMeters = Math.round(item.startingMeters + total.addedMeters);
     const progress = item.alertMeters > 0 ? totalMeters / item.alertMeters : 0;
-    const status: GearStatus =
-      totalMeters >= item.alertMeters
+    const status: GearStatus = item.retired
+      ? "retired"
+      : totalMeters >= item.alertMeters
         ? "alert"
         : progress >= GEAR_NEAR_ALERT_RATIO
           ? "near"
@@ -749,7 +886,11 @@ export function countGearActivities(
   gear: readonly Gear[],
   assignments: Readonly<Record<string, string[]>>,
   activities: readonly GearActivity[],
-  options: { today: DateKey | null; historyDays?: number },
+  options: {
+    today: DateKey | null;
+    historyDays?: number;
+    defaults?: Readonly<Record<string, string>>;
+  },
 ): number {
   let count = 0;
   for (const { resolved } of resolvedActivityShares(
@@ -763,8 +904,67 @@ export function countGearActivities(
   return count;
 }
 
+export type GearPeriodTotals = {
+  weekMeters: number;
+  monthMeters: number;
+};
+
+/**
+ * Distance per gear item for the current week (starting on weekStartsOn) and
+ * the current calendar month. Retired gear is included so past mileage stays
+ * visible, and split assignments use the same even shares as the totals.
+ */
+export function computeGearPeriodTotals(
+  gear: readonly Gear[],
+  assignments: Readonly<Record<string, string[]>>,
+  activities: readonly GearActivity[],
+  options: {
+    today: DateKey | null;
+    weekStartsOn?: 0 | 1;
+    defaults?: Readonly<Record<string, string>>;
+  },
+): Record<string, GearPeriodTotals> {
+  const totals: Record<string, { week: number; month: number }> = {};
+  for (const item of gear) totals[item.id] = { week: 0, month: 0 };
+  if (options.today === null) {
+    return Object.fromEntries(
+      Object.keys(totals).map((id) => [
+        id,
+        { weekMeters: 0, monthMeters: 0 },
+      ]),
+    );
+  }
+  const today = options.today;
+  const weekStart = startOfWeekKey(today, options.weekStartsOn ?? 1);
+  const monthKey = today.slice(0, 7);
+  for (const { resolved, distance, day } of resolvedActivityShares(
+    gear,
+    assignments,
+    activities,
+    { today, historyDays: 3650, defaults: options.defaults },
+  )) {
+    if (day === null) continue;
+    const share = distance / resolved.length;
+    for (const item of resolved) {
+      const total = totals[item.id];
+      if (!total) continue;
+      if (day >= weekStart && day <= today) total.week += share;
+      if (day.slice(0, 7) === monthKey) total.month += share;
+    }
+  }
+  const result: Record<string, GearPeriodTotals> = {};
+  for (const [id, value] of Object.entries(totals)) {
+    result[id] = {
+      weekMeters: Math.round(value.week),
+      monthMeters: Math.round(value.month),
+    };
+  }
+  return result;
+}
+
 export function describeGearAuto(gear: Gear, units: UnitSystem): string {
   if (gear.kind === "other") return "Added to activities by hand";
+  if (gear.retired) return "Retired";
   if (!gear.autoAssign) return "Manual assignment only";
   if (gear.kind === "bike") return "Auto: every ride";
   if (gear.paceRule === "intervals") return "Auto: interval sessions only";

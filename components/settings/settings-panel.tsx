@@ -47,6 +47,7 @@ import { AppSupportSettings } from "@/components/settings/app-support-settings";
 import { BillingSettings } from "@/components/settings/billing-settings";
 import { ConnectionKeySettings } from "@/components/settings/connection-key-settings";
 import { FitbitConnectionSettings } from "@/components/settings/fitbit-connection-settings";
+import { GearSettingsSection } from "@/components/settings/gear-settings";
 import {
   AddConnectionForm,
   RemoveConnectionButton,
@@ -216,6 +217,7 @@ type SectionId =
   | "appearance"
   | "calendar"
   | "progress"
+  | "gear"
   | "zones"
   | "offline"
   | "help"
@@ -292,6 +294,13 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         icon: Trophy,
         keywords:
           "xp badges quests achievements streak inline sidebar navigation menu pages bottom bar",
+      },
+      {
+        id: "gear",
+        label: "Gear",
+        icon: Footprints,
+        keywords:
+          "gear shoes shoe bike mileage lifespan retire default replace",
       },
       {
         id: "zones",
@@ -1575,6 +1584,9 @@ export function SettingsPanel({
             </SettingsGroup>
           </>
         );
+
+      case "gear":
+        return <GearSettingsSection readOnly={readOnly} />;
 
       case "zones":
         return <HrZonesSettings enabled={providers.intervals || providers.garmin} />;
