@@ -528,7 +528,8 @@ export function StravaArchiveView({ readOnly = false }: { readOnly?: boolean }) 
             </span>
           ))}
           . The choice is saved with the row and included in CSV and JSON
-          downloads. It does not change your connected Strava activities.
+          downloads. It does not change your connected Strava activities, and
+          share links or coach views do not use it yet.
         </div>
       </section>
 
@@ -657,7 +658,7 @@ export function StravaArchiveView({ readOnly = false }: { readOnly?: boolean }) 
           </h2>
           <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
             Import your Strava export ZIP or activities.csv to keep a copy of
-            your history on this device with the visibility you choose.
+            your history on this device and label each activity&apos;s visibility.
           </p>
           {!readOnly ? (
             <Button

@@ -47,10 +47,18 @@ export function RouteRulesPanel({
   const [nameDraft, setNameDraft] = useState(routeName);
   const [busy, setBusy] = useState<"commute" | "rename" | null>(null);
   const [outcome, setOutcome] = useState<RuleOutcome | null>(null);
+  const [offset, setOffset] = useState(0);
 
   const effortIds = efforts.map((effort) => effort.activityId);
-  const sentIds = effortIds.slice(0, ROUTE_RULES_MAX_ACTIVITIES);
-  const truncated = effortIds.length > sentIds.length;
+  const totalEfforts = effortIds.length;
+  // A shorter route resets paging to the newest efforts.
+  const pageOffset = offset < totalEfforts ? offset : 0;
+  const sentIds = effortIds.slice(
+    pageOffset,
+    pageOffset + ROUTE_RULES_MAX_ACTIVITIES,
+  );
+  const truncated = totalEfforts > ROUTE_RULES_MAX_ACTIVITIES;
+  const hasOlder = pageOffset + ROUTE_RULES_MAX_ACTIVITIES < totalEfforts;
   const suggested = looksLikeCommuteRoute(efforts) && !commuteRoute;
 
   async function sendRules(body: {
@@ -87,37 +95,41 @@ export function RouteRulesPanel({
   }
 
   async function handleCommuteToggle(next: boolean) {
-    onSetCommuteRoute(routeId, next);
-    if (!next && !commuteRoute) return;
     if (!next) {
+      onSetCommuteRoute(routeId, false);
       setOutcome({
         tone: "info",
         text: "Commute route turned off. Commute flags already saved to activities stay as they are.",
       });
       return;
     }
-    if (sentIds.length === 0) return;
+    if (sentIds.length === 0) {
+      onSetCommuteRoute(routeId, true);
+      return;
+    }
     setBusy("commute");
     setOutcome(null);
     const result = await sendRules({ activityIds: sentIds, commute: true });
     setBusy(null);
     if (!result) return;
     if (result.updated.length === 0) {
+      // Keep the route unmarked when no activity could be flagged.
       setOutcome({
         tone: "error",
-        text: `No efforts were flagged.${failureSuffix(
+        text: `No efforts were flagged, so the route was not marked.${failureSuffix(
           result.failed.length,
           result.failed[0]?.message,
         )}`,
       });
       return;
     }
+    onSetCommuteRoute(routeId, true);
     setOutcome({
       tone: result.failed.length > 0 ? "info" : "success",
       text: `Flagged ${result.updated.length} of ${sentIds.length} efforts as commutes.${failureSuffix(
         result.failed.length,
         result.failed[0]?.message,
-      )}${truncated ? ` Only the newest ${ROUTE_RULES_MAX_ACTIVITIES} efforts were sent.` : ""}`,
+      )}`,
     });
   }
 
@@ -146,7 +158,7 @@ export function RouteRulesPanel({
       text: `Renamed ${result.updated.length} of ${sentIds.length} efforts to “${name}”.${failureSuffix(
         result.failed.length,
         result.failed[0]?.message,
-      )}${truncated ? ` Only the newest ${ROUTE_RULES_MAX_ACTIVITIES} efforts were sent.` : ""}`,
+      )}`,
     });
   }
 
@@ -226,10 +238,39 @@ export function RouteRulesPanel({
       </form>
 
       {truncated ? (
-        <p className="mt-2 text-xs leading-relaxed text-muted">
-          This route has {effortIds.length} efforts. Only the newest{" "}
-          {ROUTE_RULES_MAX_ACTIVITIES} are sent at a time.
-        </p>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs leading-relaxed text-muted">
+            Efforts {pageOffset + 1}–{pageOffset + sentIds.length} of{" "}
+            {totalEfforts}. Up to {ROUTE_RULES_MAX_ACTIVITIES} efforts are sent
+            at a time.
+          </p>
+          <div className="flex shrink-0 items-center gap-1">
+            {pageOffset > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy !== null}
+                onClick={() => setOffset(0)}
+              >
+                Newest efforts
+              </Button>
+            ) : null}
+            {hasOlder ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy !== null}
+                onClick={() =>
+                  setOffset(pageOffset + ROUTE_RULES_MAX_ACTIVITIES)
+                }
+              >
+                Next older efforts
+              </Button>
+            ) : null}
+          </div>
+        </div>
       ) : null}
 
       {outcome ? (

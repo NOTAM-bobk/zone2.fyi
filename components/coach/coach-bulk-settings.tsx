@@ -554,6 +554,10 @@ export function CoachBulkSettings({
         </InlineAlert>
       ) : (
         <>
+          <InlineAlert tone="info" className="mt-4">
+            Settings are saved for each athlete here, but custom fields, zones,
+            and feature switches do not change athlete pages or features yet.
+          </InlineAlert>
           <fieldset className="mt-5">
             <legend className="text-sm font-semibold text-on-surface">
               Athletes to update
@@ -639,7 +643,7 @@ export function CoachBulkSettings({
                   initial={singleInitial}
                   onApplied={(count) => {
                     setNotice(
-                      `Saved settings for ${count} ${count === 1 ? "athlete" : "athletes"}.`,
+                      `Saved settings for ${count} ${count === 1 ? "athlete" : "athletes"}. These settings are stored and do not change athlete features yet.`,
                     );
                   }}
                 />

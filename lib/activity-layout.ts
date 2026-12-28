@@ -5,7 +5,6 @@ import { z } from "zod";
  * detail tabs. Stored in this browser only.
  */
 export const ACTIVITY_LAYOUT_STORAGE_KEY = "splitline:activity-layout:v1";
-export const ACTIVITY_LAYOUT_EVENT = "splitline:activity-layout-changed";
 
 export const SUMMARY_LAYOUT_STYLES = ["row", "grid", "compact"] as const;
 export type SummaryLayoutStyle = (typeof SUMMARY_LAYOUT_STYLES)[number];

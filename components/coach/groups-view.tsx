@@ -59,17 +59,17 @@ const SETTING_ROWS: readonly {
   {
     key: "shareActivities",
     label: "Share activities with coaches",
-    hint: "Group default for activity summaries shared with accepted coaches.",
+    hint: "Group default for activity summaries shared with accepted coaches. Saved now; not enforced yet.",
   },
   {
     key: "allowDirectMessages",
     label: "Direct messages",
-    hint: "Group default for coach and athlete direct messages.",
+    hint: "Group default for coach and athlete direct messages. Saved now; not enforced yet.",
   },
   {
     key: "requireAthleteApproval",
     label: "Ask athletes to approve",
-    hint: "Athletes accept a coach request before planning and messages unlock.",
+    hint: "Athletes accept a coach request before planning and messages unlock. Saved now; not enforced yet.",
   },
 ];
 
@@ -93,8 +93,9 @@ function GroupSettingsControls({
   coachOptions: readonly CoachOption[];
 }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {SETTING_ROWS.map((row) => {
+    <div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {SETTING_ROWS.map((row) => {
         const labelId = `${prefix}-${row.key}-label`;
         const hintId = `${prefix}-${row.key}-hint`;
         return (
@@ -124,7 +125,12 @@ function GroupSettingsControls({
             />
           </div>
         );
-      })}
+        })}
+      </div>
+      <p className="mt-2 text-xs leading-relaxed text-muted">
+        Only Auto-assign default coach changes behaviour today. The other
+        switches are saved with the group for later use.
+      </p>
     </div>
   );
 }

@@ -22,11 +22,6 @@ const listeners = new Set<() => void>();
 
 function notify() {
   for (const listener of [...listeners]) listener();
-  try {
-    window.dispatchEvent(new Event("splitline:activity-layout-changed"));
-  } catch {
-    // Custom events are only a hint for listeners; storage still updates.
-  }
 }
 
 function getSnapshot(): ActivityLayout {

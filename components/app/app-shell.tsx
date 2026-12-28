@@ -182,7 +182,7 @@ const SHELL_NAV: readonly ShellNavItem[] = [
 
 /**
  * Coach mode sidebar: Today's overview first, then the calendar, athletes,
- * clubs (coming soon), the coach workout library, and messages. The phone
+ * groups (clubs), the coach workout library, and messages. The phone
  * bar keeps the four daily pages; workouts and clubs sit in More.
  */
 const COACH_NAV: readonly ShellNavItem[] = [
