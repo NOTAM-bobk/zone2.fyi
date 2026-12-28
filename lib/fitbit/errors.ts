@@ -71,7 +71,7 @@ export function fitbitFailure(error: unknown): FitbitFailure {
           status: 503,
           code: "config_error",
           message:
-            "Fitbit is not set up on this server yet. Add FITBIT_CLIENT_ID and FITBIT_CLIENT_SECRET.",
+            "Something's not right. Try again.",
         };
       case "unauthorized":
         return {
@@ -172,7 +172,7 @@ export function fitbitFailure(error: unknown): FitbitFailure {
   return {
     status: 500,
     code: "internal_error",
-    message: "Something went wrong on the server. Try again.",
+    message: "Something's not right. Try again.",
   };
 }
 

@@ -23,7 +23,7 @@ function authorized(request: NextRequest): NextResponse | null {
     return jsonError(
       503,
       "config_error",
-      "Scheduled automation is not set up. Add CRON_SECRET to this deployment.",
+      "Something's not right. Try again.",
     );
   }
   const header = request.headers.get("authorization") ?? "";
@@ -40,7 +40,7 @@ async function runCron(request: NextRequest): Promise<NextResponse> {
     return jsonError(
       503,
       "automation_store_not_configured",
-      "Background automation storage is not configured on this deployment.",
+      "Something's not right. Try again.",
     );
   }
 
@@ -55,7 +55,7 @@ async function runCron(request: NextRequest): Promise<NextResponse> {
     return jsonError(
       500,
       "internal_error",
-      "Something went wrong on the server. Try again.",
+      "Something's not right. Try again.",
     );
   }
 

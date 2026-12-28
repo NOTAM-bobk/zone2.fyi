@@ -3,6 +3,7 @@ import {
   summarizePeerTimes,
   type PeerAgeBand,
   type PeerGender,
+  type PeerHeightBand,
   type PeerSport,
   type PeerSummary,
 } from "@/lib/peer/compare";
@@ -45,6 +46,15 @@ const GENDER_FACTORS: Record<PeerGender, number> = {
   nonbinary: 1.04,
 };
 
+/** Tiny sample-peer shifts so the height picker shows a change in demo mode. */
+const HEIGHT_FACTORS: Record<PeerHeightBand, number> = {
+  under160: 1.015,
+  "160-169": 1.006,
+  "170-179": 1.0,
+  "180-189": 0.997,
+  "190plus": 0.994,
+};
+
 /** Sixteen sample athletes, spread around the group median. */
 const SPREAD = [
   0.82, 0.87, 0.9, 0.93, 0.95, 0.97, 0.99, 1.0, 1.02, 1.05, 1.08, 1.12, 1.17,
@@ -56,18 +66,24 @@ export function demoPeerSummary({
   distanceId,
   ageBand,
   gender,
+  heightBand = null,
   ownSeconds,
 }: {
   sport: PeerSport;
   distanceId: string;
   ageBand: PeerAgeBand;
   gender: PeerGender;
+  heightBand?: PeerHeightBand | null;
   ownSeconds: number | null;
 }): PeerSummary {
   const fallback =
     sport === "ride" ? 2400 : sport === "swim" ? 420 : BASE_SECONDS["run-5k"]!;
   const base = BASE_SECONDS[distanceId] ?? fallback;
-  const scale = base * AGE_FACTORS[ageBand] * GENDER_FACTORS[gender];
+  const scale =
+    base *
+    AGE_FACTORS[ageBand] *
+    GENDER_FACTORS[gender] *
+    (heightBand ? HEIGHT_FACTORS[heightBand] : 1);
   const times = SPREAD.map((factor) => Math.round(scale * factor));
   return summarizePeerTimes(times, ownSeconds, PEER_MIN_GROUP_SIZE);
 }

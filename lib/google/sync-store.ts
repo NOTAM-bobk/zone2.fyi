@@ -55,7 +55,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new GoogleSyncStoreError(
       503,
       "google_sync_not_configured",
-      "Google sync history storage is not configured on this deployment.",
+      "Something's not right. Try again.",
     );
   }
   const params = new URLSearchParams();
@@ -91,7 +91,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new GoogleSyncStoreError(
       502,
       "google_sync_unreachable",
-      "Google sync history storage could not be reached.",
+      "Something's not right. Try again.",
     );
   } finally {
     clearTimeout(timer);
@@ -106,13 +106,13 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
       throw new GoogleSyncStoreError(
         503,
         "google_sync_store_not_ready",
-        "Google sync history storage is not ready. Run the Google sync database migration.",
+        "Something's not right. Try again.",
       );
     }
     throw new GoogleSyncStoreError(
       502,
       "google_sync_store_error",
-      "Google sync history storage returned an error.",
+      "Something's not right. Try again.",
     );
   }
   if (!text) return null as T;
@@ -122,7 +122,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new GoogleSyncStoreError(
       502,
       "google_sync_store_error",
-      "Google sync history storage returned an unreadable answer.",
+      "Something's not right. Try again.",
     );
   }
 }

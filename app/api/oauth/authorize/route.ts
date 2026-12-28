@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
       return oauthError(
         503,
         "temporarily_unavailable",
-        "Sign-in is not ready on this server yet. Try again in a moment.",
+        "Something's not right. Try again.",
       );
     }
     return oauthError(500, "server_error", "Could not check the app. Try again.");

@@ -40,11 +40,9 @@ export class AccountStoreError extends Error {
   }
 }
 
-const NOT_CONFIGURED_MESSAGE =
-  "Accounts and backend sync need Supabase storage on this deployment. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then run the accounts database migration.";
+const NOT_CONFIGURED_MESSAGE = "Something's not right. Try again.";
 
-const NOT_READY_MESSAGE =
-  "Account storage is not ready. Run the accounts database migration, then try again.";
+const NOT_READY_MESSAGE = "Something's not right. Try again.";
 
 type StoreConfig = { url: string; key: string };
 
@@ -108,7 +106,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new AccountStoreError(
       502,
       "account_store_unreachable",
-      "Account storage could not be reached. Try again.",
+      "Something's not right. Try again.",
     );
   } finally {
     clearTimeout(timer);
@@ -126,7 +124,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
       throw new AccountStoreError(
         503,
         "account_store_not_ready",
-        "Account storage rejected the server key. Check the database settings.",
+        "Something's not right. Try again.",
       );
     }
     if (response.status === 409) {
@@ -139,7 +137,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new AccountStoreError(
       502,
       "account_store_error",
-      "Account storage returned an error. Try again.",
+      "Something's not right. Try again.",
     );
   }
   if (!text) return null as T;
@@ -149,7 +147,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new AccountStoreError(
       502,
       "account_store_error",
-      "Account storage returned an unreadable answer. Try again.",
+      "Something's not right. Try again.",
     );
   }
 }

@@ -719,19 +719,8 @@ export function SettingsPanel({
             ) : (
               <InlineAlert tone="info" className="mt-4">
                 <span>
-                  Fitbit is not set up on this server yet. Add{" "}
-                  <code className="font-mono text-[0.9em]">
-                    FITBIT_CLIENT_ID
-                  </code>{" "}
-                  and{" "}
-                  <code className="font-mono text-[0.9em]">
-                    FITBIT_CLIENT_SECRET
-                  </code>
-                  , then register the callback URL{" "}
-                  <code className="font-mono text-[0.9em]">
-                    /api/fitbit/oauth/callback
-                  </code>{" "}
-                  and enable the Google Health API.
+                  Fitbit isn&apos;t available right now. Something&apos;s not
+                  right. Try again in a moment.
                 </span>
               </InlineAlert>
             )}
@@ -778,7 +767,8 @@ export function SettingsPanel({
             ) : (
               <InlineAlert tone="info" className="mt-4">
                 <span>
-                  Strava is not set up on this server yet.
+                  Strava isn&apos;t available right now. Something&apos;s not
+                  right. Try again in a moment.
                 </span>
               </InlineAlert>
             )}
@@ -890,19 +880,8 @@ export function SettingsPanel({
             ) : (
               <InlineAlert tone="info" className="mt-4">
                 <span>
-                  Google Tasks is not set up on this server yet. Add{" "}
-                  <code className="font-mono text-[0.9em]">
-                    GOOGLE_CLIENT_ID
-                  </code>{" "}
-                  and{" "}
-                  <code className="font-mono text-[0.9em]">
-                    GOOGLE_CLIENT_SECRET
-                  </code>
-                  , then register the callback URL{" "}
-                  <code className="font-mono text-[0.9em]">
-                    /api/google/oauth/callback
-                  </code>
-                  .
+                  Google Tasks isn&apos;t available right now. Something&apos;s
+                  not right. Try again in a moment.
                 </span>
               </InlineAlert>
             )}
@@ -943,19 +922,8 @@ export function SettingsPanel({
             ) : (
               <InlineAlert tone="info" className="mt-4">
                 <span>
-                  Google Calendar is not set up on this server yet. Add{" "}
-                  <code className="font-mono text-[0.9em]">
-                    GOOGLE_CLIENT_ID
-                  </code>{" "}
-                  and{" "}
-                  <code className="font-mono text-[0.9em]">
-                    GOOGLE_CLIENT_SECRET
-                  </code>
-                  , then register the callback URL{" "}
-                  <code className="font-mono text-[0.9em]">
-                    /api/google/oauth/callback
-                  </code>
-                  .
+                  Google Calendar isn&apos;t available right now.
+                  Something&apos;s not right. Try again in a moment.
                 </span>
               </InlineAlert>
             )}

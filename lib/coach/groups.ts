@@ -35,11 +35,9 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const REQUEST_TIMEOUT_MS = 10_000;
 
-const NOT_CONFIGURED_MESSAGE =
-  "Coaching needs shared storage on this deployment. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then run the coaching database migration.";
+const NOT_CONFIGURED_MESSAGE = "Something's not right. Try again.";
 
-export const GROUPS_NOT_READY_MESSAGE =
-  "Group storage is not ready. Run supabase/migrations/20270105000000_coach_groups.sql in the Supabase SQL editor, then try again.";
+export const GROUPS_NOT_READY_MESSAGE = "Something's not right. Try again.";
 
 type StoreConfig = { url: string; key: string };
 
@@ -103,7 +101,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new CoachStoreError(
       502,
       "coach_store_unreachable",
-      "Coaching storage could not be reached. Try again.",
+      "Something's not right. Try again.",
     );
   } finally {
     clearTimeout(timer);
@@ -118,7 +116,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
       throw new CoachStoreError(
         503,
         "coach_not_ready",
-        "Coaching storage rejected the server key. Check the database settings.",
+        "Something's not right. Try again.",
       );
     }
     if (response.status === 409) {
@@ -131,7 +129,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new CoachStoreError(
       502,
       "coach_store_error",
-      "Coaching storage returned an error. Try again.",
+      "Something's not right. Try again.",
     );
   }
   if (!text) return null as T;
@@ -141,7 +139,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new CoachStoreError(
       502,
       "coach_store_error",
-      "Coaching storage returned an unreadable answer. Try again.",
+      "Something's not right. Try again.",
     );
   }
 }

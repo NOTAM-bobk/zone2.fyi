@@ -199,7 +199,7 @@ function stripeFailure(
     return new BillingError(
       503,
       "billing_not_configured",
-      "Billing is not set up correctly on this deployment.",
+      "Something's not right. Try again.",
     );
   }
   if (action === "portal" && /configuration|portal/i.test(error.message)) {
@@ -256,7 +256,7 @@ export async function startCheckout(input: {
     throw new BillingError(
       503,
       "billing_not_configured",
-      "Paid plans are not set up on this deployment yet.",
+      "Something's not right. Try again.",
     );
   }
   try {
@@ -300,7 +300,7 @@ export async function startPortal(input: {
     throw new BillingError(
       503,
       "billing_not_configured",
-      "Billing is not set up on this deployment yet.",
+      "Something's not right. Try again.",
     );
   }
   try {

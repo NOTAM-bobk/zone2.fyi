@@ -12,7 +12,7 @@ function checkSecret(request: NextRequest): NextResponse | null {
     return jsonError(
       503,
       "cron_not_configured",
-      "Background Google sync is not set up on this deployment. Add CRON_SECRET.",
+      "Something's not right. Try again.",
     );
   }
   const header = request.headers.get("authorization") ?? "";
@@ -39,7 +39,7 @@ async function run(request: NextRequest): Promise<NextResponse> {
     return jsonError(
       500,
       "internal_error",
-      "Background Google sync failed. Try again.",
+      "Something's not right. Try again.",
     );
   }
 }

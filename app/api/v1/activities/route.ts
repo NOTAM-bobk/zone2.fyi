@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
     return publicApiError(
       500,
       "internal_error",
-      "Something went wrong on the server. Try again.",
+      "Something's not right. Try again.",
     );
   }
   if (!session) {
@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
     return publicApiError(
       500,
       "internal_error",
-      "Something went wrong on the server. Try again.",
+      "Something's not right. Try again.",
     );
   }
 }

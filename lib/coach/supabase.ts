@@ -54,11 +54,9 @@ export class CoachStoreError extends Error {
   }
 }
 
-const NOT_CONFIGURED_MESSAGE =
-  "Coaching needs shared storage on this deployment. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then run the coaching database migration.";
+const NOT_CONFIGURED_MESSAGE = "Something's not right. Try again.";
 
-const NOT_READY_MESSAGE =
-  "Coaching storage is not ready. Run supabase/migrations/20261224000000_zone2_coaching.sql, then try again.";
+const NOT_READY_MESSAGE = "Something's not right. Try again.";
 
 type StoreConfig = { url: string; key: string };
 
@@ -122,7 +120,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new CoachStoreError(
       502,
       "coach_store_unreachable",
-      "Coaching storage could not be reached. Try again.",
+      "Something's not right. Try again.",
     );
   } finally {
     clearTimeout(timer);
@@ -140,7 +138,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
       throw new CoachStoreError(
         503,
         "coach_not_ready",
-        "Coaching storage rejected the server key. Check the database settings.",
+        "Something's not right. Try again.",
       );
     }
     if (response.status === 409) {
@@ -153,7 +151,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new CoachStoreError(
       502,
       "coach_store_error",
-      "Coaching storage returned an error. Try again.",
+      "Something's not right. Try again.",
     );
   }
   if (!text) return null as T;
@@ -163,7 +161,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new CoachStoreError(
       502,
       "coach_store_error",
-      "Coaching storage returned an unreadable answer. Try again.",
+      "Something's not right. Try again.",
     );
   }
 }

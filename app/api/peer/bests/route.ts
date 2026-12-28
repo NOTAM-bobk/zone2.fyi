@@ -11,6 +11,7 @@ import { jsonError } from "@/lib/http";
 import {
   PEER_AGE_BANDS,
   PEER_GENDERS,
+  PEER_HEIGHT_BANDS,
   PEER_SEASONS,
   PEER_SPORTS,
   isPeerDistanceId,
@@ -43,6 +44,8 @@ const putBodySchema = z
   .object({
     ageBand: z.enum(PEER_AGE_BANDS),
     gender: z.enum(PEER_GENDERS),
+    /** Optional height band. Older clients omit it. */
+    heightBand: z.enum(PEER_HEIGHT_BANDS).nullable().optional(),
     today: z
       .string()
       .refine((value) => isValidDateKey(value), "Send a valid date."),
@@ -133,6 +136,7 @@ export async function PUT(request: NextRequest) {
       accountId: session.account.id,
       ageBand: parsed.data.ageBand,
       gender: parsed.data.gender,
+      heightBand: parsed.data.heightBand ?? null,
       bests: toRows(parsed.data),
     });
     return noStoreJson({ ok: true, saved });

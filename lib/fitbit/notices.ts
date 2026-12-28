@@ -5,8 +5,7 @@ export type FitbitNotice = { tone: "success" | "error"; message: string };
 const FITBIT_ERROR_MESSAGES: Record<string, string> = {
   denied: "Google sign-in was cancelled. No Fitbit connection was saved.",
   state: "The Google sign-in expired or did not match this browser. Try again.",
-  config:
-    "Fitbit is not set up on this server yet. Add FITBIT_CLIENT_ID and FITBIT_CLIENT_SECRET, and register /api/fitbit/oauth/callback as a redirect URI in the OAuth client.",
+  config: "Something's not right. Try again.",
   scope:
     "Google did not grant the permissions Fitbit needs. Connect again and allow activity, sleep, and health data access.",
   token: "Google did not return a lasting sign-in. Connect again and allow access.",

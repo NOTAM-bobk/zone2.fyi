@@ -337,7 +337,7 @@ export function AddConnectionForm({
           setFormError(error.message);
         }
       } else {
-        setFormError("Something went wrong. Try again.");
+        setFormError("Something's not right. Try again.");
       }
       setIsSubmitting(false);
     }

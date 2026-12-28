@@ -25,7 +25,7 @@ function authorized(request: NextRequest): NextResponse | null {
     return jsonError(
       503,
       "config_error",
-      "Activity file background jobs are not set up. Add CRON_SECRET to this deployment.",
+      "Something's not right. Try again.",
     );
   }
   const header = request.headers.get("authorization") ?? "";
@@ -42,7 +42,7 @@ async function runCron(request: NextRequest): Promise<NextResponse> {
     return jsonError(
       503,
       "storage_not_configured",
-      "Activity file storage is not set up on this deployment.",
+      "Something's not right. Try again.",
     );
   }
 

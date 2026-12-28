@@ -51,9 +51,8 @@ function SyncStatusLine() {
     }
     return (
       <p className="text-xs leading-relaxed text-muted">
-        Backend sync is not set up on this deployment. Add Supabase storage and
-        run the accounts migration to save Progress, Athlete Brain, Automation,
-        settings, and calendar events to your account.
+        Account sync isn&apos;t available right now. Something&apos;s not right.
+        Your changes stay on this device.
       </p>
     );
   }

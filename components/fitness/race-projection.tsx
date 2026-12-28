@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { RaceTimeProjection } from "@/components/fitness/race-time-projection";
 import { SectionError } from "@/components/fitness/section-error";
 import {
   FORM_TONE_CLASS,
@@ -12,6 +13,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatHelp } from "@/components/ui/stat-help";
 import { formatDayShort } from "@/lib/calendar-format";
 import type { DateKey } from "@/lib/date-keys";
+import type { SportPersonalRecords } from "@/lib/fitness-prs";
+import type { RaceProjectionSport } from "@/lib/race-projection";
+import type { UnitSystem } from "@/lib/units";
 import {
   describeForm,
   describeRampRate,
@@ -48,7 +52,9 @@ type ProjectionValues = {
 /**
  * Race-day (or horizon-end) readout for the PMC projection. The big numbers
  * are the projected values at the target date; the line under each number
- * compares them with today.
+ * compares them with today. Below them, the athlete can pick the race sport
+ * and distance to get a finish-time estimate from recent bests and projected
+ * race-day form.
  */
 export function RaceProjection({
   races,
@@ -61,6 +67,13 @@ export function RaceProjection({
   error,
   onRetry,
   isRetrying,
+  recentRecords,
+  allTimeRecords,
+  recordsPending,
+  recordsError,
+  unitSystem,
+  defaultSport,
+  defaultDistanceId,
 }: {
   races: readonly PmcUpcomingRace[];
   selectedRace: PmcUpcomingRace | null;
@@ -72,6 +85,13 @@ export function RaceProjection({
   error: Error | null;
   onRetry: () => void;
   isRetrying: boolean;
+  recentRecords: readonly SportPersonalRecords[];
+  allTimeRecords: readonly SportPersonalRecords[];
+  recordsPending: boolean;
+  recordsError: boolean;
+  unitSystem: UnitSystem;
+  defaultSport: RaceProjectionSport;
+  defaultDistanceId: string;
 }) {
   const lastPoint =
     projection && projection.points.length > 0
@@ -352,6 +372,17 @@ export function RaceProjection({
               ))}
             </ul>
           ) : null}
+          <RaceTimeProjection
+            recentRecords={recentRecords}
+            allTimeRecords={allTimeRecords}
+            defaultSport={defaultSport}
+            defaultDistanceId={defaultDistanceId}
+            raceDayForm={target.form}
+            targetDate={targetDate}
+            unitSystem={unitSystem}
+            loading={recordsPending}
+            failed={recordsError}
+          />
           {!selectedRace ? (
             <p className="mt-1.5 text-xs leading-relaxed text-muted">
               Add a race within 6 months to your calendar to see a race-day

@@ -112,59 +112,20 @@ function SetupState({
   refreshing: boolean;
   intervalsConnected: boolean;
 }) {
-  const steps = [
-    <>Create a Supabase project, or open one you already use for chat.</>,
-    <>
-      Run{" "}
-      <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem] text-on-surface">
-        supabase/migrations/20261220000000_mytempo_chat.sql
-      </code>{" "}
-      in the SQL editor.
-    </>,
-    <>
-      Add{" "}
-      <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem] text-on-surface">
-        SUPABASE_URL
-      </code>{" "}
-      and{" "}
-      <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem] text-on-surface">
-        SUPABASE_SERVICE_ROLE_KEY
-      </code>{" "}
-      to this deployment. Keep the key on the server.
-    </>,
-  ];
-
   return (
     <div className="relative min-h-0 flex-1 overflow-y-auto bg-surface">
       <div className="mx-auto flex max-w-xl flex-col items-center px-5 py-8 text-center sm:px-8 sm:py-10">
         <MascotBadge pose="plan" size={72} />
         <p className="mt-4 text-xs font-medium text-muted">Zone2 Group</p>
         <h2 className="display-title mt-1 text-2xl text-on-surface">
-          Group chat needs a small database
+          Zone2 Group isn&apos;t available right now
         </h2>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
-          Zone2 Group keeps group chats on the server so every member sees the
-          same messages. Add shared chat storage once, then create groups and
-          talk with your crew.
-        </p>
-        <ol className="mt-5 w-full space-y-2.5 text-left">
-          {steps.map((step, index) => (
-            <li
-              key={index}
-              className="flex items-start gap-3 rounded-xl border border-outline bg-surface-muted/40 px-3.5 py-2.5 text-sm leading-relaxed text-on-surface"
-            >
-              <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-primary-container text-[0.68rem] font-semibold text-on-primary-container">
-                {index + 1}
-              </span>
-              <span className="min-w-0">{step}</span>
-            </li>
-          ))}
-        </ol>
-        <InlineAlert tone="info" className="mt-4 w-full text-left text-xs">
+          Something&apos;s not right. Try again in a moment.
           {intervalsConnected
-            ? "The intervals.icu chat tab works now with your connected account. Zone2 Group turns on after these steps."
-            : "Zone2 Group turns on after these steps."}
-        </InlineAlert>
+            ? " Your intervals.icu chat still works."
+            : ""}
+        </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           {intervalsConnected ? (
             <Button onClick={() => onSwitch("intervals")}>

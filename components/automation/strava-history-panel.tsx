@@ -47,7 +47,7 @@ function StravaConnectLink({ configured }: { configured: boolean }) {
       <button
         type="button"
         disabled
-        title="Strava is not set up on this server yet"
+        title="Strava isn't available right now"
         className={buttonClassName({
           variant: "outline",
           size: "md",
@@ -57,7 +57,7 @@ function StravaConnectLink({ configured }: { configured: boolean }) {
         <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
         Connect with Strava
         <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.65rem] font-medium text-muted">
-          Setup needed
+          Unavailable
         </span>
       </button>
     );

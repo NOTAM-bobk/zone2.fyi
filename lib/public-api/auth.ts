@@ -108,7 +108,7 @@ export async function authenticatePublicApi(
       response: publicApiError(
         500,
         "internal_error",
-        "Something went wrong on the server. Try again.",
+        "Something's not right. Try again.",
       ),
     };
   }
@@ -185,7 +185,7 @@ export async function authenticatePublicApi(
           response: publicApiError(
             503,
             "api_not_ready",
-            "The public API is not ready on this server. Run the latest Supabase migration, then try again.",
+            "Something's not right. Try again.",
           ),
         };
       }
@@ -203,7 +203,7 @@ export async function authenticatePublicApi(
       response: publicApiError(
         500,
         "internal_error",
-        "Something went wrong on the server. Try again.",
+        "Something's not right. Try again.",
       ),
     };
   }

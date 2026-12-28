@@ -49,10 +49,11 @@ function digestOf(text: string): string {
 export function peerBestsDigest(input: {
   ageBand: string;
   gender: string;
+  heightBand: string | null;
   today: string;
   bestsJson: string;
 }): string {
   return digestOf(
-    `${input.ageBand}|${input.gender}|${input.today}|${input.bestsJson}`,
+    `${input.ageBand}|${input.gender}|${input.heightBand ?? ""}|${input.today}|${input.bestsJson}`,
   );
 }

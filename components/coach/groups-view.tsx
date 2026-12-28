@@ -37,8 +37,6 @@ import type {
 } from "@/lib/coach/types";
 import { cn } from "@/lib/utils";
 
-const GROUPS_MIGRATION = "supabase/migrations/20270105000000_coach_groups.sql";
-
 const DEFAULT_SETTINGS: CoachGroupSettingsView = {
   autoAssignCoach: false,
   shareActivities: true,
@@ -680,10 +678,6 @@ export function GroupsView({
   }
 
   const configured = overview?.configured;
-  const groupsNotReady =
-    groupsQuery.isError &&
-    groupsQuery.error instanceof Error &&
-    /coach_groups\.sql|not ready|not configured/i.test(groupsQuery.error.message);
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -859,15 +853,6 @@ export function GroupsView({
       ) : groupsQuery.isError ? (
         <div className="rounded-2xl surface-3d p-5 shadow-panel sm:p-6">
           <InlineAlert tone="error">{pageError(groupsQuery.error, "Could not load groups.")}</InlineAlert>
-          {groupsNotReady ? (
-            <div className="mt-3 rounded-xl border border-dashed border-outline px-3.5 py-3 text-xs leading-relaxed text-muted">
-              Group tables live in{" "}
-              <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem]">
-                {GROUPS_MIGRATION}
-              </code>
-              . Run that file in the Supabase SQL editor, then reload this page.
-            </div>
-          ) : null}
           <Button
             className="mt-4"
             variant="outline"

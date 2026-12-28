@@ -27,10 +27,8 @@ export class ActivityMetricsStoreError extends Error {
   }
 }
 
-const NOT_CONFIGURED_MESSAGE =
-  "Custom metric results need Supabase storage on this deployment. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then redeploy.";
-const NOT_READY_MESSAGE =
-  "Custom metric results are not saved yet. Run supabase/migrations/20261231000000_activity_metrics.sql in the Supabase SQL editor, then try again.";
+const NOT_CONFIGURED_MESSAGE = "Something's not right. Try again.";
+const NOT_READY_MESSAGE = "Something's not right. Try again.";
 
 type StoreConfig = { url: string; key: string };
 
@@ -96,7 +94,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new ActivityMetricsStoreError(
       502,
       "metrics_store_unreachable",
-      "Custom metric storage could not be reached. Try again.",
+      "Something's not right. Try again.",
     );
   } finally {
     clearTimeout(timer);
@@ -118,13 +116,13 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
       throw new ActivityMetricsStoreError(
         503,
         "metrics_store_not_ready",
-        "Custom metric storage rejected the server key. Check the database settings.",
+        "Something's not right. Try again.",
       );
     }
     throw new ActivityMetricsStoreError(
       502,
       "metrics_store_error",
-      "Custom metric storage returned an error. Try again.",
+      "Something's not right. Try again.",
     );
   }
   if (!text) return null as T;
@@ -134,7 +132,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new ActivityMetricsStoreError(
       502,
       "metrics_store_error",
-      "Custom metric storage returned an unreadable answer. Try again.",
+      "Something's not right. Try again.",
     );
   }
 }

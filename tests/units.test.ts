@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  centimetersToFeetInches,
+  feetInchesToCentimeters,
   formatDistance,
   formatDistanceShort,
   formatDuration,
   formatDurationShort,
   formatElevation,
+  formatHeight,
   formatPace,
   formatSpeed,
   formatSwimPace,
@@ -13,6 +16,25 @@ import {
   inferUnitSystem,
   resolveUnitSystem,
 } from "@/lib/units";
+
+describe("height units", () => {
+  it("converts centimetres to feet and inches and back", () => {
+    expect(centimetersToFeetInches(177.8)).toEqual({ feet: 5, inches: 10 });
+    expect(centimetersToFeetInches(182.88)).toEqual({ feet: 6, inches: 0 });
+    expect(centimetersToFeetInches(0)).toBeNull();
+    expect(centimetersToFeetInches(null)).toBeNull();
+    expect(feetInchesToCentimeters(5, 10)).toBeCloseTo(177.8, 5);
+    expect(feetInchesToCentimeters(5, 12)).toBeNull();
+    expect(feetInchesToCentimeters(-1, 0)).toBeNull();
+  });
+
+  it("formats height in the athlete's units", () => {
+    expect(formatHeight(178, "metric")).toBe("178 cm");
+    expect(formatHeight(177.8, "metric")).toBe("177.8 cm");
+    expect(formatHeight(177.8, "imperial")).toBe("5'10\"");
+    expect(formatHeight(null, "metric")).toBe("—");
+  });
+});
 
 describe("unit system selection", () => {
   it("infers imperial from the athlete profile", () => {

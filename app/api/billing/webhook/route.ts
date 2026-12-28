@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     return jsonError(
       503,
       "billing_not_configured",
-      "Billing is not set up on this deployment.",
+      "Something's not right. Try again.",
     );
   }
 

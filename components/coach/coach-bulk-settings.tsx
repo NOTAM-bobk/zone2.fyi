@@ -20,8 +20,6 @@ import type {
 } from "@/lib/coach/types";
 import { cn } from "@/lib/utils";
 
-const GROUPS_MIGRATION = "supabase/migrations/20270105000000_coach_groups.sql";
-
 const ZONE_FIELDS: readonly {
   key: keyof CoachAthleteZonesView;
   label: string;
@@ -546,11 +544,8 @@ export function CoachBulkSettings({
 
       {!configured ? (
         <InlineAlert tone="info" className="mt-4">
-          Saved athlete settings need group storage on this deployment. Run{" "}
-          <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem]">
-            {GROUPS_MIGRATION}
-          </code>{" "}
-          in the Supabase SQL editor, then reload this page.
+          Saved athlete settings aren&apos;t available right now.
+          Something&apos;s not right. Try again in a moment.
         </InlineAlert>
       ) : (
         <>

@@ -197,6 +197,54 @@ describe("PUT /api/peer/bests", () => {
     expect(rows.find((row) => row.season === "90d")?.season_key).toBe("2026-12-28");
   });
 
+  it("saves the height band and filters compare groups by it", async () => {
+    mockSession = accountSession();
+    const put = installFetch(() => new Response(null, { status: 204 }));
+    const response = await putPeerBests(
+      makeRequest("/api/peer/bests", {
+        method: "PUT",
+        body: {
+          ageBand: "40-49",
+          gender: "woman",
+          heightBand: "170-179",
+          today: "2026-12-28",
+          bests: [
+            { sport: "run", distanceId: "run-5k", season: "all", timeSeconds: 1334 },
+          ],
+        },
+      }),
+    );
+    expect(response.status).toBe(200);
+    const insert = put.calls.find((call) => call.method === "POST");
+    expect((insert!.body as Record<string, unknown>[])[0]).toMatchObject({
+      height_band: "170-179",
+    });
+
+    const compare = installFetch(() =>
+      json([
+        { time_seconds: 1200 },
+        { time_seconds: 1300 },
+        { time_seconds: 1400 },
+        { time_seconds: 1500 },
+        { time_seconds: 1600 },
+      ]),
+    );
+    const filtered = await getPeerCompare(
+      makeRequest(
+        comparePath({ heightBand: "170-179", seconds: "1250" }),
+      ),
+    );
+    expect(filtered.status).toBe(200);
+    expect(compare.calls[0]!.url.searchParams.get("height_band")).toBe(
+      "eq.170-179",
+    );
+
+    const invalid = await getPeerCompare(
+      makeRequest(comparePath({ heightBand: "tall" })),
+    );
+    expect(invalid.status).toBe(400);
+  });
+
   it("removes saved times when the best list is empty", async () => {
     mockSession = accountSession();
     const { calls } = installFetch(() => new Response(null, { status: 204 }));
@@ -329,7 +377,7 @@ describe("PUT /api/peer/bests", () => {
     expect(await response.json()).toMatchObject({
       error: {
         code: "peer_store_not_ready",
-        message: expect.stringContaining("peer comparison migration"),
+        message: "Something's not right. Try again.",
       },
     });
   });

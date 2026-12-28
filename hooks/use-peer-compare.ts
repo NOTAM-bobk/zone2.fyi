@@ -6,6 +6,7 @@ import type { DateKey } from "@/lib/date-keys";
 import type {
   PeerAgeBand,
   PeerGender,
+  PeerHeightBand,
   PeerSeason,
   PeerSport,
   PeerSummary,
@@ -18,6 +19,8 @@ export type PeerCompareParams = {
   season: PeerSeason;
   ageBand: PeerAgeBand;
   gender: PeerGender;
+  /** Optional height band filter. Null compares with every height. */
+  heightBand: PeerHeightBand | null;
   /** Local date from the browser, so timeframes follow the athlete's clock. */
   today: DateKey;
   /** The athlete's own best time, or null when they have none yet. */
@@ -32,6 +35,7 @@ export function peerCompareQueryKey(params: PeerCompareParams) {
     params.season,
     params.ageBand,
     params.gender,
+    params.heightBand,
     params.today,
     params.seconds,
   ] as const;
@@ -56,6 +60,9 @@ export function usePeerCompare(
         gender: params.gender,
         today: params.today,
       });
+      if (params.heightBand !== null) {
+        query.set("heightBand", params.heightBand);
+      }
       if (params.seconds !== null) {
         query.set("seconds", String(Math.round(params.seconds)));
       }

@@ -564,7 +564,7 @@ export function ActivityOverlayPanel({
               filesUnavailableMessage={
                 overview?.available === false
                   ? overview.message
-                  : "Your activity file library is not available on this deployment."
+                  : "Your activity file library isn't available right now."
               }
               selectedColor={traceColor}
             />

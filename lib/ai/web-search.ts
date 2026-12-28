@@ -278,7 +278,7 @@ export async function runWebSearch(
   const config = resolveWebSearchConfig(options.env);
   if (!config) {
     throw new WebSearchError(
-      "Web search is not set up on this server yet.",
+      "Web search isn't available right now. Try again.",
     );
   }
   const count = Math.min(

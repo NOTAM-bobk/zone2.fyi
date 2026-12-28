@@ -69,7 +69,7 @@ export function connectFailure(error: unknown): ConnectFailure {
   return {
     status: 500,
     code: "internal_error",
-    message: "Something went wrong on the server. Try again.",
+    message: "Something's not right. Try again.",
   };
 }
 
@@ -117,6 +117,6 @@ export function proxyFailure(error: unknown): ProxyFailure {
   return {
     status: 500,
     code: "internal_error",
-    message: "Something went wrong on the server. Try again.",
+    message: "Something's not right. Try again.",
   };
 }

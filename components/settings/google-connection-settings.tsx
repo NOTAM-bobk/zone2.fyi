@@ -803,9 +803,8 @@ export function GoogleCalendarConnectionSettings({
                 <p className="text-error">{statusError}</p>
               ) : statusData && !storeReady ? (
                 <p>
-                  Sync works, but this server does not keep sync history yet.
-                  Run the Google sync database migration to see the last sync
-                  time and counts.
+                  Sync history isn&apos;t available right now. Something&apos;s
+                  not right. Try again in a moment.
                 </p>
               ) : lastStatus?.lastSyncedAt ? (
                 <>
