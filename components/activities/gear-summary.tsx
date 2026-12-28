@@ -95,7 +95,7 @@ export function GearSummary({ demo = false }: { demo?: boolean }) {
                 </div>
                 <span
                   className={cn(
-                    "shrink-0 rounded-full px-2 py-0.5 text-[0.65rem] font-medium",
+                    "shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium",
                     GEAR_STATUS_PILL[stat.status],
                   )}
                 >

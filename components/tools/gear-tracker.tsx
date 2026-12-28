@@ -335,24 +335,24 @@ export function GearTracker({ demo = false }: { demo?: boolean }) {
         ) : null}
 
         {hasGear ? (
-          <dl className="grid grid-cols-3 gap-3">
-            <div className="rounded-2xl surface-3d px-4 py-3 shadow-panel">
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl surface-3d px-3 py-3 shadow-panel sm:px-4">
               <dt className="text-xs font-medium text-muted">Active gear</dt>
-              <dd className="display-number tnum mt-1 text-lg text-on-surface">
+              <dd className="display-number tnum mt-1 text-base text-on-surface sm:text-lg">
                 {activeGear.length}
               </dd>
             </div>
-            <div className="rounded-2xl surface-3d px-4 py-3 shadow-panel">
+            <div className="rounded-2xl surface-3d px-3 py-3 shadow-panel sm:px-4">
               <dt className="text-xs font-medium text-muted">
                 Activities counted
               </dt>
-              <dd className="display-number tnum mt-1 text-lg text-on-surface">
+              <dd className="display-number tnum mt-1 text-base text-on-surface sm:text-lg">
                 {countedActivities}
               </dd>
             </div>
-            <div className="rounded-2xl surface-3d px-4 py-3 shadow-panel">
+            <div className="col-span-2 rounded-2xl surface-3d px-3 py-3 shadow-panel sm:col-span-1 sm:px-4">
               <dt className="text-xs font-medium text-muted">Warnings</dt>
-              <dd className="display-number tnum mt-1 text-lg text-on-surface">
+              <dd className="display-number tnum mt-1 text-base text-on-surface sm:text-lg">
                 {alertGear.length > 0
                   ? `${alertGear.length} to replace`
                   : nearGear.length > 0

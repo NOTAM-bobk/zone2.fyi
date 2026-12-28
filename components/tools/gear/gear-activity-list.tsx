@@ -178,7 +178,7 @@ export function GearActivityList({
                       {activity.name}
                     </Link>
                     {manual && !readOnly ? (
-                      <span className="rounded-full bg-surface-container px-1.5 py-0.5 text-[0.65rem] font-medium text-muted">
+                      <span className="rounded-full bg-surface-container px-1.5 py-0.5 text-[0.6875rem] font-medium text-muted">
                         Manual
                       </span>
                     ) : null}
@@ -212,7 +212,7 @@ export function GearActivityList({
                         ))
                       )}
                       {assigned.length > 1 ? (
-                        <span className="text-[0.68rem] text-muted">
+                        <span className="text-[0.6875rem] text-muted">
                           Split evenly
                         </span>
                       ) : null}

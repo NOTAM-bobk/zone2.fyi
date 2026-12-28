@@ -2,6 +2,7 @@
 
 import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { formatDayShort } from "@/lib/calendar-format";
 import {
   GEAR_STATUS_LABEL,
   GEAR_STATUS_PILL,
@@ -69,7 +70,7 @@ export function GearCard({
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-full px-2 py-0.5 text-[0.68rem] font-medium",
+            "shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium",
             GEAR_STATUS_PILL[stat.status],
           )}
         >
@@ -117,7 +118,7 @@ export function GearCard({
           <div className="col-span-2 min-w-0">
             <dt className="text-muted">Bought</dt>
             <dd className="tnum mt-0.5 font-medium text-on-surface">
-              {item.purchasedOn}
+              {formatDayShort(item.purchasedOn, true)}
             </dd>
           </div>
         ) : null}
