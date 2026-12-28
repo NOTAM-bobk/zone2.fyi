@@ -38,6 +38,8 @@ export type AccountDataSnapshot = {
   customLaps: unknown | null;
   activityLayout: unknown | null;
   importedCalendar: unknown | null;
+  /** When each section last changed on the server, for merging devices. */
+  sectionUpdatedAt?: Partial<Record<AccountDataSection, string>> | null;
   updatedAt?: string | null;
 };
 
@@ -66,6 +68,11 @@ export const NULLABLE_ACCOUNT_SECTIONS: readonly AccountDataSection[] = [
   "annualPlan",
   "importedCalendar",
 ];
+
+/** True when a section can be cleared and saved as null (a delete). */
+export function sectionAllowsDelete(section: AccountDataSection): boolean {
+  return NULLABLE_ACCOUNT_SECTIONS.includes(section);
+}
 
 export function isAccountDataSection(value: unknown): value is AccountDataSection {
   return (

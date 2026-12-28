@@ -544,6 +544,35 @@ const DATA_SELECT_COLUMNS = Object.values(ACCOUNT_DATA_COLUMNS).join(",");
 const ACTIVITY_METRICS_SELECT_COLUMNS =
   "settings,progress,brain,automation,custom_metrics";
 const BASE_SELECT_COLUMNS = "settings,progress,brain,automation";
+const DATA_SELECT_VARIANTS = [
+  `${DATA_SELECT_COLUMNS},section_updated_at,updated_at`,
+  `${DATA_SELECT_COLUMNS},updated_at`,
+  `${ACTIVITY_METRICS_SELECT_COLUMNS},updated_at`,
+  `${BASE_SELECT_COLUMNS},updated_at`,
+];
+
+/** When each section last changed on the server, keyed by section. */
+export type AccountSectionTimes = Partial<
+  Record<AccountDataSection, string>
+>;
+
+/** True when a section has a saved value (null means cleared or unset). */
+function parseSectionTimes(value: unknown): AccountSectionTimes {
+  const times: AccountSectionTimes = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return times;
+  }
+  const record = value as Record<string, unknown>;
+  for (const section of Object.keys(
+    ACCOUNT_DATA_COLUMNS,
+  ) as AccountDataSection[]) {
+    const time = record[section];
+    if (typeof time === "string" && time.length > 0 && time.length <= 64) {
+      times[section] = time;
+    }
+  }
+  return times;
+}
 
 type AccountDataRow = {
   settings?: unknown;
@@ -562,6 +591,7 @@ type AccountDataRow = {
   custom_laps?: unknown;
   activity_layout?: unknown;
   imported_calendar?: unknown;
+  section_updated_at?: unknown;
   updated_at?: unknown;
 };
 
@@ -582,57 +612,43 @@ export type StoredAccountData = {
   customLaps: unknown | null;
   activityLayout: unknown | null;
   importedCalendar: unknown | null;
+  sectionUpdatedAt: AccountSectionTimes;
   updatedAt: string | null;
 };
 
 export async function getAccountData(
   accountId: string,
 ): Promise<StoredAccountData | null> {
-  let rows: AccountDataRow[];
-  try {
-    rows = await rest<AccountDataRow[]>("mytempo_account_data", {
-      query: {
-        select: `${DATA_SELECT_COLUMNS},updated_at`,
-        account_id: `eq.${accountId}`,
-        limit: "1",
-      },
-    });
-  } catch (error) {
-    // Deployments that have not run the newer migrations yet keep loading the
-    // sections whose columns exist instead of failing the whole sync.
-    if (
-      !(error instanceof AccountStoreError) ||
-      error.code !== "account_store_not_ready"
-    ) {
-      throw error;
-    }
+  let rows: AccountDataRow[] | null = null;
+  let lastError: unknown = null;
+  for (const select of DATA_SELECT_VARIANTS) {
     try {
       rows = await rest<AccountDataRow[]>("mytempo_account_data", {
         query: {
-          select: `${ACTIVITY_METRICS_SELECT_COLUMNS},updated_at`,
+          select,
           account_id: `eq.${accountId}`,
           limit: "1",
         },
       });
-    } catch (retryError) {
+      lastError = null;
+      break;
+    } catch (error) {
+      // Deployments that have not run the newer migrations yet keep loading
+      // the sections whose columns exist instead of failing the whole sync.
       if (
-        !(retryError instanceof AccountStoreError) ||
-        retryError.code !== "account_store_not_ready"
+        !(error instanceof AccountStoreError) ||
+        error.code !== "account_store_not_ready"
       ) {
-        throw retryError;
+        throw error;
       }
-      rows = await rest<AccountDataRow[]>("mytempo_account_data", {
-        query: {
-          select: `${BASE_SELECT_COLUMNS},updated_at`,
-          account_id: `eq.${accountId}`,
-          limit: "1",
-        },
-      });
+      lastError = error;
     }
   }
+  if (rows === null) throw lastError;
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row) return null;
-  return {
+  const updatedAt = typeof row.updated_at === "string" ? row.updated_at : null;
+  const values: Record<AccountDataSection, unknown | null> = {
     settings: row.settings ?? null,
     progress: row.progress ?? null,
     brain: row.brain ?? null,
@@ -649,8 +665,21 @@ export async function getAccountData(
     customLaps: row.custom_laps ?? null,
     activityLayout: row.activity_layout ?? null,
     importedCalendar: row.imported_calendar ?? null,
-    updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
   };
+  const storedTimes = parseSectionTimes(row.section_updated_at);
+  const sectionUpdatedAt: AccountSectionTimes = {};
+  for (const section of Object.keys(
+    ACCOUNT_DATA_COLUMNS,
+  ) as AccountDataSection[]) {
+    const time = storedTimes[section];
+    if (time) {
+      sectionUpdatedAt[section] = time;
+    } else if (values[section] !== null && updatedAt) {
+      // Rows saved before per-section times existed use the row time.
+      sectionUpdatedAt[section] = updatedAt;
+    }
+  }
+  return { ...values, sectionUpdatedAt, updatedAt };
 }
 
 /**
@@ -673,11 +702,60 @@ export async function ensureAccountData(
   });
 }
 
+export type SaveAccountSectionResult =
+  | { ok: true; updatedAt: string }
+  | { ok: false; conflict: true; updatedAt: string | null };
+
+/**
+ * Save one section and stamp its own change time. When the caller sends
+ * `baseUpdatedAt` (the server time its edit was based on), a newer server
+ * time for that section returns a conflict so the browser can merge instead
+ * of overwriting another device's later change. Databases without the
+ * section_updated_at migration keep saving without the check.
+ */
 export async function saveAccountDataSection(
   accountId: string,
   section: AccountDataSection,
   value: unknown,
-): Promise<void> {
+  options: { baseUpdatedAt?: string | null } = {},
+): Promise<SaveAccountSectionResult> {
+  const column = ACCOUNT_DATA_COLUMNS[section];
+  const now = new Date().toISOString();
+  let sectionTimes: AccountSectionTimes | null = null;
+  try {
+    const rows = await rest<Record<string, unknown>[]>("mytempo_account_data", {
+      query: {
+        select: `section_updated_at,${column},updated_at`,
+        account_id: `eq.${accountId}`,
+        limit: "1",
+      },
+    });
+    const row = Array.isArray(rows) ? rows[0] : null;
+    sectionTimes = row ? parseSectionTimes(row.section_updated_at) : {};
+    const rowUpdatedAt =
+      typeof row?.updated_at === "string" ? row.updated_at : null;
+    const currentValue = row ? (row[column] ?? null) : null;
+    const storedTime = sectionTimes[section] ?? null;
+    const currentTime =
+      storedTime ??
+      (currentValue !== null && rowUpdatedAt ? rowUpdatedAt : null);
+    if (options.baseUpdatedAt !== undefined) {
+      const base = options.baseUpdatedAt ?? null;
+      if (base !== currentTime) {
+        return { ok: false, conflict: true, updatedAt: currentTime };
+      }
+    }
+    sectionTimes[section] = now;
+  } catch (error) {
+    if (
+      !(error instanceof AccountStoreError) ||
+      error.code !== "account_store_not_ready"
+    ) {
+      throw error;
+    }
+    sectionTimes = null;
+  }
+
   // No row comes back: the saved section is already in the browser, so the
   // response only needs a status.
   await rest<null>("mytempo_account_data", {
@@ -686,10 +764,12 @@ export async function saveAccountDataSection(
     prefer: "resolution=merge-duplicates,return=minimal",
     body: {
       account_id: accountId,
-      [ACCOUNT_DATA_COLUMNS[section]]: value,
-      updated_at: new Date().toISOString(),
+      [column]: value,
+      ...(sectionTimes !== null ? { section_updated_at: sectionTimes } : {}),
+      updated_at: now,
     },
   });
+  return { ok: true, updatedAt: now };
 }
 
 /**

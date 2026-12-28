@@ -22,6 +22,7 @@ import { ROUTE_OVERRIDES_CHANGE_EVENT, ROUTE_OVERRIDES_STORAGE_KEY } from "@/lib
 import { SAVED_ACTIVITIES_CHANGE_EVENT, SAVED_ACTIVITIES_STORAGE_KEY } from "@/lib/saved-activities";
 import { STREAM_ZONE_EVENT, STREAM_ZONE_STORAGE_KEY } from "@/lib/stream-zones";
 import { WORKOUT_LIBRARY_CHANGE_EVENT, WORKOUT_LIBRARY_STORAGE_KEY } from "@/lib/workout-library";
+import { ACCOUNT_SYNC_META_STORAGE_KEY } from "@/lib/account/sync";
 
 /**
  * Local storage keys synced to the signed-in zone2 account. Gear, custom HR
@@ -82,6 +83,22 @@ export function mergeSyncedSettings(
   return { ...server, accountMode: local.accountMode };
 }
 
+let accountSyncSuspended = false;
+
+/**
+ * True after this device's account data was cleared (sign out or account
+ * deletion). Sync stops so clearing local copies never saves empty values
+ * over the account.
+ */
+export function isAccountSyncSuspended(): boolean {
+  return accountSyncSuspended;
+}
+
+/** Let sync run again for the next signed-in account on this device. */
+export function resumeAccountSync(): void {
+  accountSyncSuspended = false;
+}
+
 /**
  * Remove account-synced local data after sign out. The next account that
  * signs in hydrates from the server, so nothing leaks between accounts on a
@@ -89,6 +106,12 @@ export function mergeSyncedSettings(
  */
 export function clearAccountLocalData(): void {
   if (typeof window === "undefined") return;
+  accountSyncSuspended = true;
+  try {
+    window.localStorage.removeItem(ACCOUNT_SYNC_META_STORAGE_KEY);
+  } catch {
+    // Storage can be blocked; the server copy is still safe.
+  }
   for (const section of ACCOUNT_DATA_SECTIONS) {
     try {
       window.localStorage.removeItem(ACCOUNT_SYNC_STORAGE_KEYS[section]);

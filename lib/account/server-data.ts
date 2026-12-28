@@ -236,6 +236,7 @@ export function emptyAccountDataSnapshot(): AccountDataSnapshot {
     customLaps: null,
     activityLayout: null,
     importedCalendar: null,
+    sectionUpdatedAt: {},
     updatedAt: null,
   };
 }
@@ -287,6 +288,7 @@ export async function loadAccountDataSnapshot(
       customLaps: normalizeStoredSection("customLaps", row.customLaps),
       activityLayout: normalizeStoredSection("activityLayout", row.activityLayout),
       importedCalendar: normalizeStoredSection("importedCalendar", row.importedCalendar),
+      sectionUpdatedAt: row.sectionUpdatedAt,
       updatedAt: row.updatedAt,
     };
   } catch {

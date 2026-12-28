@@ -33,6 +33,8 @@ const saveBodySchema = z
   .object({
     section: z.enum(ACCOUNT_DATA_SECTIONS),
     data: z.unknown(),
+    /** Server time of the copy this edit is based on (null for none). */
+    baseUpdatedAt: z.string().trim().min(1).max(64).nullable().optional(),
   })
   .strict();
 
@@ -84,6 +86,7 @@ export async function GET() {
             "importedCalendar",
             row.importedCalendar,
           ),
+          sectionUpdatedAt: row.sectionUpdatedAt,
           updatedAt: row.updatedAt,
         }
       : emptyAccountDataSnapshot();
@@ -154,11 +157,25 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    await saveAccountDataSection(session.account.id, section, normalized);
+    const saved = await saveAccountDataSection(
+      session.account.id,
+      section,
+      normalized,
+      { baseUpdatedAt: parsed.data.baseUpdatedAt },
+    );
+    if (!saved.ok) {
+      // Another device saved this section first. The browser pulls the latest
+      // account copy and keeps the later edit.
+      return jsonError(
+        409,
+        "conflict",
+        "This section changed on another device. Syncing the latest copy.",
+      );
+    }
     return noStoreJson({
       ok: true,
       section,
-      updatedAt: new Date().toISOString(),
+      updatedAt: saved.updatedAt,
     });
   } catch (error) {
     return accountErrorResponse(error);
