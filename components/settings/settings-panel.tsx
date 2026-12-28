@@ -28,6 +28,7 @@ import {
   ListChecks,
   ListTodo,
   LoaderCircle,
+  PanelLeft,
   RefreshCw,
   Server,
   Sparkles,
@@ -138,52 +139,60 @@ const CONNECTIONS: readonly ConnectionMeta[] = [
   {
     id: "fitbit",
     name: "Fitbit",
-    summary: "Workouts, heart rate, sleep, steps, and weight",
+    summary: "Workouts, sleep, and health data",
     icon: Watch,
     iconClass: "bg-secondary-container text-on-secondary-container",
   },
   {
     id: "strava",
     name: "Strava",
-    summary: "Rename activities, write descriptions, and assign shoes",
+    summary: "Rename, describe, and tag activities",
     icon: Footprints,
+    iconClass: "bg-tertiary-container text-on-tertiary-container",
+  },
+  {
+    id: "googleCalendar",
+    name: "Google Calendar",
+    summary: "Events and training sync",
+    icon: CalendarDays,
+    iconClass: "bg-data-soft text-data",
+  },
+  {
+    id: "googleTasks",
+    name: "Google Tasks",
+    summary: "Tasks on your calendar",
+    icon: ListChecks,
+    iconClass: "bg-secondary-container text-on-secondary-container",
+  },
+  {
+    id: "todoist",
+    name: "Todoist",
+    summary: "Tasks on your calendar",
+    icon: ListTodo,
+    iconClass: "bg-secondary-container text-on-secondary-container",
+  },
+  {
+    id: "ai",
+    name: "AI Coach",
+    summary: "Your own AI key",
+    icon: Sparkles,
     iconClass: "bg-tertiary-container text-on-tertiary-container",
   },
   {
     id: "garminMcp",
     name: "Garmin MCP",
-    summary: "Create workouts, or let the AI read Garmin data",
+    summary: "Send workouts to Garmin",
     icon: Server,
     iconClass: "bg-primary-container text-on-primary-container",
   },
-  {
-    id: "todoist",
-    name: "Todoist",
-    summary: "Show tasks with a due date on your calendar",
-    icon: ListTodo,
-    iconClass: "bg-secondary-container text-on-secondary-container",
-  },
-  {
-    id: "googleTasks",
-    name: "Google Tasks",
-    summary: "Add Google Tasks and show them on your calendar",
-    icon: ListChecks,
-    iconClass: "bg-secondary-container text-on-secondary-container",
-  },
-  {
-    id: "googleCalendar",
-    name: "Google Calendar",
-    summary: "Google events and planned training copies",
-    icon: CalendarDays,
-    iconClass: "bg-data-soft text-data",
-  },
-  {
-    id: "ai",
-    name: "AI Coach",
-    summary: "Chat to plan and create workouts",
-    icon: Sparkles,
-    iconClass: "bg-tertiary-container text-on-tertiary-container",
-  },
+];
+
+type ConnectionGroup = { title: string; ids: readonly ProviderId[] };
+
+const CONNECTION_GROUPS: readonly ConnectionGroup[] = [
+  { title: "Training data", ids: ["intervals", "garmin", "fitbit", "strava"] },
+  { title: "Calendar & tasks", ids: ["googleCalendar", "googleTasks", "todoist"] },
+  { title: "AI", ids: ["ai", "garminMcp"] },
 ];
 
 const UNIT_OPTIONS: readonly SegmentedOption<UnitSystem>[] = [
@@ -218,6 +227,7 @@ type SectionId =
   | "appearance"
   | "calendar"
   | "progress"
+  | "sidebar"
   | "gear"
   | "zones"
   | "offline"
@@ -245,11 +255,29 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
           "profile picture icon avatar display name email public id messages backend sync delete sign out reset default defaults restore",
       },
       {
+        id: "billing",
+        label: "Plan & billing",
+        icon: CreditCard,
+        keywords:
+          "subscription plan plus clubs upgrade manage billing invoice invoices payment receipts stripe cancel",
+      },
+      {
+        id: "notifications",
+        label: "Notifications",
+        icon: Bell,
+        keywords: "browser alerts reminders planned sessions new activities notes",
+      },
+    ],
+  },
+  {
+    label: "Connections",
+    items: [
+      {
         id: "connections",
         label: "Connections",
         icon: Link2,
         keywords:
-          "intervals.icu garmin connect strava mcp todoist google tasks calendar ai coach key token upload add activity sources wearable",
+          "intervals.icu garmin connect fitbit strava mcp todoist google tasks calendar ai coach key token upload add activity sources wearable storage",
       },
       {
         id: "api",
@@ -258,23 +286,34 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         keywords:
           "api key keys token oauth developer developers apps third-party public api access integrations",
       },
+    ],
+  },
+  {
+    label: "Training",
+    items: [
       {
-        id: "notifications",
-        label: "Notifications",
-        icon: Bell,
-        keywords: "browser alerts reminders planned sessions new activities notes",
+        id: "zones",
+        label: "Heart rate zones",
+        icon: HeartPulse,
+        keywords: "heart rate hr zones bpm sport training",
       },
       {
-        id: "billing",
-        label: "Plan & billing",
-        icon: CreditCard,
+        id: "gear",
+        label: "Gear",
+        icon: Footprints,
         keywords:
-          "subscription plan plus clubs upgrade manage billing invoice invoices payment receipts stripe cancel",
+          "gear shoes shoe bike mileage lifespan retire default replace",
+      },
+      {
+        id: "progress",
+        label: "Progress",
+        icon: Trophy,
+        keywords: "xp badges quests achievements streak inline score",
       },
     ],
   },
   {
-    label: "Preferences",
+    label: "App",
     items: [
       {
         id: "appearance",
@@ -291,32 +330,23 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
           "schedule first day week monday sunday default view agenda month show completed planned events notes daily metrics invert import ics",
       },
       {
-        id: "progress",
-        label: "Progress & sidebar",
-        icon: Trophy,
-        keywords:
-          "xp badges quests achievements streak inline sidebar navigation menu pages bottom bar",
-      },
-      {
-        id: "gear",
-        label: "Gear",
-        icon: Footprints,
-        keywords:
-          "gear shoes shoe bike mileage lifespan retire default replace",
-      },
-      {
-        id: "zones",
-        label: "Training zones",
-        icon: HeartPulse,
-        keywords: "heart rate hr zones bpm sport",
+        id: "sidebar",
+        label: "Sidebar",
+        icon: PanelLeft,
+        keywords: "sidebar navigation menu pages order hide bottom bar",
       },
       {
         id: "offline",
-        label: "Offline & privacy",
+        label: "Privacy & offline",
         icon: ShieldCheck,
         keywords:
           "offline snapshot privacy data device activity visibility default just me coach anyone link share",
       },
+    ],
+  },
+  {
+    label: "More",
+    items: [
       {
         id: "lab",
         label: "Lab features",
@@ -324,11 +354,6 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         keywords:
           "beta experimental lab early access unfinished features csv stream zones custom panels route rules",
       },
-    ],
-  },
-  {
-    label: "Other",
-    items: [
       {
         id: "help",
         label: "Updates & support",
@@ -532,11 +557,7 @@ export function SettingsPanel({
   const accountGate = (
     <InlineAlert tone="info" className="mt-3">
       <p>
-        Create a zone2 account to connect a wearable. Wearable keys stay in the
-        encrypted session cookie for this browser (background automation keeps
-        an encrypted copy with your rules), and your account keeps Progress,
-        Athlete Brain, Automation, settings, and calendar events safe in the
-        backend.
+        Sign in to a zone2 account to add connections.
       </p>
       <Link
         href="/"
@@ -553,9 +574,8 @@ export function SettingsPanel({
         return (
           <>
             <p className="max-w-xl text-sm leading-relaxed text-muted">
-              Enter your intervals.icu API key and athlete ID to load your
-              calendar, activities, and fitness. Both are on the Developer
-              Settings page.
+              Add your API key and athlete ID from intervals.icu → Settings →
+              Developer Settings.
             </p>
             {account ? <AddConnectionForm provider="intervals" /> : accountGate}
           </>
@@ -627,8 +647,7 @@ export function SettingsPanel({
           </div>
           {!canRemoveIntervals ? (
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              Create a zone2 account or connect another provider to be able to
-              remove this connection.
+              Connect another service or create an account to remove this.
             </p>
           ) : null}
         </>
@@ -640,9 +659,8 @@ export function SettingsPanel({
         return (
           <>
             <p className="max-w-xl text-sm leading-relaxed text-muted">
-              Enter your Garmin Personal API key to load sleep, HRV, steps,
-              and activities. You can create a key in Garmin Connect under
-              Personal API Tokens.
+              Add a Personal API key from Garmin Connect → Personal API
+              Tokens.
             </p>
             {account ? <AddConnectionForm provider="garmin" /> : accountGate}
           </>
@@ -651,9 +669,7 @@ export function SettingsPanel({
       return (
         <>
           <p className="max-w-xl text-sm leading-relaxed text-muted">
-            Garmin Connect is connected. Recovery, sleep, HRV, steps,
-            activities, streams, charts, and maps are ready in Fitness &
-            wellness.
+            Sleep, HRV, steps, and activities are in Fitness & wellness.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Link
@@ -668,8 +684,7 @@ export function SettingsPanel({
           </div>
           {!canRemoveGarmin ? (
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              Create a zone2 account or connect another provider to be able to
-              remove this connection.
+              Connect another service or create an account to remove this.
             </p>
           ) : null}
         </>
@@ -681,10 +696,7 @@ export function SettingsPanel({
         return (
           <>
             <p className="max-w-xl text-sm leading-relaxed text-muted">
-              Connect Fitbit through Google Health to load workouts, heart
-              rate, sleep, steps, and weight. Use the Google Account that holds
-              your Fitbit data. If you still have a Fitbit account with your
-              history, move it to your Google Account first.
+              Sign in with the Google Account that holds your Fitbit data.
             </p>
             {!account ? (
               accountGate
@@ -718,16 +730,12 @@ export function SettingsPanel({
                   <code className="font-mono text-[0.9em]">
                     /api/fitbit/oauth/callback
                   </code>{" "}
-                  in the zone2.fyi Fitbit OAuth client. The Google Health API
-                  must also be enabled in that Google Cloud project.
+                  and enable the Google Health API.
                 </span>
               </InlineAlert>
             )}
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              Google sign-in opens on accounts.google.com. zone2.fyi asks for
-              read-only access to activity, sleep, and health data. It never
-              sees your Google password, and tokens save like other connection
-              keys.
+              Read-only. zone2.fyi never sees your Google password.
             </p>
           </>
         );
@@ -746,9 +754,7 @@ export function SettingsPanel({
         return (
           <>
             <p className="max-w-xl text-sm leading-relaxed text-muted">
-              Connect your Strava account so automations can rename new
-              activities, write descriptions, add tags, and assign shoes.
-              zone2.fyi asks Strava for permission to read and update your
+              Lets automations rename, describe, tag, and assign shoes to new
               activities.
             </p>
             {!account ? (
@@ -771,15 +777,12 @@ export function SettingsPanel({
             ) : (
               <InlineAlert tone="info" className="mt-4">
                 <span>
-                  Strava is not set up on this server yet. Ask the owner to
-                  finish the setup, then reload this page.
+                  Strava is not set up on this server yet.
                 </span>
               </InlineAlert>
             )}
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              Strava sign-in opens on strava.com. zone2.fyi never sees your
-              Strava password, and the tokens stay in the encrypted session
-              cookie.
+              zone2.fyi never sees your Strava password.
             </p>
           </>
         );
@@ -789,9 +792,8 @@ export function SettingsPanel({
           <p className="max-w-xl text-sm leading-relaxed text-muted">
             {stravaAthleteName
               ? `Connected as ${stravaAthleteName}. `
-              : "Strava is connected. "}
-            Automations can rename, describe, tag, and assign gear on new
-            activities.
+              : "Connected. "}
+            Set up what happens to new activities in Automation.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Link
@@ -806,8 +808,7 @@ export function SettingsPanel({
           </div>
           {!canRemoveStrava ? (
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              Create a zone2 account or connect another provider to be able to
-              remove this connection.
+              Connect another service or create an account to remove this.
             </p>
           ) : null}
         </>
@@ -819,9 +820,8 @@ export function SettingsPanel({
         return (
           <>
             <p className="max-w-xl text-sm leading-relaxed text-muted">
-              Enter your Todoist API token to show tasks with a due date on
-              your calendar. Tasks stay in Todoist and show on the calendar as
-              read-only entries.
+              Add your API token from Todoist → Settings → Integrations →
+              Developer. Tasks with a due date show on your calendar.
             </p>
             {account ? <AddConnectionForm provider="todoist" /> : accountGate}
           </>
@@ -830,8 +830,7 @@ export function SettingsPanel({
       return (
         <>
           <p className="max-w-xl text-sm leading-relaxed text-muted">
-            Todoist is connected. Tasks with a due date show on your calendar
-            as read-only entries.
+            Tasks with a due date show on your calendar.
           </p>
           <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-outline bg-surface px-4 py-3">
             <div className="min-w-0">
@@ -839,10 +838,7 @@ export function SettingsPanel({
                 id="todoist-calendar-label"
                 className="text-sm font-medium text-on-surface"
               >
-                Show Todoist tasks on calendar
-              </p>
-              <p className="mt-0.5 text-xs text-muted">
-                Turn this off to hide tasks without removing the connection.
+                Show on calendar
               </p>
             </div>
             <ToggleSwitch
@@ -871,9 +867,7 @@ export function SettingsPanel({
         return (
           <>
             <p className="max-w-xl text-sm leading-relaxed text-muted">
-              Connect Google Tasks to add tasks from your calendar. Tasks show
-              on the calendar on their due date. Open a task to complete,
-              rename, move, or delete it.
+              Show and edit tasks on your calendar.
             </p>
             {!account ? (
               accountGate
@@ -906,15 +900,13 @@ export function SettingsPanel({
                   , then register the callback URL{" "}
                   <code className="font-mono text-[0.9em]">
                     /api/google/oauth/callback
-                  </code>{" "}
-                  in your Google Cloud OAuth client.
+                  </code>
+                  .
                 </span>
               </InlineAlert>
             )}
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              Google sign-in opens on accounts.google.com. zone2.fyi asks for
-              permission to read and edit tasks. Tokens save like other
-              connection keys.
+              zone2.fyi never sees your Google password.
             </p>
           </>
         );
@@ -927,10 +919,8 @@ export function SettingsPanel({
         return (
           <>
             <p className="max-w-xl text-sm leading-relaxed text-muted">
-              Connect Google Calendar to see your Google events on the
-              calendar and copy planned training from zone2.fyi to Google
-              Calendar. Pick the calendar in Settings, sync when you want, and
-              keep edits you make in Google Calendar.
+              See Google events on your calendar and copy planned training to
+              Google Calendar.
             </p>
             {!account ? (
               accountGate
@@ -963,16 +953,13 @@ export function SettingsPanel({
                   , then register the callback URL{" "}
                   <code className="font-mono text-[0.9em]">
                     /api/google/oauth/callback
-                  </code>{" "}
-                  in your Google Cloud OAuth client.
+                  </code>
+                  .
                 </span>
               </InlineAlert>
             )}
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              Google sign-in opens on accounts.google.com. zone2.fyi asks for
-              permission to read your calendar list and events, and to add and
-              edit events on your calendars. It never sees your Google
-              password, and tokens save like other connection keys.
+              zone2.fyi never sees your Google password.
             </p>
           </>
         );
@@ -985,9 +972,7 @@ export function SettingsPanel({
         return (
           <>
             <p className="max-w-xl text-sm leading-relaxed text-muted">
-              Choose Garmin Community MCP, MissingMCP, or Garmin MCP for a
-              private link. zone2.fyi checks the server before it saves the
-              connection.
+              Send workouts to Garmin and let the AI read your Garmin data.
             </p>
             {account ? <AddConnectionForm provider="garminMcp" /> : accountGate}
           </>
@@ -996,8 +981,7 @@ export function SettingsPanel({
       return (
         <>
           <p className="max-w-xl text-sm leading-relaxed text-muted">
-            Garmin MCP is connected. Workout writes and Garmin data reads are
-            ready in Planning and AI.
+            Send workouts from Planning, or ask the AI about your Garmin data.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Link
@@ -1016,9 +1000,8 @@ export function SettingsPanel({
       return (
         <>
           <p className="max-w-xl text-sm leading-relaxed text-muted">
-            Use a key from Google AI Studio, Groq, OpenAI, or another provider.
-            When the server has its own AI key, zone2.fyi uses it by default
-            and you do not need to add one here.
+            Optional. Use a key from Google AI Studio, Groq, OpenAI, or
+            another provider.
           </p>
           {account ? <AddConnectionForm provider="ai" /> : accountGate}
         </>
@@ -1028,8 +1011,8 @@ export function SettingsPanel({
       <>
         <p className="max-w-xl text-sm leading-relaxed text-muted">
           {aiSource === "server"
-            ? "The server provides the AI key for this deployment, so no key is stored in your session."
-            : "Your AI key is connected for this session. Use it to chat, plan, and create workouts."}
+            ? "Provided by the server. No key needed."
+            : "Using your own key."}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Link
@@ -1095,7 +1078,6 @@ export function SettingsPanel({
           <>
             <SettingsGroup
               title="Profile"
-              description="Make the account yours. Your profile icon saves to your zone2 account when you are signed in."
             >
               <ProfileIconSettings
                 name={athlete?.name}
@@ -1107,18 +1089,17 @@ export function SettingsPanel({
               <SettingsAccountSection account={account} showWelcome={welcome} />
             ) : null}
 
-            <SettingsGroup title="Reset settings">
-              <ResetSettingsControl />
-            </SettingsGroup>
-
             <SettingsGroup title="Sign out">
               <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
                 <p className="max-w-md text-sm leading-relaxed text-muted">
-                  Signing out removes connections and synced local data from
-                  this device.
+                  Clears your data from this device.
                 </p>
                 <SignOutButton size="sm" variant="outline" />
               </div>
+            </SettingsGroup>
+
+            <SettingsGroup title="Reset settings">
+              <ResetSettingsControl />
             </SettingsGroup>
           </>
         );
@@ -1130,13 +1111,16 @@ export function SettingsPanel({
         return (
           <>
             {notices}
+            {CONNECTION_GROUPS.map((group, groupIndex) => (
             <SettingsGroup
-              title="Your connections"
-              headingId="connections-heading"
-              description="Connect a wearable, calendar, or AI provider. Pick a connection to see what it needs. Keys and tokens are encrypted and saved to your account by default, so another device loads them when you sign in. Only keys are saved, never activities or fitness data."
+              key={group.title}
+              title={group.title}
+              headingId={groupIndex === 0 ? "connections-heading" : undefined}
             >
               <ul className="divide-y divide-outline">
-                {CONNECTIONS.map((connection) => {
+                {CONNECTIONS.filter((connection) =>
+                  group.ids.includes(connection.id),
+                ).map((connection) => {
                   const open = openConnection === connection.id;
                   const Icon = connection.icon;
                   return (
@@ -1204,12 +1188,10 @@ export function SettingsPanel({
                 })}
               </ul>
             </SettingsGroup>
+            ))}
 
             {account ? (
-              <SettingsGroup
-                title="Key storage"
-                description="Choose where your connection keys are kept."
-              >
+              <SettingsGroup title="Key storage">
                 <div className="px-5 py-4 sm:px-6">
                   <ConnectionKeySettings
                     storage={keyStorage}
@@ -1222,7 +1204,7 @@ export function SettingsPanel({
             {providers.intervals ? (
               <SettingsGroup
                 title="Add activity"
-                description="Upload a FIT, TCX, GPX, or ZIP file to intervals.icu, or add a manual session. Garmin Connect files work here too."
+                description="Upload a FIT, TCX, GPX, or ZIP file, or add one by hand."
               >
                 <div className="px-5 py-4 sm:px-6">
                   <Link
@@ -1235,7 +1217,7 @@ export function SettingsPanel({
               </SettingsGroup>
             ) : null}
 
-            <SettingsGroup title="More sources">
+            <SettingsGroup title="Coming soon">
               <div className="px-5 py-5 sm:px-6">
                 <ComingSoonSources
                   id="settings-coming-soon"
@@ -1256,13 +1238,12 @@ export function SettingsPanel({
         return (
           <SettingsGroup
             title="Display"
-            description="Units, theme, accent color, and page background. Backgrounds include extra dark-mode tints: Midnight, Forest, Dusk, Ember, Ocean, and Graphite."
           >
             <div className="divide-y divide-outline">
               <SettingRow
                 labelId="units-label"
                 title="Units"
-                description="Distance, pace, elevation, and weight."
+                description="Distance, pace, and weight."
                 control={
                   <div className="flex flex-col items-start gap-1.5 sm:items-end">
                     <SegmentedControl
@@ -1302,8 +1283,8 @@ export function SettingsPanel({
               />
               <SettingRow
                 labelId="accent-label"
-                title="Accent color"
-                description="Buttons, highlights, and focus rings."
+                title="Accent"
+                description="Buttons and highlights."
                 control={
                   <AccentPicker
                     name="accent"
@@ -1315,8 +1296,8 @@ export function SettingsPanel({
               />
               <SettingRow
                 labelId="background-label"
-                title="Background color"
-                description="Tint the page behind cards and charts."
+                title="Background"
+                description="Page tint."
                 control={
                   <BackgroundPicker
                     name="background"
@@ -1334,14 +1315,13 @@ export function SettingsPanel({
         return (
           <>
             <SettingsGroup
-              title="Schedule"
-              description="Week start and the view that opens first."
+              title="Layout"
             >
               <div className="divide-y divide-outline">
                 <SettingRow
                   labelId="week-start-label"
-                  title="First day of week"
-                  description="First column in calendar views."
+                  title="Week starts on"
+                  description="First column of the week."
                   control={
                     <SegmentedControl
                       name="firstDayOfWeek"
@@ -1356,8 +1336,8 @@ export function SettingsPanel({
                 />
                 <SettingRow
                   labelId="calendar-view-label"
-                  title="Default calendar view"
-                  description="The view that opens first."
+                  title="Default view"
+                  description="Opens first."
                   control={
                     <SegmentedControl
                       name="defaultCalendarView"
@@ -1375,13 +1355,12 @@ export function SettingsPanel({
 
             <SettingsGroup
               title="Show on calendar"
-              description="Choose what the calendar shows. These settings apply to week, month, and agenda views."
             >
               <div className="divide-y divide-outline">
                 <SettingRow
                   labelId="calendar-activities-label"
                   title="Completed activities"
-                  description="Finished sessions from intervals.icu and Garmin."
+                  description="Finished sessions."
                   control={
                     <ToggleSwitch
                       labelledBy="calendar-activities-label"
@@ -1395,7 +1374,7 @@ export function SettingsPanel({
                 <SettingRow
                   labelId="calendar-planned-label"
                   title="Planned events"
-                  description="Planned workouts, races, and other events."
+                  description="Workouts, races, and events."
                   control={
                     <ToggleSwitch
                       labelledBy="calendar-planned-label"
@@ -1409,7 +1388,7 @@ export function SettingsPanel({
                 <SettingRow
                   labelId="calendar-notes-label"
                   title="Notes"
-                  description="Calendar notes and reminders."
+                  description="Notes and reminders."
                   control={
                     <ToggleSwitch
                       labelledBy="calendar-notes-label"
@@ -1423,7 +1402,7 @@ export function SettingsPanel({
                 <SettingRow
                   labelId="calendar-metrics-label"
                   title="Daily metrics"
-                  description="Sleep, HRV, resting heart rate, steps, and other daily numbers."
+                  description="Sleep, HRV, resting HR, and steps."
                   control={
                     <ToggleSwitch
                       labelledBy="calendar-metrics-label"
@@ -1437,7 +1416,7 @@ export function SettingsPanel({
                 <SettingRow
                   labelId="calendar-inverted-label"
                   title="Invert calendar"
-                  description="Mirror the calendar so days run right to left, and list the latest days first in Agenda."
+                  description="Days run right to left. Agenda shows newest first."
                   control={
                     <ToggleSwitch
                       labelledBy="calendar-inverted-label"
@@ -1459,14 +1438,13 @@ export function SettingsPanel({
         return (
           <>
             <SettingsGroup
-              title="Progress & achievements"
-              description="Turn consistent training and recovery into XP, badges, quests, and a private athlete profile. Progress saves to your zone2 account when backend sync is on, with a local copy on this device."
+              title="Progress"
             >
               <div className="divide-y divide-outline">
                 <SettingRow
                   labelId="progress-enabled-label"
-                  title="Enable Progress & Achievements"
-                  description="Show Progress in the sidebar and track weekly compliance, XP, badges, and quests. Existing history stays saved when off."
+                  title="Progress & achievements"
+                  description="XP, badges, and quests. History is kept when off."
                   control={
                     <ToggleSwitch
                       labelledBy="progress-enabled-label"
@@ -1479,8 +1457,8 @@ export function SettingsPanel({
                 />
                 <SettingRow
                   labelId="progress-inline-label"
-                  title="Inline calendar badges"
-                  description="Show a small weekly score pill in the calendar toolbar."
+                  title="Weekly score on calendar"
+                  description="A small score in the calendar toolbar."
                   control={
                     <ToggleSwitch
                       labelledBy="progress-inline-label"
@@ -1495,7 +1473,7 @@ export function SettingsPanel({
                 <SettingRow
                   labelId="streak-enabled-label"
                   title="Activity streak"
-                  description="Show the streak card in Progress and the streak number on your profile. Your streak history stays on this device when off."
+                  description="Streak card and number on your profile."
                   control={
                     <ToggleSwitch
                       labelledBy="streak-enabled-label"
@@ -1509,10 +1487,15 @@ export function SettingsPanel({
                 />
               </div>
             </SettingsGroup>
+          </>
+        );
 
+      case "sidebar":
+        return (
+          <>
             <SettingsGroup
-              title="Sidebar navigation"
-              description="Choose which pages appear and their order in the sidebar, mobile menu, and bottom bar. Hidden pages still open from direct links."
+              title="Pages"
+              description="Order and show pages in the sidebar and mobile menu."
             >
               <div className="divide-y divide-outline">
                 {preferences.hiddenNavItems.length > 0 || navOrderCustomized ? (
@@ -1607,12 +1590,11 @@ export function SettingsPanel({
           <>
             <SettingsGroup
               title="Activity visibility"
-              description="Who can see a new activity until you pick a different choice at the top of its page."
             >
               <SettingRow
                 labelId="default-activity-visibility-label"
-                title="Default visibility"
-                description="Just me keeps an activity private. Me and coach shares it with your accepted coaches. Anyone with link adds a public summary link. You can change each activity on its page."
+                title="New activities"
+                description="Who can see them. Change any activity on its page."
                 control={
                   <SegmentedControl<ActivityVisibility>
                     name="defaultActivityVisibility"
@@ -1629,12 +1611,11 @@ export function SettingsPanel({
 
             <SettingsGroup
               title="Offline"
-              description="Keep a read-only calendar and fitness summary on this device when you are offline."
             >
               <SettingRow
                 labelId="offline-snapshot-label"
                 title="Offline snapshot"
-                description="Save a read-only copy of your latest calendar and fitness summary on this device. When you are offline, the app shows this snapshot. It is off by default, and signing out clears it."
+                description="Keep a read-only copy of your calendar and fitness on this device."
                 control={
                   <ToggleSwitch
                     labelledBy="offline-snapshot-label"
@@ -1647,14 +1628,12 @@ export function SettingsPanel({
 
             <SettingsGroup title="Privacy">
               <p className="px-5 py-4 text-sm leading-relaxed text-muted sm:px-6">
-                Progress, Athlete Brain, Automation, settings, and your profile
-                icon save to your zone2 account when backend sync is on.
-                Wearable keys stay on this device.{" "}
+                Settings and progress sync to your account.{" "}
                 <Link
                   href="/privacy"
                   className="font-medium text-on-surface underline decoration-outline-strong underline-offset-4 hover:decoration-primary"
                 >
-                  Privacy note
+                  Privacy policy
                 </Link>
               </p>
             </SettingsGroup>
@@ -1664,14 +1643,11 @@ export function SettingsPanel({
       case "lab":
         return (
           <>
-            <SettingsGroup
-              title="Lab features"
-              description="New functionality that may be half finished and change without notice."
-            >
+            <SettingsGroup title="Experimental tools">
               <SettingRow
                 labelId="lab-features-label"
                 title="Enable Lab features"
-                description="Turn on experimental tools: CSV stream editing on activities, custom zones for any stream, your own activity panels, and route rules that flag commutes and rename activities. These can be unfinished or buggy."
+                description="Early tools. They may change or break."
                 control={
                   <ToggleSwitch
                     labelledBy="lab-features-label"
@@ -1680,27 +1656,22 @@ export function SettingsPanel({
                   />
                 }
               />
-            </SettingsGroup>
-            <SettingsGroup title="What Lab features adds">
-              <ul className="space-y-2 px-5 py-4 text-sm leading-relaxed text-muted sm:px-6">
+              <ul className="space-y-2 border-t border-outline px-5 py-4 text-sm leading-relaxed text-muted sm:px-6">
                 <li>
                   <span className="font-medium text-on-surface">Stream zones.</span>{" "}
-                  Tools → Stream zones, time in custom zones on activity pages,
-                  custom zone targets in the workout builder, and plan session
-                  targets on Planning.
+                  Custom zones for any stream.
                 </li>
                 <li>
                   <span className="font-medium text-on-surface">CSV stream data.</span>{" "}
-                  Upload or edit power, heart rate, and other streams on the
-                  activity Data tab.
+                  Edit activity streams as CSV.
                 </li>
                 <li>
                   <span className="font-medium text-on-surface">Custom activity panels.</span>{" "}
-                  Add your own panels to activity tabs from Customize.
+                  Your own panels on activity pages.
                 </li>
                 <li>
                   <span className="font-medium text-on-surface">Route rules.</span>{" "}
-                  Flag commutes and rename every activity on a repeat route.
+                  Flag and rename repeat routes.
                 </li>
               </ul>
             </SettingsGroup>
@@ -1715,8 +1686,7 @@ export function SettingsPanel({
           <SettingsGroup title="Source code" headingId="source-code-heading">
             <div className="px-5 py-4 sm:flex sm:items-center sm:justify-between sm:gap-6 sm:px-6">
               <p className="max-w-xl text-sm leading-relaxed text-muted">
-                zone2.fyi is open source. Browse the code, report an issue, or
-                run your own copy from GitHub.
+                zone2.fyi is open source.
               </p>
               <a
                 href={SOURCE_CODE_URL}
@@ -1849,10 +1819,7 @@ export function SettingsPanel({
             />
           </a>
           <div className="mt-3 border-t border-outline pt-3">
-            <p className="px-3 text-xs font-medium text-muted">
-              View us on Trustpilot
-            </p>
-            <div className="mt-2">
+            <div>
               <TrustpilotWidget />
             </div>
           </div>
@@ -1886,10 +1853,7 @@ export function SettingsPanel({
               />
             </a>
             <div className="mt-5">
-              <p className="text-xs font-medium text-muted">
-                View us on Trustpilot
-              </p>
-              <div className="mt-2 max-w-sm">
+              <div className="max-w-sm">
                 <TrustpilotWidget />
               </div>
             </div>
