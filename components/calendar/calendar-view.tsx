@@ -17,6 +17,10 @@ import { LoaderCircle, RefreshCw, X } from "lucide-react";
 import { DataError } from "@/components/app/data-error";
 import { ActivityUploadDialog } from "@/components/calendar/activity-upload-dialog";
 import { AgendaView } from "@/components/calendar/agenda-view";
+import {
+  CalendarCardDisplayProvider,
+  type CalendarCardDisplay,
+} from "@/components/calendar/calendar-card-display";
 import { CalendarSearchDialog } from "@/components/calendar/calendar-search-dialog";
 import type { CalendarSources } from "@/components/calendar/calendar-display-menu";
 import { CalendarToolbar } from "@/components/calendar/calendar-toolbar";
@@ -522,6 +526,47 @@ export function CalendarView({
     }
     return map;
   }, [complianceLinks]);
+  // Actual vs planned percentage for the calendar cards: each matched
+  // activity gets its plan's percentage, and each day gets the average of
+  // its finished plans that have a target.
+  const cardDisplay = useMemo<CalendarCardDisplay>(() => {
+    const complianceByActivity = new Map<string, EventCompliance>();
+    const dayTotals = new Map<DateKey, { sum: number; count: number }>();
+    const eventById = new Map(allEvents.map((event) => [event.id, event]));
+    for (const [eventId, link] of complianceLinks) {
+      for (const activity of link.activities) {
+        if (!complianceByActivity.has(activity.id)) {
+          complianceByActivity.set(activity.id, link.compliance);
+        }
+      }
+      const { percent, state } = link.compliance;
+      if (percent === null || state === "upcoming") continue;
+      const event = eventById.get(eventId);
+      const day = event ? getEventStartKey(event) : null;
+      if (!day) continue;
+      const total = dayTotals.get(day) ?? { sum: 0, count: 0 };
+      total.sum += percent;
+      total.count += 1;
+      dayTotals.set(day, total);
+    }
+    const complianceByDate = new Map<DateKey, number>();
+    for (const [day, total] of dayTotals) {
+      complianceByDate.set(day, Math.round(total.sum / total.count));
+    }
+    return {
+      largeDayCards: preferences.calendarLargeDayCards,
+      largeActivityCards: preferences.calendarLargeActivityCards,
+      showCompliancePercent: preferences.calendarShowCompliancePercent,
+      complianceByActivity,
+      complianceByDate,
+    };
+  }, [
+    allEvents,
+    complianceLinks,
+    preferences.calendarLargeActivityCards,
+    preferences.calendarLargeDayCards,
+    preferences.calendarShowCompliancePercent,
+  ]);
   const manualLinkByEvent = useMemo(() => {
     const byId = new Map(activities.map((activity) => [activity.id, activity]));
     const map = new Map<string, ActivitySummary>();
@@ -1194,7 +1239,8 @@ export function CalendarView({
                     }
                     className="calendar-period-enter flex min-h-0 flex-1 flex-col"
                   >
-                    {view === "week" ? (
+                    <CalendarCardDisplayProvider value={cardDisplay}>
+                      {view === "week" ? (
                       <WeekView
                         anchorKey={anchorKey}
                         todayKey={todayKey}
@@ -1245,7 +1291,8 @@ export function CalendarView({
                         hasSportFilters={hasSportFilters}
                         inverted={inverted}
                       />
-                    )}
+                      )}
+                    </CalendarCardDisplayProvider>
                   </div>
                 </div>
                 <DragOverlay dropAnimation={null}>

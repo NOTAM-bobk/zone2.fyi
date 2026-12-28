@@ -1,4 +1,8 @@
 import {
+  parseActivityStatEdits,
+  type ActivityStatEdits,
+} from "@/lib/activity-stat-edits";
+import {
   DISPLAY_NAME_MAX,
   normalizePublicId,
   PUBLIC_ID_PATTERN,
@@ -1002,6 +1006,72 @@ export async function getActivityMeta(
     carbsUsedGrams,
     carbsIngestedGrams,
   };
+}
+
+/**
+ * Save hand-edited stats for one activity, replacing earlier edits. An empty
+ * object clears them so the provider values show again.
+ */
+export async function saveActivityStatEdits(input: {
+  accountId: string;
+  activityId: string;
+  edits: ActivityStatEdits;
+}): Promise<void> {
+  const edits = parseActivityStatEdits(input.edits);
+  await rest<null>("mytempo_activity_notes", {
+    method: "POST",
+    query: { on_conflict: "account_id,activity_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: {
+      account_id: input.accountId,
+      activity_id: input.activityId,
+      stat_edits: edits,
+      updated_at: new Date().toISOString(),
+    },
+  });
+}
+
+/** Hand-edited stats for one activity, or null when there are none. */
+export async function getActivityStatEdits(
+  accountId: string,
+  activityId: string,
+): Promise<ActivityStatEdits | null> {
+  const rows = await rest<{ stat_edits?: unknown }[]>("mytempo_activity_notes", {
+    query: {
+      select: "stat_edits",
+      account_id: `eq.${accountId}`,
+      activity_id: `eq.${activityId}`,
+      limit: "1",
+    },
+  });
+  return parseActivityStatEdits(Array.isArray(rows) ? rows[0]?.stat_edits : null);
+}
+
+/**
+ * Every activity with hand-edited stats on this account, keyed by activity id.
+ * Few activities have edits, so one small read covers a whole list.
+ */
+export async function listActivityStatEdits(
+  accountId: string,
+): Promise<Map<string, ActivityStatEdits>> {
+  const rows = await rest<{ activity_id?: unknown; stat_edits?: unknown }[]>(
+    "mytempo_activity_notes",
+    {
+      query: {
+        select: "activity_id,stat_edits",
+        account_id: `eq.${accountId}`,
+        stat_edits: "not.is.null",
+        limit: "1000",
+      },
+    },
+  );
+  const out = new Map<string, ActivityStatEdits>();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const id = asString(row.activity_id, 80);
+    const edits = parseActivityStatEdits(row.stat_edits);
+    if (id && edits) out.set(id, edits);
+  }
+  return out;
 }
 
 /* -------------------------------------------------------------------------- */

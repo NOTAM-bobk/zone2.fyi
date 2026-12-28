@@ -1420,6 +1420,48 @@ export function SettingsPanel({
                   }
                 />
                 <SettingRow
+                  labelId="calendar-large-days-label"
+                  title="Larger day cards"
+                  description="Taller days that fit more sessions."
+                  control={
+                    <ToggleSwitch
+                      labelledBy="calendar-large-days-label"
+                      checked={preferences.calendarLargeDayCards}
+                      onChange={(value) =>
+                        setPreference({ calendarLargeDayCards: value })
+                      }
+                    />
+                  }
+                />
+                <SettingRow
+                  labelId="calendar-large-activities-label"
+                  title="Larger activity cards"
+                  description="Bigger cards with more stats."
+                  control={
+                    <ToggleSwitch
+                      labelledBy="calendar-large-activities-label"
+                      checked={preferences.calendarLargeActivityCards}
+                      onChange={(value) =>
+                        setPreference({ calendarLargeActivityCards: value })
+                      }
+                    />
+                  }
+                />
+                <SettingRow
+                  labelId="calendar-compliance-label"
+                  title="Actual vs planned"
+                  description="Percentage of the plan you did."
+                  control={
+                    <ToggleSwitch
+                      labelledBy="calendar-compliance-label"
+                      checked={preferences.calendarShowCompliancePercent}
+                      onChange={(value) =>
+                        setPreference({ calendarShowCompliancePercent: value })
+                      }
+                    />
+                  }
+                />
+                <SettingRow
                   labelId="calendar-inverted-label"
                   title="Invert calendar"
                   description="Days run right to left. Agenda shows newest first."

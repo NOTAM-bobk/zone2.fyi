@@ -51,7 +51,21 @@ function bounded(
   return Math.min(Math.max(0, value), max);
 }
 
-function toShareItem(activity: ActivitySummary): CoachActivityShareItem | null {
+/** Coach summary for one activity, or null when it has no usable date. */
+export function toShareItem(
+  activity: Pick<
+    ActivitySummary,
+    | "id"
+    | "name"
+    | "type"
+    | "startDateLocal"
+    | "startDate"
+    | "distanceMeters"
+    | "movingTimeSeconds"
+    | "averageHeartRate"
+    | "trainingLoad"
+  >,
+): CoachActivityShareItem | null {
   const startDateLocal = (
     activity.startDateLocal ??
     activity.startDate ??

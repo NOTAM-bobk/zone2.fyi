@@ -78,6 +78,12 @@ export const preferencesSchema = z.object({
     .nullable()
     .default(null),
   calendarInverted: z.boolean().default(false),
+  /** Taller month day cells that fit more sessions. */
+  calendarLargeDayCards: z.boolean().default(false),
+  /** Bigger activity cards with more stats. */
+  calendarLargeActivityCards: z.boolean().default(false),
+  /** Actual vs planned percentage on matched activities and days. */
+  calendarShowCompliancePercent: z.boolean().default(false),
   offlineSnapshot: z.boolean().default(false),
   /** Lab features that may be half finished. Off by default. */
   betaFeatures: z.boolean().default(false),
@@ -203,6 +209,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   calendarShowGoogleCalendar: true,
   googleCalendarOverlayIds: null,
   calendarInverted: false,
+  calendarLargeDayCards: false,
+  calendarLargeActivityCards: false,
+  calendarShowCompliancePercent: false,
   offlineSnapshot: false,
   betaFeatures: false,
   progressEnabled: false,
