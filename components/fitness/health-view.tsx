@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   ArrowRight,
   HeartPulse,
@@ -9,17 +9,26 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { EmptyPanel } from "@/components/fitness/empty-panel";
+import {
+  HealthContributionsChart,
+  HealthSignalTrendChart,
+} from "@/components/fitness/health-charts";
 import { HealthHistoryChart } from "@/components/fitness/health-history-chart";
 import { HealthShape } from "@/components/fitness/health-shape";
 import { AnimatedValue } from "@/components/ui/animated-value";
 import { Reveal } from "@/components/ui/reveal";
+import { StatHelp } from "@/components/ui/stat-help";
 import type { DateRange } from "@/lib/calendar";
 import { formatDayShort } from "@/lib/calendar-format";
 import { dateKeyToUtcMs, MIN_DATE_KEY, type DateKey } from "@/lib/date-keys";
 import {
   buildHealthAssessment,
+  buildHealthContributions,
   buildHealthHistory,
+  HEALTH_GRADE_BANDS,
+  type HealthContribution,
   type HealthDimension,
+  type HealthDimensionId,
   type HealthGrade,
   type HealthHistory,
   type HealthReasonTone,
@@ -45,6 +54,23 @@ const CHANGE_TONE: Record<"up" | "down" | "flat", string> = {
   down: "bg-error-container text-on-error-container",
   flat: "bg-surface-container text-muted",
 };
+
+/** Plain-language help for how each health signal is scored. */
+const SIGNAL_HELP: Record<HealthDimensionId, string> = {
+  sleep:
+    "Sleep scores 7.5 to 9.5 hours as full marks, then blends in sleep quality when your wearable records a sleep score.",
+  hrv: "HRV is compared with your own 4-week baseline. A value above baseline raises the score.",
+  restingHeartRate:
+    "Resting heart rate is compared with your own 4-week baseline. A lower value than usual raises the score.",
+  activity: "Steps score higher as your daily movement rises, up to 10,000 a day.",
+  recovery:
+    "Recovery uses your readiness score. When readiness is not synced, it estimates recovery from HRV and resting heart rate.",
+  load: "Load compares your 7-day training load with your 6-week fitness base. 0.8 to 1.3× is on target.",
+};
+
+function gradeBandRange(min: number, max: number): string {
+  return max >= 100 ? `${min}–100` : `${min}–${max - 1}`;
+}
 
 function GradeChip({ grade }: { grade: HealthGrade }) {
   return (
@@ -120,7 +146,13 @@ function summarizeHealthHistory(history: HealthHistory): string {
   return parts.join(" ");
 }
 
-function SignalTile({ item }: { item: HealthDimension }) {
+function SignalTile({
+  item,
+  contribution,
+}: {
+  item: HealthDimension;
+  contribution?: HealthContribution;
+}) {
   const score = item.score;
   return (
     <div className="min-w-0 rounded-xl border border-outline bg-surface-muted/40 p-3.5">
@@ -158,6 +190,15 @@ function SignalTile({ item }: { item: HealthDimension }) {
         <p className="mt-0.5 truncate text-[0.68rem] text-muted">
           {item.detail}
         </p>
+        {contribution ? (
+          <p className="tnum mt-1.5 truncate text-[0.68rem] text-muted">
+            Adds{" "}
+            <span className="font-semibold text-on-surface">
+              {contribution.points.toFixed(1)} pts
+            </span>{" "}
+            · {Math.round(contribution.weightShare)}% weight
+          </p>
+        ) : null}
       </dd>
     </div>
   );
@@ -177,6 +218,9 @@ export function HealthSection({
   today: DateKey;
   range: DateRange;
 }) {
+  const [selectedSignal, setSelectedSignal] = useState<HealthDimensionId | null>(
+    null,
+  );
   const health = useMemo(
     () => buildHealthAssessment(wellness, today),
     [today, wellness],
@@ -184,6 +228,14 @@ export function HealthSection({
   const history = useMemo(
     () => buildHealthHistory(wellness, range, today),
     [range, today, wellness],
+  );
+  const contributions = useMemo(
+    () => (health ? buildHealthContributions(health) : []),
+    [health],
+  );
+  const contributionById = useMemo(
+    () => new Map(contributions.map((item) => [item.id, item])),
+    [contributions],
   );
 
   if (!health) {
@@ -207,6 +259,33 @@ export function HealthSection({
   const visibleGradeChanges = history.gradeChanges.slice(-4);
   const earlierGradeChanges = Math.max(0, history.gradeChanges.length - 4);
   const historyEnd = range.to < today ? range.to : today;
+
+  const availableSignals = health.dimensions.filter(
+    (item) => item.score !== null,
+  );
+  const activeSignalId: HealthDimensionId =
+    selectedSignal &&
+    availableSignals.some((item) => item.id === selectedSignal)
+      ? selectedSignal
+      : (availableSignals[0]?.id ?? "sleep");
+  const activeSignal =
+    health.dimensions.find((item) => item.id === activeSignalId) ?? null;
+  let signalMin: number | null = null;
+  let signalMax: number | null = null;
+  let signalSum = 0;
+  let signalCount = 0;
+  let signalLatest: number | null = null;
+  for (const point of history.points) {
+    const value = point.signals[activeSignalId];
+    if (value === null) continue;
+    signalLatest = value;
+    signalSum += value;
+    signalCount += 1;
+    if (signalMin === null || value < signalMin) signalMin = value;
+    if (signalMax === null || value > signalMax) signalMax = value;
+  }
+  const signalAverage =
+    signalCount > 0 ? Math.round(signalSum / signalCount) : null;
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -273,6 +352,39 @@ export function HealthSection({
                 Missing signals stay out of the score instead of counting as
                 zero.
               </p>
+
+              <div className="mt-4">
+                <h3 className="text-xs font-semibold text-on-surface">
+                  Grade scale
+                </h3>
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {HEALTH_GRADE_BANDS.map((band) => {
+                    const current = band.letter === grade.letter;
+                    return (
+                      <li
+                        key={band.letter}
+                        className={cn(
+                          "tnum inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[0.68rem] leading-none",
+                          current
+                            ? GRADE_TONE[band.tone]
+                            : "bg-surface-muted/60 text-muted",
+                        )}
+                      >
+                        <span className="font-semibold">{band.letter}</span>
+                        <span className={current ? undefined : "font-medium"}>
+                          {band.label}
+                        </span>
+                        <span className="opacity-75">
+                          {gradeBandRange(band.min, band.max)}
+                        </span>
+                        {current ? (
+                          <span className="sr-only">(current grade)</span>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
 
               <div className="mt-5">
                 <h3 className="text-xs font-semibold text-on-surface">
@@ -436,6 +548,125 @@ export function HealthSection({
 
       <Reveal>
         <section
+          aria-labelledby="health-signal-trend-heading"
+          className="rounded-2xl surface-3d p-4 shadow-panel transition-[border-color] duration-200 hover:border-outline-strong sm:p-6"
+        >
+          <div className="min-w-0">
+            <h2
+              id="health-signal-trend-heading"
+              className="display-title flex items-center gap-2 text-[1.2rem] text-on-surface"
+            >
+              Signal trends
+              <StatHelp label="Signal trends">
+                Each signal gets a 0–100 score every day from the same seven
+                day window and weights as your health score. The background
+                bands match the grade scale, so a line in the green band is
+                strong.
+              </StatHelp>
+            </h2>
+            <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted">
+              Pick a signal to see how its score moved across this range. The
+              background bands match the grade scale.
+            </p>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Health signal"
+            className="mt-4 flex flex-wrap items-center gap-1.5"
+          >
+            {availableSignals.map((item) => {
+              const active = item.id === activeSignalId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelectedSignal(item.id)}
+                  className={cn(
+                    "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-[background-color,border-color,color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    active
+                      ? "border-transparent bg-on-surface text-surface"
+                      : "border-outline bg-surface-muted/40 text-muted hover:border-outline-strong hover:text-on-surface",
+                  )}
+                >
+                  {item.label}
+                  <span className="tnum text-[0.68rem] opacity-80">
+                    {item.score}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {activeSignal ? (
+            <div className="mt-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+              <p className="max-w-2xl text-xs leading-relaxed text-muted">
+                {SIGNAL_HELP[activeSignal.id]}
+              </p>
+              <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted">
+                <div>
+                  <dt className="inline">Latest </dt>
+                  <dd className="tnum inline font-semibold text-on-surface">
+                    {signalLatest ?? "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="inline">Average </dt>
+                  <dd className="tnum inline font-semibold text-on-surface">
+                    {signalAverage ?? "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="inline">Range </dt>
+                  <dd className="tnum inline font-semibold text-on-surface">
+                    {signalMin !== null && signalMax !== null
+                      ? `${signalMin}–${signalMax}`
+                      : "—"}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          ) : null}
+
+          {history.first &&
+          history.last &&
+          history.first.date !== history.last.date ? (
+            <div className="mt-2">
+              <HealthSignalTrendChart
+                history={history}
+                signalId={activeSignalId}
+                signalLabel={activeSignal?.label ?? "Signal"}
+                rangeStartMs={
+                  range.from === MIN_DATE_KEY
+                    ? history.first.timeMs
+                    : dateKeyToUtcMs(range.from)
+                }
+                rangeEndMs={dateKeyToUtcMs(historyEnd)}
+              />
+              <p className="sr-only">
+                {activeSignal?.label ?? "Signal"} score trend from{" "}
+                {formatDayShort(history.first.date, true)} to{" "}
+                {formatDayShort(history.last.date, true)}. Latest{" "}
+                {signalLatest ?? "no reading"}, average{" "}
+                {signalAverage ?? "not available"}, range{" "}
+                {signalMin !== null && signalMax !== null
+                  ? `${signalMin} to ${signalMax}`
+                  : "not available"}
+                .
+              </p>
+            </div>
+          ) : (
+            <p className="mt-4 rounded-xl border border-dashed border-outline bg-surface-muted/40 px-4 py-3 text-xs leading-relaxed text-muted">
+              One scored day in this range. Choose a longer range to see how
+              this signal moves.
+            </p>
+          )}
+        </section>
+      </Reveal>
+
+      <Reveal>
+        <section
           aria-labelledby="health-signals-heading"
           className="rounded-2xl surface-3d p-4 shadow-panel sm:p-6"
         >
@@ -454,9 +685,42 @@ export function HealthSection({
           </div>
           <dl className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {dimensions.map((item) => (
-              <SignalTile key={item.id} item={item} />
+              <SignalTile
+                key={item.id}
+                item={item}
+                contribution={contributionById.get(item.id)}
+              />
             ))}
           </dl>
+          {contributions.length > 0 ? (
+            <div className="mt-4 rounded-xl border border-outline bg-surface-muted/30 p-3.5 sm:p-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold text-on-surface">
+                  Points from each signal
+                  <StatHelp label="Points from each signal">
+                    Each signal&apos;s 0–100 score is multiplied by its weight,
+                    then scaled so the signals with data share 100 points. The
+                    light track is the most that signal can add at a score of
+                    100.
+                  </StatHelp>
+                </h3>
+                <p className="text-[0.68rem] text-muted">
+                  Signals with data share 100 points by weight.
+                </p>
+              </div>
+              <div className="mt-2">
+                <HealthContributionsChart contributions={contributions} />
+                <p className="sr-only">
+                  {contributions
+                    .map(
+                      (item) =>
+                        `${item.label} adds ${item.points.toFixed(1)} of ${item.maxPoints.toFixed(1)} points from a signal score of ${item.score}.`,
+                    )
+                    .join(" ")}
+                </p>
+              </div>
+            </div>
+          ) : null}
           {missing.length > 0 ? (
             <div className="mt-4 rounded-xl border border-dashed border-outline-strong px-3.5 py-3">
               <p className="text-xs font-medium text-on-surface">

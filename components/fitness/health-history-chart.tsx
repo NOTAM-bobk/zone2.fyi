@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import {
   CartesianGrid,
   Line,
@@ -77,6 +78,8 @@ export function HealthHistoryChart({
   rangeStartMs: number;
   rangeEndMs: number;
 }) {
+  const reduceMotion = useReducedMotion();
+  const animationActive = !reduceMotion;
   const points = history.points;
   if (points.length === 0) return null;
 
@@ -159,7 +162,9 @@ export function HealthHistoryChart({
                   : false
               }
               activeDot={{ r: 3.5, strokeWidth: 0 }}
-              isAnimationActive={false}
+              isAnimationActive={animationActive}
+              animationDuration={450}
+              animationEasing="ease-out"
             />
           </LineChart>
         </ResponsiveContainer>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import {
   CartesianGrid,
   Line,
@@ -80,6 +81,8 @@ export function WellnessTrendChart({
   rangeEndMs: number;
   unitSystem: UnitSystem;
 }) {
+  const reduceMotion = useReducedMotion();
+  const animationActive = !reduceMotion;
   const definition = getWellnessMetric(series.id);
   const multiYear = rangeEndMs - rangeStartMs > 366 * 86_400_000;
   const valueCount = series.points.reduce(
@@ -157,7 +160,9 @@ export function WellnessTrendChart({
             }
             activeDot={{ r: 3, strokeWidth: 0 }}
             connectNulls={false}
-            isAnimationActive={false}
+            isAnimationActive={animationActive}
+            animationDuration={450}
+            animationEasing="ease-out"
           />
           <Line
             type="monotone"
@@ -168,7 +173,9 @@ export function WellnessTrendChart({
             dot={false}
             activeDot={{ r: 3.5, strokeWidth: 0 }}
             connectNulls
-            isAnimationActive={false}
+            isAnimationActive={animationActive}
+            animationDuration={450}
+            animationEasing="ease-out"
           />
         </LineChart>
       </ResponsiveContainer>

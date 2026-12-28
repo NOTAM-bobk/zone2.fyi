@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import {
   Bar,
   CartesianGrid,
@@ -78,6 +79,8 @@ export function SportProgressionChart({
   progression: SportProgression;
   unitSystem: UnitSystem;
 }) {
+  const reduceMotion = useReducedMotion();
+  const animationActive = !reduceMotion;
   const volumeLabel =
     progression.volumeKind === "distance" ? "Distance" : "Time";
   const tickFormatter = (value: string) =>
@@ -153,7 +156,9 @@ export function SportProgressionChart({
             fill={SPORT_COLOR_VAR[progression.group]}
             fillOpacity={0.75}
             maxBarSize={28}
-            isAnimationActive={false}
+            isAnimationActive={animationActive}
+            animationDuration={450}
+            animationEasing="ease-out"
           />
           {progression.metric ? (
             <Line
@@ -170,7 +175,9 @@ export function SportProgressionChart({
               }
               activeDot={{ r: 3.5, strokeWidth: 0 }}
               connectNulls
-              isAnimationActive={false}
+              isAnimationActive={animationActive}
+              animationDuration={450}
+              animationEasing="ease-out"
             />
           ) : null}
         </ComposedChart>

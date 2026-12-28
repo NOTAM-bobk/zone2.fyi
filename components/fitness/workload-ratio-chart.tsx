@@ -1,5 +1,6 @@
 "use client";
 
+import { useReducedMotion } from "motion/react";
 import {
   CartesianGrid,
   Line,
@@ -71,6 +72,8 @@ export function WorkloadRatioChart({
 }: {
   points: readonly WorkloadRatioPoint[];
 }) {
+  const reduceMotion = useReducedMotion();
+  const animationActive = !reduceMotion;
   const first = points[0];
   const last = points[points.length - 1];
   if (!first || !last) return null;
@@ -174,7 +177,9 @@ export function WorkloadRatioChart({
             }
             activeDot={{ r: 3.5, strokeWidth: 0 }}
             connectNulls
-            isAnimationActive={false}
+            isAnimationActive={animationActive}
+            animationDuration={450}
+            animationEasing="ease-out"
           />
         </LineChart>
       </ResponsiveContainer>

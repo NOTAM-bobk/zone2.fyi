@@ -199,7 +199,11 @@ export function PatternTool({
               <div className="mb-3">
                 <BoxPlotLegend />
               </div>
-              <PatternBoxPlot groups={groups} metricId={metricId} />
+              <PatternBoxPlot
+                groups={groups}
+                metricId={metricId}
+                unitSystem={unitSystem}
+              />
             </>
           ) : (
             <p className="rounded-xl border border-dashed border-outline px-4 py-5 text-sm text-muted">

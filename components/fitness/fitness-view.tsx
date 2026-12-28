@@ -17,6 +17,7 @@ import {
   type FitnessTabId,
 } from "@/components/fitness/fitness-tabs";
 import { HealthSection } from "@/components/fitness/health-view";
+import { IntensityMixCard } from "@/components/fitness/intensity-mix";
 import { LifetimeTotals } from "@/components/fitness/lifetime-totals";
 import { PersonalRecordsSection } from "@/components/fitness/personal-records";
 import { PmcChart } from "@/components/fitness/pmc-chart";
@@ -69,6 +70,7 @@ import {
   buildPmcProjection,
   buildPmcSeries,
   buildVolumeSeries,
+  buildVolumeTrend,
   buildWeeklyLoadProgress,
   buildWeeklyLoadTargets,
   buildWorkloadRatioSeries,
@@ -606,6 +608,10 @@ export function FitnessView({
       volumeGranularity,
       volumeMetric,
     ],
+  );
+  const volumeTrend = useMemo(
+    () => (volumeSeries ? buildVolumeTrend(volumeSeries) : null),
+    [volumeSeries],
   );
   const zoneSets = useMemo(
     () =>
@@ -1433,6 +1439,20 @@ export function FitnessView({
                   </span>
                 </li>
               ))}
+              {volumeTrend &&
+              volumeSeries.buckets.length >= volumeTrend.rollingWindow ? (
+                <li className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-0.5 w-4 rounded-full bg-[var(--chart-tsb)]"
+                  />
+                  <span className="font-medium text-on-surface">
+                    {volumeTrend.rollingWindow}-
+                    {volumeSeries.granularity === "week" ? "week" : "month"}{" "}
+                    average
+                  </span>
+                </li>
+              ) : null}
               {showLoadTargetLine ? (
                 <li className="inline-flex items-center gap-1.5">
                   <span
@@ -1453,6 +1473,46 @@ export function FitnessView({
             {volumeSeries.autoMonthly ? (
               <p className="mt-2 text-xs leading-relaxed text-muted">
                 Monthly totals are used for ranges over three years.
+              </p>
+            ) : null}
+            {volumeTrend && volumeTrend.best ? (
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                Average{" "}
+                <span className="tnum font-medium text-on-surface">
+                  {formatVolumeValue(
+                    volumeMetric,
+                    volumeTrend.average,
+                    unitSystem,
+                  )}
+                </span>{" "}
+                per{" "}
+                {volumeSeries.granularity === "week" ? "week" : "month"} ·{" "}
+                Peak{" "}
+                <span className="tnum font-medium text-on-surface">
+                  {formatVolumeValue(
+                    volumeMetric,
+                    volumeTrend.best.total,
+                    unitSystem,
+                  )}
+                </span>{" "}
+                ({volumeTrend.best.label})
+                {volumeTrend.recentAverage !== null &&
+                volumeTrend.changePct !== null ? (
+                  <>
+                    {" "}
+                    · Last {volumeTrend.rollingWindow}{" "}
+                    {volumeSeries.granularity === "week"
+                      ? "weeks"
+                      : "months"}{" "}
+                    {formatVolumeValue(
+                      volumeMetric,
+                      volumeTrend.recentAverage,
+                      unitSystem,
+                    )}{" "}
+                    ({formatSigned(volumeTrend.changePct, 0)}% vs the previous{" "}
+                    {volumeTrend.rollingWindow})
+                  </>
+                ) : null}
               </p>
             ) : null}
             <p className="sr-only">
@@ -1517,6 +1577,8 @@ export function FitnessView({
       </section>
       </Reveal>
 
+              {hasZones ? <IntensityMixCard zoneSets={zoneSets} /> : null}
+
               <PersonalRecordsSection
                 sports={personalRecords}
                 unitSystem={unitSystem}
@@ -1531,6 +1593,7 @@ export function FitnessView({
               {hasWellnessSeries ? (
                 <WellnessSection
                   series={wellnessSeries}
+                  wellness={wellnessQuery.data ?? []}
                   range={range}
                   unitSystem={unitSystem}
                 />

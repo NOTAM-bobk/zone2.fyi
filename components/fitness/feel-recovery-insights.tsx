@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { useReducedMotion } from "motion/react";
 import {
   CartesianGrid,
   Line,
@@ -121,6 +122,8 @@ const RECOVERY_CHART_HEIGHT = 92;
 
 /** Chart and summary tiles for 7-day RPE, feel, and intensity factor. */
 export function FeelLoadContent({ series }: { series: FeelLoadSeries }) {
+  const reduceMotion = useReducedMotion();
+  const animationActive = !reduceMotion;
   if (series.points.length === 0 || !series.summary) {
     return (
       <p className="rounded-xl border border-dashed border-outline bg-surface-muted/40 px-4 py-3 text-sm leading-relaxed text-muted">
@@ -229,7 +232,9 @@ export function FeelLoadContent({ series }: { series: FeelLoadSeries }) {
               strokeWidth={2}
               dot={false}
               connectNulls
-              isAnimationActive={false}
+              isAnimationActive={animationActive}
+              animationDuration={450}
+              animationEasing="ease-out"
             />
             <Line
               type="monotone"
@@ -239,7 +244,9 @@ export function FeelLoadContent({ series }: { series: FeelLoadSeries }) {
               strokeWidth={2}
               dot={false}
               connectNulls
-              isAnimationActive={false}
+              isAnimationActive={animationActive}
+              animationDuration={450}
+              animationEasing="ease-out"
             />
             <Line
               type="monotone"
@@ -249,7 +256,9 @@ export function FeelLoadContent({ series }: { series: FeelLoadSeries }) {
               strokeWidth={2}
               dot={false}
               connectNulls
-              isAnimationActive={false}
+              isAnimationActive={animationActive}
+              animationDuration={450}
+              animationEasing="ease-out"
             />
           </LineChart>
         </ResponsiveContainer>
@@ -265,6 +274,8 @@ export function FeelLoadContent({ series }: { series: FeelLoadSeries }) {
 
 /** Tiles and mini charts for 7-day HRV, resting heart rate, and sleep. */
 export function RecoveryContent({ series }: { series: RecoverySeries }) {
+  const reduceMotion = useReducedMotion();
+  const animationActive = !reduceMotion;
   if (!series.hasData || !series.summary) {
     return (
       <p className="rounded-xl border border-dashed border-outline bg-surface-muted/40 px-4 py-3 text-sm leading-relaxed text-muted">
@@ -377,7 +388,9 @@ export function RecoveryContent({ series }: { series: RecoverySeries }) {
                     strokeWidth={2}
                     dot={false}
                     connectNulls
-                    isAnimationActive={false}
+                    isAnimationActive={animationActive}
+                    animationDuration={450}
+                    animationEasing="ease-out"
                   />
                 </LineChart>
               </ResponsiveContainer>

@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, type PointerEvent } from "react";
 import { LineChart } from "lucide-react";
+import { ChartTooltipCard } from "@/components/fitness/chart-tooltip";
 import type { ActivityDetail, ActivityStreams } from "@/lib/intervals/types";
 import {
   CUSTOM_PANEL_FIELDS,
@@ -16,6 +17,7 @@ import { getSportGroup } from "@/lib/sports";
 import {
   formatDistance,
   formatDuration,
+  formatDurationShort,
   formatElevation,
   formatPace,
   formatSpeed,
@@ -235,6 +237,7 @@ function StreamPanelBody({
   unitSystem: UnitSystem;
 }) {
   const stream = panel.stream;
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const outcome = useMemo(() => {
     if (!streams || !stream) return null;
     const raw = streamSeries(streams, stream);
@@ -243,7 +246,7 @@ function StreamPanelBody({
     const low = extreme(raw, "min");
     const thin = downsampleSeries(raw, 120);
     const path = buildSparklinePath(thin, SPARK_WIDTH, SPARK_HEIGHT);
-    return { avg, peak, low, path };
+    return { avg, peak, low, path, thin, rawCount: raw.length };
   }, [streams, stream]);
 
   if (!stream || !streams || !outcome) {
@@ -273,10 +276,33 @@ function StreamPanelBody({
       : []),
   ];
 
+  const thinCount = outcome.thin.length;
+  const hoverValue =
+    hoverIndex !== null && hoverIndex >= 0 && hoverIndex < thinCount
+      ? (outcome.thin[hoverIndex] ?? null)
+      : null;
+  const hoverTime = (() => {
+    if (hoverIndex === null || !streams || thinCount === 0) return null;
+    const rawIndex =
+      outcome.rawCount <= thinCount
+        ? hoverIndex
+        : Math.round((hoverIndex / Math.max(1, thinCount - 1)) * (outcome.rawCount - 1));
+    const time = streams.time?.[rawIndex] ?? null;
+    return typeof time === "number" && Number.isFinite(time) ? time : null;
+  })();
+
+  function handleSparklineMove(event: PointerEvent<HTMLDivElement>) {
+    if (!outcome || thinCount === 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    setHoverIndex(Math.round(ratio * (thinCount - 1)));
+  }
+
   return (
     <div className="mt-4">
       {outcome.path ? (
-        <div className="rounded-xl border border-outline bg-surface-muted/30 p-4">
+        <div className="relative rounded-xl border border-outline bg-surface-muted/30 p-4">
           <svg
             viewBox={`0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`}
             role="img"
@@ -294,6 +320,43 @@ function StreamPanelBody({
               vectorEffect="non-scaling-stroke"
             />
           </svg>
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 cursor-crosshair"
+            onPointerMove={handleSparklineMove}
+            onPointerDown={handleSparklineMove}
+            onPointerLeave={() => setHoverIndex(null)}
+          />
+          {hoverIndex !== null && hoverValue !== null ? (
+            <div
+              className="pointer-events-none absolute top-1 z-20 -translate-x-1/2"
+              style={{
+                left: `${Math.min(76, Math.max(24, (hoverIndex / Math.max(1, thinCount - 1)) * 100))}%`,
+              }}
+            >
+              <ChartTooltipCard
+                title={
+                  hoverTime !== null
+                    ? `At ${formatDurationShort(hoverTime)}`
+                    : panel.title
+                }
+                subtitle={panel.title}
+                items={[
+                  {
+                    key: "value",
+                    label: "Value",
+                    value: streamValueLabel(
+                      stream,
+                      hoverValue,
+                      detail,
+                      unitSystem,
+                    ),
+                    color: "var(--primary)",
+                  },
+                ]}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
       <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-3">
