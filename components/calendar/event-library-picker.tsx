@@ -6,12 +6,12 @@ import { Clock, Library, Search, X } from "lucide-react";
 import { useWorkoutLibrary } from "@/hooks/use-workout-library";
 import { formatDayShort } from "@/lib/calendar-format";
 import {
-  buildGarminWorkoutPlan,
   describeWorkoutPlan,
   getWorkoutSportLabel,
 } from "@/lib/garmin-mcp/workout-spec";
 import type { UnitSystem } from "@/lib/units";
 import {
+  buildStoredWorkoutPlan,
   estimateWorkoutLibraryMinutes,
   libraryEntrySavedDay,
   type WorkoutLibraryEntry,
@@ -27,7 +27,7 @@ function entrySummary(
   minutes: number | null;
 } {
   const sport = getWorkoutSportLabel(entry.form.sport);
-  const built = buildGarminWorkoutPlan(entry.form, unitSystem);
+  const built = buildStoredWorkoutPlan(entry.form, unitSystem);
   if (!built.ok) {
     return { valid: false, sport, lines: [], minutes: null };
   }

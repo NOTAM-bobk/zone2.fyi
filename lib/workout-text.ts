@@ -533,9 +533,13 @@ export function workoutPlanToForm(
   const unsupported = (message = UNSUPPORTED_TEXT_WORKOUT) =>
     ({ ok: false, message }) as const;
 
+  // The returned form is the classic shape, so it never carries saved
+  // timeline steps from the base form.
+  const baseForm: WorkoutFormValues = { ...base };
+  delete baseForm.planSteps;
   const form: WorkoutFormValues = {
     ...defaultWorkoutForm(),
-    ...base,
+    ...baseForm,
     name: plan.name,
     sport: plan.sport,
     scheduleDate: plan.scheduleDate ?? "",

@@ -1,12 +1,12 @@
-import {
-  buildGarminWorkoutPlan,
-  type GarminWorkoutSport,
-} from "@/lib/garmin-mcp/workout-spec";
+import type { GarminWorkoutSport } from "@/lib/garmin-mcp/workout-spec";
 import {
   buildStructuredWorkoutDescription,
   summarizeWorkoutPlan,
 } from "@/lib/workout-planning";
-import type { WorkoutLibraryEntry } from "@/lib/workout-library";
+import {
+  buildStoredWorkoutPlan,
+  type WorkoutLibraryEntry,
+} from "@/lib/workout-library";
 import {
   metersToDisplayDistance,
   type UnitSystem,
@@ -41,7 +41,7 @@ export function workoutEntryToActivitySeed(
   entry: WorkoutLibraryEntry,
   unitSystem: UnitSystem,
 ): WorkoutSeedResult {
-  const built = buildGarminWorkoutPlan(entry.form, unitSystem);
+  const built = buildStoredWorkoutPlan(entry.form, unitSystem);
   if (!built.ok) {
     return {
       ok: false,

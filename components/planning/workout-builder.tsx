@@ -14,6 +14,7 @@ import {
   PlanningField,
 } from "@/components/planning/planning-field";
 import { PlanningStep } from "@/components/planning/planning-step";
+import { WorkoutTimelineEditor } from "@/components/planning/workout-timeline";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
@@ -56,6 +57,14 @@ import {
   workoutPlanToForm,
   type WorkoutTextLineError,
 } from "@/lib/workout-text";
+import {
+  buildTimelineWorkoutPlan,
+  initialTimelineBlocks,
+  timelineBlocksFromForm,
+  timelineBlocksFromSteps,
+  timelineWorkoutSteps,
+  type TimelineBlock,
+} from "@/lib/workout-timeline";
 import { cn } from "@/lib/utils";
 
 /**
@@ -63,7 +72,7 @@ import { cn } from "@/lib/utils";
  * up, main set, cool down, with a live preview beside the form.
  */
 type PlanTarget = "calendar" | "garmin";
-type BuildMode = "form" | "text";
+type BuildMode = "timeline" | "form" | "text";
 
 type BuiltPreview =
   | {
@@ -81,6 +90,7 @@ type BuiltPreview =
     };
 
 const BUILD_MODE_OPTIONS: readonly SegmentedOption<BuildMode>[] = [
+  { value: "timeline", label: "Timeline" },
   { value: "form", label: "Form" },
   { value: "text", label: "Text" },
 ];
@@ -136,8 +146,29 @@ const FORM_FIELDS = [
   "repeatWeeks",
 ] as const satisfies readonly WorkoutFormField[];
 
+const CLASSIC_STEP_FIELD_SET: ReadonlySet<string> = new Set([
+  "warmupMinutes",
+  "warmupPaceFast",
+  "warmupPaceSlow",
+  "repeats",
+  "intervalMinutes",
+  "intervalDistance",
+  "intervalZone",
+  "paceFast",
+  "paceSlow",
+  "recoveryMinutes",
+  "recoveryZone",
+  "cooldownMinutes",
+  "cooldownPaceFast",
+  "cooldownPaceSlow",
+]);
+
 function isWorkoutFormField(value: string): value is WorkoutFormField {
   return (FORM_FIELDS as readonly string[]).includes(value);
+}
+
+function isClassicStepField(value: string): boolean {
+  return CLASSIC_STEP_FIELD_SET.has(value);
 }
 
 type ResultMessage = { tone: "success" | "error"; message: string };
@@ -146,6 +177,21 @@ export type WorkoutBuilderLoadRequest = {
   form: WorkoutFormValues;
   token: number;
 };
+
+function builderFormFromLoad(
+  loadedWorkout: WorkoutBuilderLoadRequest | null,
+): WorkoutFormValues {
+  if (!loadedWorkout) return defaultWorkoutForm();
+  const form: WorkoutFormValues = {
+    ...defaultWorkoutForm(),
+    ...loadedWorkout.form,
+    scheduleDate: "",
+    repeatDays: [],
+    repeatWeeks: "4",
+  };
+  delete form.planSteps;
+  return form;
+}
 
 export function WorkoutBuilder({
   providers,
@@ -187,16 +233,13 @@ export function WorkoutBuilder({
       : defaultTarget;
 
   const [form, setForm] = useState<WorkoutFormValues>(() =>
-    loadedWorkout
-      ? {
-          ...defaultWorkoutForm(),
-          ...loadedWorkout.form,
-          scheduleDate: "",
-          repeatDays: [],
-          repeatWeeks: "4",
-        }
-      : defaultWorkoutForm(),
+    builderFormFromLoad(loadedWorkout),
   );
+  const [blocks, setBlocks] = useState<TimelineBlock[]>(() =>
+    initialTimelineBlocks(loadedWorkout?.form ?? form, unitSystem),
+  );
+  const [formEdited, setFormEdited] = useState(false);
+  const [formNotice, setFormNotice] = useState<string | null>(null);
   const [errors, setErrors] = useState<WorkoutFormErrors>({});
   const [result, setResult] = useState<ResultMessage | null>(() =>
     loadedWorkout
@@ -208,11 +251,29 @@ export function WorkoutBuilder({
   );
   const [lastPlan, setLastPlan] = useState<GarminWorkoutPlan | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-  const [buildMode, setBuildMode] = useState<BuildMode>("form");
+  const [buildMode, setBuildMode] = useState<BuildMode>("timeline");
   const [workoutText, setWorkoutText] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
 
   const preview = useMemo<BuiltPreview>(() => {
+    if (buildMode === "timeline") {
+      const built = buildTimelineWorkoutPlan(form, blocks);
+      if (built.ok) {
+        return {
+          ok: true,
+          plan: built.plan,
+          errors: {},
+          lineErrors: [],
+          planErrors: [],
+        };
+      }
+      return {
+        ok: false,
+        errors: built.errors,
+        lineErrors: [],
+        planErrors: built.stepErrors,
+      };
+    }
     if (buildMode === "text") {
       const result = buildWorkoutPlanFromText(form, workoutText);
       if (result.ok) {
@@ -242,8 +303,10 @@ export function WorkoutBuilder({
       lineErrors: [],
       planErrors: [],
     };
-  }, [buildMode, form, unitSystem, workoutText]);
+  }, [blocks, buildMode, form, unitSystem, workoutText]);
   const shownPlan = preview.ok ? preview.plan : lastPlan;
+  const timelineErrors =
+    buildMode === "timeline" && !preview.ok ? preview.planErrors : [];
   const showTextErrors = buildMode === "text" && workoutText.trim().length > 0;
   const textLineErrors =
     showTextErrors && !preview.ok ? preview.lineErrors : [];
@@ -268,6 +331,13 @@ export function WorkoutBuilder({
     clears: readonly WorkoutFormField[] = [],
   ) {
     setForm((previous) => ({ ...previous, [field]: value }));
+    if (
+      buildMode === "form" &&
+      typeof field === "string" &&
+      isClassicStepField(field)
+    ) {
+      setFormEdited(true);
+    }
     const keys = isWorkoutFormField(field) ? [...clears, field] : [...clears];
     setErrors((previous) => {
       let changed = false;
@@ -310,22 +380,99 @@ export function WorkoutBuilder({
     }
   }
 
-  function handleBuildModeChange(mode: BuildMode) {
-    setBuildMode(mode);
+  function handleBuildModeChange(next: BuildMode) {
+    if (next === buildMode) return;
+
+    if (next === "timeline") {
+      if (buildMode === "form" && formEdited) {
+        const converted = timelineBlocksFromForm(form, unitSystem);
+        if (!converted.ok) {
+          setErrors(converted.errors);
+          const firstField = FORM_FIELDS.find(
+            (field) => converted.errors[field],
+          );
+          if (firstField) focusField(firstField);
+          return;
+        }
+        setBlocks(converted.blocks);
+      } else if (buildMode === "text" && workoutText.trim().length > 0) {
+        const parsedText = buildWorkoutPlanFromText(
+          { ...form, name: "Workout", scheduleDate: "", description: "" },
+          workoutText,
+        );
+        if (!parsedText.ok) return;
+        setBlocks(timelineBlocksFromSteps(parsedText.plan.steps));
+      }
+      setFormEdited(false);
+      setFormNotice(null);
+    } else if (next === "form" && buildMode === "timeline") {
+      const plan: GarminWorkoutPlan = preview.ok
+        ? preview.plan
+        : {
+            name: form.name.trim() || "Workout",
+            sport: form.sport,
+            ...(form.description.trim()
+              ? { description: form.description.trim() }
+              : {}),
+            scheduleDate: form.scheduleDate.trim() || null,
+            steps: timelineWorkoutSteps(blocks),
+          };
+      const converted = workoutPlanToForm(plan, form, unitSystem);
+      if (converted.ok) {
+        setForm({
+          ...converted.form,
+          name: form.name,
+          sport: form.sport,
+          scheduleDate: form.scheduleDate,
+          description: form.description,
+          repeatDays: form.repeatDays,
+          repeatWeeks: form.repeatWeeks,
+        });
+        setFormNotice(null);
+      } else {
+        setFormNotice(
+          "This timeline has steps the simple form cannot show. If you edit the form steps, switching back to Timeline replaces them with the form. Stay on Timeline to keep your current steps.",
+        );
+      }
+      setFormEdited(false);
+    }
+
+    setBuildMode(next);
     setErrors({});
     setResult(null);
     setLastPlan(null);
   }
 
-  /** Text-built workouts map to a form before they go into a workout library. */
+  function handleBlocksChange(next: TimelineBlock[]) {
+    setBlocks(next);
+    setResult(null);
+    setLastPlan(null);
+  }
+
+  /**
+   * Form-built workouts save their classic fields, timeline workouts keep
+   * their steps, and text-built workouts map to the form first.
+   */
   function libraryFormFor(plan: GarminWorkoutPlan): WorkoutFormValues | null {
-    if (buildMode !== "text") return form;
-    const converted = workoutPlanToForm(plan, form, unitSystem);
-    if (!converted.ok) {
-      setResult({ tone: "error", message: converted.message });
-      return null;
+    if (buildMode === "text") {
+      const converted = workoutPlanToForm(plan, form, unitSystem);
+      if (!converted.ok) {
+        setResult({ tone: "error", message: converted.message });
+        return null;
+      }
+      return converted.form;
     }
-    return converted.form;
+    if (buildMode === "timeline") {
+      return {
+        ...form,
+        name: plan.name,
+        description: plan.description ?? "",
+        planSteps: plan.steps,
+      };
+    }
+    const withoutSteps: WorkoutFormValues = { ...form };
+    delete withoutSteps.planSteps;
+    return withoutSteps;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -355,6 +502,9 @@ export function WorkoutBuilder({
       }
       const firstField = FORM_FIELDS.find((field) => built.errors[field]);
       if (firstField) focusField(firstField);
+      else if (built.planErrors[0]) {
+        setResult({ tone: "error", message: built.planErrors[0] });
+      }
       return;
     }
 
@@ -555,7 +705,7 @@ export function WorkoutBuilder({
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
                 {libraryMode
                   ? "Build one structured workout, then save it to your workout library. Pick it later when you plan an activity for an athlete."
-                  : "Build one structured workout, then export it or send it to intervals.icu or Garmin Connect."}
+                  : "Build one structured workout on a timeline, then export it or send it to intervals.icu or Garmin Connect."}
               </p>
             </div>
             <MascotBadge
@@ -600,9 +750,11 @@ export function WorkoutBuilder({
                   Build method
                 </p>
                 <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                  {buildMode === "text"
-                    ? "Type steps in plain text and export or send them right away."
-                    : "Fill in the form, or switch to text for fast workout creation."}
+                  {buildMode === "timeline"
+                    ? "Drag steps on a timeline. The form and text builders stay available."
+                    : buildMode === "text"
+                      ? "Type steps in plain text and export or send them right away."
+                      : "Fill in the classic form, or switch to Timeline for free-form steps."}
                 </p>
               </div>
               <SegmentedControl
@@ -649,7 +801,7 @@ export function WorkoutBuilder({
                   onSubmit={handleSubmit}
                   noValidate
                   aria-label="Workout builder"
-                  className="space-y-6"
+                  className="min-w-0 space-y-6"
                 >
                   <PlanningStep step={1} title="Workout">
                     <div className="grid gap-4 sm:grid-cols-2">
@@ -873,7 +1025,26 @@ export function WorkoutBuilder({
                     </div>
                   </PlanningStep>
 
-                  {buildMode === "form" ? (
+                  {buildMode === "form" && formNotice ? (
+                    <InlineAlert tone="info">{formNotice}</InlineAlert>
+                  ) : null}
+
+                  {buildMode === "timeline" ? (
+                    <PlanningStep
+                      step={2}
+                      title="Timeline"
+                      className="border-t border-outline pt-5"
+                    >
+                      <WorkoutTimelineEditor
+                        blocks={blocks}
+                        onChange={handleBlocksChange}
+                        unitSystem={unitSystem}
+                        sport={form.sport}
+                        disabled={isBusy}
+                        errors={timelineErrors}
+                      />
+                    </PlanningStep>
+                  ) : buildMode === "form" ? (
                     <>
                   <PlanningStep
                     step={2}
@@ -1682,7 +1853,7 @@ export function WorkoutBuilder({
                   </div>
                 </form>
 
-                <aside className="lg:sticky lg:top-20">
+                <aside className="min-w-0 lg:sticky lg:top-20">
                   <section
                     aria-labelledby="workout-preview-heading"
                     className="rounded-2xl border border-outline bg-surface-muted/30 p-5"

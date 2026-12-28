@@ -18,12 +18,14 @@ import { ApiClientError } from "@/lib/api-client";
 import { formatDayShort } from "@/lib/calendar-format";
 import { isValidDateKey, MAX_DATE_KEY, MIN_DATE_KEY } from "@/lib/date-keys";
 import {
-  buildGarminWorkoutPlan,
   describeWorkoutPlan,
   getWorkoutSportLabel,
 } from "@/lib/garmin-mcp/workout-spec";
 import { buildWorkoutEventInput } from "@/lib/workout-planning";
-import type { WorkoutLibraryEntry } from "@/lib/workout-library";
+import {
+  buildStoredWorkoutPlan,
+  type WorkoutLibraryEntry,
+} from "@/lib/workout-library";
 
 function WorkoutLibraryCard({
   entry,
@@ -47,7 +49,7 @@ function WorkoutLibraryCard({
     text: string;
   } | null>(null);
 
-  const built = buildGarminWorkoutPlan(entry.form, unitSystem);
+  const built = buildStoredWorkoutPlan(entry.form, unitSystem);
   const lines = built.ok ? describeWorkoutPlan(built.plan, unitSystem) : [];
   const savedDay = entry.savedAt.slice(0, 10);
 
