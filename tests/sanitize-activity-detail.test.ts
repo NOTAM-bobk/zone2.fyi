@@ -543,6 +543,42 @@ describe("toPublicActivityStreams", () => {
     expect(streams?.time).toEqual([]);
   });
 
+  it("attaches optional torque and CORE channels only when recorded", () => {
+    const plain = toPublicActivityStreams([
+      { type: "time", data: [0, 1, 2] },
+      { type: "watts", data: [200, 210, 220] },
+    ])!;
+    expect("torque" in plain).toBe(false);
+    expect("coreTemp" in plain).toBe(false);
+    expect("skinTemp" in plain).toBe(false);
+    expect("heatStrain" in plain).toBe(false);
+
+    const full = toPublicActivityStreams([
+      { type: "time", data: [0, 1, 2] },
+      { type: "torque", data: [20.5, 21, null] },
+      { type: "core_temperature", data: [37.4, 37.8, 38.1] },
+      { type: "skin_temperature", data: [33.1, null, 33.6] },
+      { type: "heat_strain_index", data: [3.2, 4, 5.5] },
+    ])!;
+    expect(full.torque).toEqual([20.5, 21, null]);
+    expect(full.coreTemp).toEqual([37.4, 37.8, 38.1]);
+    expect(full.skinTemp).toEqual([33.1, null, 33.6]);
+    expect(full.heatStrain).toEqual([3.2, 4, 5.5]);
+
+    // Channels that are present but have no real values are left out.
+    const empty = toPublicActivityStreams([
+      { type: "time", data: [0, 1, 2] },
+      { type: "torque", data: [null, null, null] },
+      { type: "core_temperature", data: [null, "n/a", null] },
+      { type: "skin_temperature", data: [null, null, null] },
+      { type: "heat_strain_index", data: [null, null, null] },
+    ])!;
+    expect("torque" in empty).toBe(false);
+    expect("coreTemp" in empty).toBe(false);
+    expect("skinTemp" in empty).toBe(false);
+    expect("heatStrain" in empty).toBe(false);
+  });
+
   it("keeps zero heart rate as a gap", () => {
     const streams = toPublicActivityStreams([
       { type: "time", data: [0, 1, 2] },

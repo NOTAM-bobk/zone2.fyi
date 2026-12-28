@@ -31,7 +31,11 @@ export type ActivityStreamPanel =
   | "speed"
   | "cadence"
   | "elevation"
-  | "temp";
+  | "temp"
+  | "torque"
+  | "coreTemp"
+  | "skinTemp"
+  | "heatStrain";
 
 /** Where a stat's graph lives: a stream panel, the chart axis, or history. */
 export type ActivityStatGraph =

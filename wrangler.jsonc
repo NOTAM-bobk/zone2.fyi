@@ -6,7 +6,14 @@
   // scheduled handler that calls /api/automations/cron.
   "main": "./worker.ts",
   "compatibility_date": "2026-12-18",
-  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // fetch_redirect_error enables fetch(url, { redirect: "error" }) on Workers.
+  // It is on by default only for compatibility dates on or after 2026-12-22;
+  // without it, weather and web search requests fail before they are sent.
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public",
+    "fetch_redirect_error",
+  ],
   // Keep variables added in the Cloudflare dashboard (Settings -> Variables
   // and Secrets) on every deploy. Without this, each Workers Builds deploy
   // removes dashboard text variables such as GEMINI_API_KEY or GROQ_API_KEY,

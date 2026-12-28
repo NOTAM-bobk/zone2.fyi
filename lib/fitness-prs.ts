@@ -1,5 +1,5 @@
 import { getActivityDateKey } from "@/lib/calendar";
-import type { DateKey } from "@/lib/date-keys";
+import { addDays, type DateKey } from "@/lib/date-keys";
 import type { ActivitySummary } from "@/lib/intervals/types";
 import { getSportGroup } from "@/lib/sports";
 
@@ -33,6 +33,29 @@ export const PR_DISTANCES: Record<PrSportGroup, readonly PrDistance[]> = {
     { id: "swim-1500m", label: "1500 m", distanceMeters: 1_500 },
   ],
 };
+
+/** Time windows for personal records: all time, this calendar year, last 90 days. */
+export const PR_SEASON_IDS = ["all", "year", "90d"] as const;
+export type PrSeasonId = (typeof PR_SEASON_IDS)[number];
+
+export const PR_SEASON_OPTIONS: readonly {
+  value: PrSeasonId;
+  label: string;
+}[] = [
+  { value: "all", label: "All time" },
+  { value: "year", label: "This year" },
+  { value: "90d", label: "Last 90 days" },
+];
+
+/** First day that counts for a season, or null for all time. */
+export function prSeasonStart(
+  season: PrSeasonId,
+  today: DateKey,
+): DateKey | null {
+  if (season === "year") return `${today.slice(0, 4)}-01-01`;
+  if (season === "90d") return addDays(today, -89);
+  return null;
+}
 
 export type PersonalRecord = {
   id: string;
@@ -106,11 +129,20 @@ export function formatPersonalRecordTime(seconds: number): string {
  */
 export function buildPersonalRecords(
   activities: readonly ActivitySummary[],
+  options: { from?: DateKey | null; to?: DateKey | null } = {},
 ): SportPersonalRecords[] {
   const best = new Map<string, PersonalRecord>();
+  const from = options.from ?? null;
+  const to = options.to ?? null;
 
   for (const activity of activities) {
     if (activity.limited) continue;
+    if (from !== null || to !== null) {
+      const date = getActivityDateKey(activity);
+      if (!date) continue;
+      if (from !== null && date < from) continue;
+      if (to !== null && date > to) continue;
+    }
     const distance = activity.distanceMeters;
     const time = activity.movingTimeSeconds;
     if (distance === null || time === null || distance <= 0 || time <= 0) {

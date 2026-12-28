@@ -876,19 +876,66 @@ export function demoActivityStreams(
     }
   }
 
+  // Shape the ride as a steady effort with a short warm-up and two hard
+  // surges, then scale it so the mean matches the summary average. The surges
+  // sit above the demo FTP, so the power curve and dFRC battery show real work.
+  const wattsShape = time.map((_, index) => {
+    const t = n > 1 ? index / (n - 1) : 0;
+    const steady = 1 + Math.sin(t * Math.PI * 4) * 0.07;
+    const warmup = t < 0.08 ? 0.82 : 1;
+    const surgeA = t >= 0.18 && t <= 0.21 ? 1.3 : 0;
+    const surgeB = t >= 0.6 && t <= 0.635 ? 1.45 : 0;
+    return warmup * steady + surgeA + surgeB;
+  });
+  const wattsMean =
+    wattsShape.reduce((sum, value) => sum + value, 0) /
+    Math.max(1, wattsShape.length);
+  const watts =
+    detail.averageWatts !== null
+      ? wattsShape.map((value) =>
+          Math.round(((detail.averageWatts ?? 190) * value) / wattsMean),
+        )
+      : time.map(() => null);
+  // Rides carry recorded torque and CORE sensor channels so demo mode shows
+  // every channel. Other sports keep the smaller stream set and show the
+  // clean "not recorded" state.
+  const optional: Pick<
+    ActivityStreams,
+    "torque" | "coreTemp" | "skinTemp" | "heatStrain"
+  > = {};
+  if (detail.type === "Ride" && detail.averageWatts !== null) {
+    optional.torque = watts.map((value, index) => {
+      const cad = cadence[index] ?? null;
+      if (value === null || cad === null || cad < 10) return null;
+      return Math.round(((value * 60) / (2 * Math.PI) / cad) * 10) / 10;
+    });
+    optional.coreTemp = time.map((_, index) => {
+      const t = index / (n - 1);
+      return (
+        Math.round((37.1 + t * 1.3 + Math.sin(t * Math.PI * 6) * 0.15) * 10) /
+        10
+      );
+    });
+    optional.skinTemp = time.map((_, index) => {
+      const t = index / (n - 1);
+      return (
+        Math.round((33.2 + t * 2.2 + Math.sin(t * Math.PI * 4) * 0.4) * 10) /
+        10
+      );
+    });
+    optional.heatStrain = time.map((_, index) => {
+      const t = index / (n - 1);
+      return (
+        Math.round((2.4 + t * 4.6 + Math.sin(t * Math.PI * 5) * 0.5) * 10) / 10
+      );
+    });
+  }
+
   return {
     originalLength: n,
     time,
     distance: distances,
-    watts:
-      detail.averageWatts !== null
-        ? time.map((_, index) =>
-            Math.round(
-              (detail.averageWatts ?? 190) *
-                (1 + Math.sin((index / (n - 1)) * Math.PI * 4) * 0.1),
-            ),
-          )
-        : time.map(() => null),
+    watts,
     heartrate,
     speed: speeds,
     cadence,
@@ -896,6 +943,7 @@ export function demoActivityStreams(
     temp,
     latitude,
     longitude,
+    ...optional,
   };
 }
 

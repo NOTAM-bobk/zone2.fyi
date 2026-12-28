@@ -220,6 +220,7 @@ describe("preferences", () => {
     expect(NAV_ITEM_IDS).toEqual([
       "calendar",
       "activities",
+      "dashboard",
       "fitness",
       "weather",
       "fatigue",

@@ -154,6 +154,12 @@ const repeatStepSchema = z
   })
   .strict();
 
+/** Validated workout steps: 1 to 12 blocks, with up to 4 steps in a repeat. */
+export const workoutStepsSchema = z
+  .array(z.union([simpleStepSchema, repeatStepSchema]))
+  .min(1, "Add at least one step.")
+  .max(12, "Use 12 steps or fewer.");
+
 /** Validated workout plan sent to the Garmin MCP server. */
 export const workoutPlanSchema = z
   .object({
@@ -176,10 +182,7 @@ export const workoutPlanSchema = z
         z.null(),
       ])
       .optional(),
-    steps: z
-      .array(z.union([simpleStepSchema, repeatStepSchema]))
-      .min(1, "Add at least one step.")
-      .max(12, "Use 12 steps or fewer."),
+    steps: workoutStepsSchema,
   })
   .strict()
   .superRefine((plan, ctx) => {
@@ -257,6 +260,11 @@ export type WorkoutFormValues = {
   /** 0 = Sunday, 1 = Monday, ... 6 = Saturday. Empty adds one event. */
   repeatDays: number[];
   repeatWeeks: string;
+  /**
+   * Structured steps saved from the timeline editor. When set, a saved
+   * workout uses these steps instead of the classic form fields.
+   */
+  planSteps?: GarminWorkoutStep[];
 };
 
 export type WorkoutFormField =
@@ -656,7 +664,7 @@ export function buildGarminWorkoutPlan(
 /* Readable preview                                                           */
 /* -------------------------------------------------------------------------- */
 
-const STEP_LABELS: Record<GarminWorkoutSimpleStepKind, string> = {
+export const WORKOUT_STEP_LABELS: Record<GarminWorkoutSimpleStepKind, string> = {
   warmup: "Warm up",
   interval: "Interval",
   recovery: "Recovery",
@@ -679,7 +687,7 @@ function formatMeters(meters: number, unitSystem: UnitSystem): string {
   return `${rounded} ${distanceUnitLabel(unitSystem)}`;
 }
 
-function describeDuration(
+export function describeWorkoutStepDuration(
   duration: GarminWorkoutDuration,
   unitSystem: UnitSystem,
 ): string {
@@ -690,9 +698,9 @@ function describeDuration(
   return "Lap button";
 }
 
-function describeTarget(
+export function describeWorkoutTarget(
   target: GarminWorkoutTarget | undefined,
-  unitSystem: UnitSystem,
+  unitSystem: UnitSystem = "metric",
 ): string | null {
   if (!target) return null;
   if (target.type === "heart_rate_zone") return `Z${target.zone}`;
@@ -710,8 +718,8 @@ export function describeWorkoutPlan(
     if (step.kind === "repeat") {
       const inner = step.steps
         .map((item) => {
-          const parts = [describeDuration(item.duration, unitSystem)];
-          const target = describeTarget(item.target, unitSystem);
+          const parts = [describeWorkoutStepDuration(item.duration, unitSystem)];
+          const target = describeWorkoutTarget(item.target, unitSystem);
           if (target) parts.push(target);
           return parts.join(" · ");
         })
@@ -719,10 +727,10 @@ export function describeWorkoutPlan(
       lines.push(`${step.times} × (${inner})`);
     } else {
       const parts = [
-        STEP_LABELS[step.kind],
-        describeDuration(step.duration, unitSystem),
+        WORKOUT_STEP_LABELS[step.kind],
+        describeWorkoutStepDuration(step.duration, unitSystem),
       ];
-      const target = describeTarget(step.target, unitSystem);
+      const target = describeWorkoutTarget(step.target, unitSystem);
       if (target) parts.push(target);
       lines.push(parts.join(" · "));
     }

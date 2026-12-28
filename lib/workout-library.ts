@@ -4,6 +4,8 @@ import {
   buildGarminWorkoutPlan,
   defaultWorkoutForm,
   parsePace,
+  workoutPlanSchema,
+  workoutStepsSchema,
   type GarminWorkoutPlan,
   type GarminWorkoutSimpleStep,
   type GarminWorkoutSport,
@@ -55,6 +57,7 @@ export const workoutFormSchema = z.object({
   cooldownCustomTarget: z.string().max(600).catch(""),
   repeatDays: z.array(z.number().int().min(0).max(6)).max(7).catch([]),
   repeatWeeks: z.string().max(16).catch("4"),
+  planSteps: workoutStepsSchema.optional().catch(undefined),
 });
 
 const entrySchema = z.object({
@@ -93,18 +96,85 @@ export function createWorkoutLibraryEntry(
   options: { id: string; now: string },
 ): WorkoutLibraryEntry {
   const name = form.name.trim().slice(0, 120) || "Untitled workout";
+  const { planSteps, ...rest } = form;
+  const savedSteps =
+    planSteps && planSteps.length > 0 ? planSteps : undefined;
   return {
     id: options.id,
     name,
     savedAt: options.now,
     form: {
       ...defaultWorkoutForm(),
-      ...form,
+      ...rest,
       name,
       scheduleDate: "",
       repeatDays: [],
       repeatWeeks: "4",
+      ...(savedSteps ? { planSteps: savedSteps } : {}),
     },
+  };
+}
+
+export type StoredWorkoutPlanResult =
+  | { ok: true; plan: GarminWorkoutPlan }
+  | { ok: false; message: string };
+
+/**
+ * Build the plan for a saved workout. Timeline workouts keep their structured
+ * steps in `form.planSteps`; older entries and form-built workouts fall back
+ * to the classic form fields.
+ */
+export function buildStoredWorkoutPlan(
+  form: WorkoutFormValues,
+  unitSystem: UnitSystem,
+): StoredWorkoutPlanResult {
+  const savedSteps = form.planSteps;
+  if (!savedSteps || savedSteps.length === 0) {
+    const built = buildGarminWorkoutPlan(form, unitSystem);
+    if (!built.ok) {
+      return {
+        ok: false,
+        message:
+          Object.values(built.errors)[0] ?? "Check the workout and try again.",
+      };
+    }
+    return { ok: true, plan: built.plan };
+  }
+
+  // Check the shared details with the default step set, then validate the
+  // saved steps against the workout plan schema.
+  const meta = buildGarminWorkoutPlan(
+    {
+      ...defaultWorkoutForm(),
+      name: form.name,
+      sport: form.sport,
+      scheduleDate: form.scheduleDate,
+      description: form.description,
+    },
+    unitSystem,
+  );
+  if (!meta.ok) {
+    return {
+      ok: false,
+      message:
+        Object.values(meta.errors)[0] ?? "Check the workout and try again.",
+    };
+  }
+  const checked = workoutPlanSchema.safeParse({
+    ...meta.plan,
+    steps: savedSteps,
+  });
+  if (!checked.success) {
+    return {
+      ok: false,
+      message:
+        checked.error.issues[0]?.message ??
+        "Check the workout steps and try again.",
+    };
+  }
+  return {
+    ok: true,
+    plan: { ...checked.data, scheduleDate: checked.data.scheduleDate ?? null },
   };
 }
 
@@ -182,7 +252,7 @@ export function estimateWorkoutLibraryMinutes(
   entry: WorkoutLibraryEntry,
   unitSystem: UnitSystem,
 ): number | null {
-  const built = buildGarminWorkoutPlan(entry.form, unitSystem);
+  const built = buildStoredWorkoutPlan(entry.form, unitSystem);
   if (!built.ok) return null;
   const seconds = estimatePlanSeconds(built.plan);
   if (seconds <= 0) return null;
@@ -204,7 +274,7 @@ export function libraryWorkoutToEventFields(
       EVENT_NAME_MAX,
     );
   const type = SPORT_EVENT_TYPES[entry.form.sport] ?? "Other";
-  const built = buildGarminWorkoutPlan(entry.form, unitSystem);
+  const built = buildStoredWorkoutPlan(entry.form, unitSystem);
   if (!built.ok) {
     return {
       category: "WORKOUT",

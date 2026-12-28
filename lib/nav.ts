@@ -26,34 +26,23 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     href: "/activities",
   },
   {
+    id: "dashboard",
+    label: "Dashboard",
+    description:
+      "Custom charts for training load, zones, profiles, recovery, and races.",
+    href: "/dashboard",
+  },
+  {
     id: "planning",
     label: "Planning",
     description: "Training plans and race planning.",
     href: "/planning",
   },
   {
-    id: "community",
-    label: "Community",
-    description: "Community training plans shared by athletes.",
-    href: "/community/plans",
-  },
-  {
     id: "fitness",
     label: "Fitness & wellness",
     description: "Fitness trends, wellness, recovery, and training load.",
     href: "/fitness",
-  },
-  {
-    id: "weather",
-    label: "Weather",
-    description: "Outdoor forecast and the best time windows for a run or ride.",
-    href: "/weather",
-  },
-  {
-    id: "fatigue",
-    label: "Fatigue tests",
-    description: "Steady effort tests for fitness and fatigue.",
-    href: "/fatigue-tests",
   },
   {
     id: "progress",
@@ -74,12 +63,6 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
     href: "/ai",
   },
   {
-    id: "brain",
-    label: "Athlete Brain",
-    description: "Facts and notes about you from activities, AI, and you.",
-    href: "/brain",
-  },
-  {
     id: "automation",
     label: "Automation",
     description: "Automation rules and scheduled workflows.",
@@ -88,7 +71,7 @@ export const NAV_ITEM_META: readonly NavItemMeta[] = [
   {
     id: "tools",
     label: "Tools",
-    description: "Pace, time, and training calculators.",
+    description: "Calculators, curves, Athlete Brain, and fatigue tests.",
     href: "/tools",
   },
 ];
@@ -148,6 +131,7 @@ export function getNavUnavailableReason(
   switch (id) {
     case "calendar":
     case "activities":
+    case "dashboard":
     case "fitness":
     case "fatigue":
       return providers.intervals || providers.garmin || providers.fitbit
@@ -161,6 +145,11 @@ export function getNavUnavailableReason(
     case "recovery":
       // Legacy id with no sidebar item; Recovery is part of Fitness & wellness.
       return null;
+    case "brain":
+    case "community":
+      // Legacy sidebar ids with no sidebar item. Athlete Brain lives in Tools,
+      // and Community lives in Planning.
+      return null;
     case "progress":
       if (!preferences.progressEnabled) {
         return "Unavailable while Progress & Achievements is off.";
@@ -173,10 +162,8 @@ export function getNavUnavailableReason(
         ? null
         : "Unavailable until intervals.icu is connected.";
     case "ai":
-    case "brain":
     case "automation":
     case "planning":
-    case "community":
       return null;
   }
 }

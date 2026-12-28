@@ -104,6 +104,10 @@
   --chart-cadence: #576700;
   --chart-elevation: #6b4bb8;
   --chart-temp: #1d5fbf;
+  --chart-torque: #4f5d75;
+  --chart-core: #b02a5b;
+  --chart-skin: #b07a12;
+  --chart-strain: #7a3e9d;
   --chart-axis: #4d6468;
   --chart-grid: rgba(11, 31, 36, 0.1);
   --chart-cursor: #0b1f24;
@@ -243,6 +247,10 @@
   --chart-cadence: #c7d94a;
   --chart-elevation: #c4a8ff;
   --chart-temp: #7cb8ff;
+  --chart-torque: #b7c4d4;
+  --chart-core: #ff9ec4;
+  --chart-skin: #f2c96b;
+  --chart-strain: #d5b3ff;
   --chart-axis: #9bb2b0;
   --chart-grid: rgba(214, 235, 231, 0.1);
   --chart-cursor: #eaf3f0;
@@ -660,6 +668,18 @@
   }
   .chart-dot[data-series="temp"] {
     background: var(--chart-temp);
+  }
+  .chart-dot[data-series="torque"] {
+    background: var(--chart-torque);
+  }
+  .chart-dot[data-series="coreTemp"] {
+    background: var(--chart-core);
+  }
+  .chart-dot[data-series="skinTemp"] {
+    background: var(--chart-skin);
+  }
+  .chart-dot[data-series="heatStrain"] {
+    background: var(--chart-strain);
   }
 
   .zone-bg-1 {

@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  CHART_PANEL_IDS,
   DEFAULT_ACTIVITY_LAYOUT,
   MAX_CUSTOM_PANELS,
+  applyChartLayout,
   applyStatLayout,
+  chartPanelPixelHeight,
+  chartSportForGroup,
+  moveChartPanelInLayout,
+  resetSportChartLayout,
+  resolveSportChartLayout,
+  setChartLayoutHeightInLayout,
+  toggleChartPanelHiddenInLayout,
   buildSparklinePath,
   createCustomPanelId,
   downsampleSeries,
@@ -55,6 +64,7 @@ describe("parseActivityLayout", () => {
       hiddenStats: [],
       statOrder: [],
       panels: [],
+      charts: {},
     });
 
     const deduped = parseActivityLayout(
@@ -83,6 +93,37 @@ describe("parseActivityLayout", () => {
     expect(new Set(parsed.panels.map((panel) => panel.id)).size).toBe(
       parsed.panels.length,
     );
+  });
+
+  it("keeps valid per-sport chart layouts and drops bad ones without losing the rest", () => {
+    const parsed = parseActivityLayout(
+      JSON.stringify({
+        summaryStyle: "compact",
+        charts: {
+          ride: {
+            order: ["torque", "power", "nope", "power"],
+            hidden: ["temp", "bogus"],
+            height: "tall",
+          },
+          run: { order: "bad" },
+          bogus: { order: [] },
+        },
+      }),
+    );
+    expect(parsed.summaryStyle).toBe("compact");
+    expect(parsed.charts.ride).toEqual({
+      order: ["torque", "power"],
+      hidden: ["temp"],
+      height: "tall",
+    });
+    expect(parsed.charts.run).toBeUndefined();
+    expect(Object.keys(parsed.charts)).toEqual(["ride"]);
+
+    const badCharts = parseActivityLayout(
+      JSON.stringify({ summaryStyle: "grid", charts: "nope" }),
+    );
+    expect(badCharts.summaryStyle).toBe("grid");
+    expect(badCharts.charts).toEqual({});
   });
 
   it("filters unknown field ids and keeps known ones", () => {
@@ -250,5 +291,117 @@ describe("sparkline helpers", () => {
     const broken = buildSparklinePath([1, 2, null, 4, 5], 100, 50);
     expect(broken?.match(/\bM/g)).toHaveLength(2);
     expect(broken?.match(/\bL/g)).toHaveLength(2);
+  });
+});
+
+describe("per-sport chart layouts", () => {
+  const panels = CHART_PANEL_IDS.map((id) => ({ id }));
+
+  it("maps sport groups onto run, ride, swim, and other", () => {
+    expect(chartSportForGroup("run")).toBe("run");
+    expect(chartSportForGroup("ride")).toBe("ride");
+    expect(chartSportForGroup("swim")).toBe("swim");
+    expect(chartSportForGroup("walk")).toBe("other");
+    expect(chartSportForGroup("strength")).toBe("other");
+    expect(chartSportForGroup("other")).toBe("other");
+  });
+
+  it("resolves defaults with every channel in order", () => {
+    const layout = resolveSportChartLayout(DEFAULT_ACTIVITY_LAYOUT, "ride");
+    expect(layout).toEqual({
+      order: [...CHART_PANEL_IDS],
+      hidden: [],
+      height: "regular",
+    });
+    const partial = resolveSportChartLayout(
+      {
+        charts: {
+          ride: { order: ["power"], hidden: [], height: "compact" },
+        },
+      },
+      "ride",
+    );
+    expect(partial.order[0]).toBe("power");
+    expect(partial.order).toHaveLength(CHART_PANEL_IDS.length);
+    expect(new Set(partial.order).size).toBe(CHART_PANEL_IDS.length);
+    expect(partial.height).toBe("compact");
+  });
+
+  it("applies order and hidden channels and keeps unknown panels last", () => {
+    const reordered = applyChartLayout(panels, {
+      order: ["heartrate", "power"],
+      hidden: ["temp"],
+    });
+    expect(reordered[0]?.id).toBe("heartrate");
+    expect(reordered[1]?.id).toBe("power");
+    expect(reordered.some((panel) => panel.id === "temp")).toBe(false);
+    expect(reordered).toHaveLength(CHART_PANEL_IDS.length - 1);
+  });
+
+  it("moves, hides, resizes, and resets one sport without touching another", () => {
+    const base: ActivityLayout = { ...DEFAULT_ACTIVITY_LAYOUT };
+    const moved = moveChartPanelInLayout(base, "ride", "heartrate", -1);
+    const ride = resolveSportChartLayout(moved, "ride");
+    expect(ride.order.indexOf("heartrate")).toBe(
+      ride.order.indexOf("power") - 1,
+    );
+    // Edges and unknown panels do nothing.
+    expect(moveChartPanelInLayout(moved, "ride", "heartrate", -1)).toBe(moved);
+    const top = moveChartPanelInLayout(moved, "ride", "power", -1);
+    expect(resolveSportChartLayout(top, "ride").order[0]).toBe("power");
+    expect(moveChartPanelInLayout(top, "ride", "power", -1)).toBe(top);
+    expect(moveChartPanelInLayout(moved, "ride", "heatStrain", 1)).toBe(moved);
+    // Running keeps its own order.
+    expect(resolveSportChartLayout(moved, "run").order).toEqual([
+      ...CHART_PANEL_IDS,
+    ]);
+
+    const hidden = toggleChartPanelHiddenInLayout(moved, "ride", "power");
+    expect(resolveSportChartLayout(hidden, "ride").hidden).toEqual(["power"]);
+    expect(
+      toggleChartPanelHiddenInLayout(hidden, "ride", "power").charts.ride?.hidden,
+    ).toEqual([]);
+
+    const tall = setChartLayoutHeightInLayout(moved, "run", "tall");
+    expect(resolveSportChartLayout(tall, "run").height).toBe("tall");
+    expect(resolveSportChartLayout(tall, "ride").height).toBe("regular");
+
+    const reset = resetSportChartLayout(tall, "ride");
+    expect(reset.charts.ride).toBeUndefined();
+    expect(resolveSportChartLayout(reset, "ride").height).toBe("regular");
+    expect(resetSportChartLayout(base, "swim")).toBe(base);
+  });
+
+  it("returns pixel heights for each size preset", () => {
+    expect(chartPanelPixelHeight("compact", true)).toBeLessThan(
+      chartPanelPixelHeight("regular", true),
+    );
+    expect(chartPanelPixelHeight("regular", false)).toBeLessThan(
+      chartPanelPixelHeight("tall", false),
+    );
+    expect(chartPanelPixelHeight("regular", true)).toBe(112);
+    expect(chartPanelPixelHeight("regular", false)).toBe(132);
+  });
+
+  it("round-trips saved chart layouts through storage", () => {
+    const layout = setChartLayoutHeightInLayout(
+      toggleChartPanelHiddenInLayout(
+        moveChartPanelInLayout(DEFAULT_ACTIVITY_LAYOUT, "swim", "speed", -1),
+        "swim",
+        "torque",
+      ),
+      "swim",
+      "compact",
+    );
+    const parsed = parseActivityLayout(JSON.stringify(layout));
+    expect(parsed.charts.swim).toEqual(layout.charts.swim);
+    expect(resolveSportChartLayout(parsed, "swim")).toMatchObject({
+      height: "compact",
+      hidden: ["torque"],
+    });
+    expect(resolveSportChartLayout(parsed, "swim").order.slice(0, 2)).toEqual([
+      "power",
+      "speed",
+    ]);
   });
 });

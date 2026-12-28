@@ -34,7 +34,11 @@ export const ACCOUNT_MODES = ["athlete", "coach"] as const;
 export const NAV_ITEM_IDS = [
   "calendar",
   "activities",
+  "dashboard",
   "fitness",
+  // Legacy sidebar ids kept only so older saved preferences stay valid.
+  // Weather now lives in Activities and day insights, fatigue tests and
+  // Athlete Brain live in Tools, and Community lives in Planning.
   "weather",
   "fatigue",
   // Legacy id kept only so older saved preferences stay valid. Recovery now
