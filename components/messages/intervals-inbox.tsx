@@ -92,8 +92,11 @@ function ListSkeleton() {
 
 export function IntervalsInbox({
   onSwitch,
+  switchFrom = null,
 }: {
   onSwitch: (source: MessageSource) => void;
+  /** Previous chat source after a switch, for the sliding pill. */
+  switchFrom?: MessageSource | null;
 }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
@@ -414,6 +417,7 @@ export function IntervalsInbox({
         chatCount={overview ? overview.chats.length : null}
         source="intervals"
         onSwitch={onSwitch}
+        sourceSwitchFrom={switchFrom}
         refreshing={refreshing}
         onRefresh={() => void handleRefresh()}
         onNewChat={() => setDialogOpen(true)}

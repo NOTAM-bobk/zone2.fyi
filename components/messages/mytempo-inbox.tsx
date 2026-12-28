@@ -220,11 +220,14 @@ export function MyTempoInbox({
   onSwitch,
   intervalsConnected = true,
   initialContact = null,
+  switchFrom = null,
 }: {
   onSwitch: (source: MessageSource) => void;
   intervalsConnected?: boolean;
   /** Public ID of a coach or athlete to open on mount. */
   initialContact?: string | null;
+  /** Previous chat source after a switch, for the sliding pill. */
+  switchFrom?: MessageSource | null;
 }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
@@ -622,6 +625,7 @@ export function MyTempoInbox({
         chatCount={chatCount}
         source="mytempo"
         onSwitch={onSwitch}
+        sourceSwitchFrom={switchFrom}
         showIntervalsSwitch={intervalsConnected}
         refreshing={refreshing}
         onRefresh={() => void handleRefresh()}

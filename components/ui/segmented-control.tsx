@@ -160,7 +160,7 @@ export function SegmentedControl<T extends string>({
                 />
                 <span
                   className={cn(
-                    "relative block whitespace-nowrap rounded-full border border-transparent px-3 text-center text-[0.8125rem] font-medium leading-none transition-colors duration-150 after:absolute after:-inset-y-2 after:content-[''] peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50",
+                    "relative block whitespace-nowrap rounded-full border border-transparent px-2 text-center text-[0.8125rem] font-medium leading-none transition-colors duration-150 after:absolute after:-inset-y-2 after:content-[''] peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50 sm:px-3",
                     size === "md"
                       ? "py-2.5 sm:py-2"
                       : "py-2 sm:py-1.5",

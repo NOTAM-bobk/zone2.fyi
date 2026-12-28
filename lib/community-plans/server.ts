@@ -9,7 +9,10 @@ import {
   isCommunityPlanOwner,
   isCommunityPlanStoreConfigured,
 } from "@/lib/community-plans/supabase";
-import { getDemoCommunityPlan } from "@/lib/demo/community-plans";
+import {
+  getBuiltInCommunityPlan,
+  getDemoCommunityPlan,
+} from "@/lib/demo/community-plans";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -27,8 +30,10 @@ export async function lookupPublicCommunityPlan(
   id: string,
 ): Promise<PublicPlanLookup> {
   if (isDemoCommunityPlanId(id)) {
-    const demo = getDemoCommunityPlan(id);
-    return demo ? { status: "found", plan: demo } : { status: "not_found" };
+    const builtIn = getBuiltInCommunityPlan(id) ?? getDemoCommunityPlan(id);
+    return builtIn
+      ? { status: "found", plan: builtIn }
+      : { status: "not_found" };
   }
   if (!UUID_PATTERN.test(id)) return { status: "not_found" };
   if (!isCommunityPlanStoreConfigured()) {

@@ -19,6 +19,7 @@ import {
 import { HealthSection } from "@/components/fitness/health-view";
 import { IntensityMixCard } from "@/components/fitness/intensity-mix";
 import { LifetimeTotals } from "@/components/fitness/lifetime-totals";
+import { PeerComparisonSection } from "@/components/fitness/peer-comparison";
 import { PersonalRecordsSection } from "@/components/fitness/personal-records";
 import { PmcChart } from "@/components/fitness/pmc-chart";
 import {
@@ -54,6 +55,7 @@ import {
   useFitnessActivities,
   useWellnessRange,
 } from "@/hooks/use-fitness-data";
+import { usePeerContribution } from "@/hooks/use-peer-contribution";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
 import { MascotBadge } from "@/components/ui/mascot";
@@ -336,10 +338,13 @@ export function FitnessView({
   intervalsConnected = true,
   garminConnected = false,
   fitbitConnected = false,
+  demo = false,
 }: {
   intervalsConnected?: boolean;
   garminConnected?: boolean;
   fitbitConnected?: boolean;
+  /** Demo sessions show sample peers; real sessions never send data. */
+  demo?: boolean;
 }) {
   const today = useTodayKey();
   const unitSystem = useUnitSystem();
@@ -406,6 +411,14 @@ export function FitnessView({
     showVolumeQueries,
   );
   const lifetimeWellnessQuery = useWellnessRange(allTimeRange, showVolumeQueries);
+  // Keep the athlete's peer comparison rows in step with their answers and
+  // best times when the Volume tab loads all-time activities.
+  usePeerContribution({
+    activities: lifetimeActivitiesQuery.data ?? [],
+    ready: lifetimeActivitiesQuery.isSuccess,
+    enabled: showVolumeQueries && !demo,
+    today,
+  });
 
   const weekStartsOn = preferences.firstDayOfWeek;
   // Weekly targets need events from the first chart week through the end of
@@ -1582,6 +1595,13 @@ export function FitnessView({
               <PersonalRecordsSection
                 sports={personalRecords}
                 unitSystem={unitSystem}
+                season={prSeason}
+                onSeasonChange={setPrSeason}
+              />
+
+              <PeerComparisonSection
+                demo={demo}
+                sports={personalRecords}
                 season={prSeason}
                 onSeasonChange={setPrSeason}
               />

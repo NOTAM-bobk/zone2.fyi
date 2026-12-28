@@ -28,9 +28,12 @@ import {
   Link2,
   ListChecks,
   LoaderCircle,
+  Mars,
   Sprout,
   Trophy,
   Users,
+  Venus,
+  VenusAndMars,
   Watch,
   Waves,
   Zap,
@@ -68,6 +71,14 @@ import {
 import type { FitbitNotice } from "@/lib/fitbit/notices";
 import type { GoogleNotice } from "@/lib/google/notices";
 import type { MascotPose } from "@/lib/mascot";
+import {
+  PEER_AGE_BANDS,
+  PEER_AGE_BAND_LABELS,
+  PEER_GENDER_LABELS,
+  isPeerAgeBand,
+  isPeerGender,
+  type PeerGenderAnswer,
+} from "@/lib/peer/compare";
 import { getPlanTemplate } from "@/lib/plan-templates";
 import {
   ACCENT_OPTIONS,
@@ -108,6 +119,9 @@ type StepId =
   | "weekly"
   | "experience"
   | "effort"
+  | "age"
+  | "gender"
+  | "peers"
   | "mode"
   | "athlete"
   | "wearable"
@@ -130,6 +144,9 @@ const STEP_ORDER: readonly StepId[] = [
   "weekly",
   "experience",
   "effort",
+  "age",
+  "gender",
+  "peers",
   "mode",
   "athlete",
   "wearable",
@@ -146,6 +163,9 @@ const STEP_LABELS: Record<StepId, string> = {
   weekly: "Training time",
   experience: "Experience",
   effort: "Effort",
+  age: "Age group",
+  gender: "Gender",
+  peers: "Peer comparison",
   mode: "Mode",
   athlete: "First athlete",
   wearable: "Wearable",
@@ -256,6 +276,27 @@ const EFFORT_ICONS: Record<EffortTracker, IconComponent> = {
   power: Zap,
   unsure: CircleHelp,
 };
+
+const GENDER_OPTIONS: readonly {
+  value: PeerGenderAnswer;
+  label: string;
+  caption?: string;
+  icon: IconComponent;
+}[] = [
+  { value: "woman", label: PEER_GENDER_LABELS.woman, icon: Venus },
+  { value: "man", label: PEER_GENDER_LABELS.man, icon: Mars },
+  {
+    value: "nonbinary",
+    label: PEER_GENDER_LABELS.nonbinary,
+    icon: VenusAndMars,
+  },
+  {
+    value: "prefer-not-to-say",
+    label: PEER_GENDER_LABELS["prefer-not-to-say"],
+    caption: "You can change this in Settings.",
+    icon: CircleHelp,
+  },
+];
 
 const WEEKLY_MODE_CHOICES: readonly {
   value: WeeklyTrainingMode;
@@ -409,6 +450,27 @@ function buildSummaryRows(input: SummaryInput): SummaryRow[] {
       target: "effort",
     },
     {
+      key: "age",
+      label: "Age group",
+      value: input.profileSummary.ageBand ?? "Not set",
+      empty: !input.profileSummary.ageBand,
+      target: "age",
+    },
+    {
+      key: "gender",
+      label: "Gender",
+      value: input.profileSummary.gender ?? "Not set",
+      empty: !input.profileSummary.gender,
+      target: "gender",
+    },
+    {
+      key: "peers",
+      label: "Peer comparison",
+      value: input.profileSummary.peerComparison === true ? "Joined" : "Off",
+      empty: input.profileSummary.peerComparison !== true,
+      target: "peers",
+    },
+    {
       key: "mode",
       label: "Mode",
       value: input.isCoachMode ? "Coach" : "Athlete",
@@ -511,6 +573,7 @@ function OptionCard({
   caption,
   badge,
   indicator = true,
+  disabled = false,
 }: {
   name: string;
   value: string;
@@ -521,14 +584,17 @@ function OptionCard({
   caption?: string;
   badge?: string;
   indicator?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <label
       className={cn(
-        "flex min-h-16 cursor-pointer select-none items-center gap-3 rounded-2xl border bg-surface px-4 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:min-h-18 sm:gap-4",
-        checked
-          ? "border-primary shadow-[inset_0_0_0_1px_var(--primary)]"
-          : "border-outline hover:border-outline-strong hover:bg-surface-muted active:bg-surface-container",
+        "flex min-h-16 select-none items-center gap-3 rounded-2xl border bg-surface px-4 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring sm:min-h-18 sm:gap-4",
+        disabled
+          ? "cursor-not-allowed border-outline opacity-60"
+          : checked
+            ? "cursor-pointer border-primary shadow-[inset_0_0_0_1px_var(--primary)]"
+            : "cursor-pointer border-outline hover:border-outline-strong hover:bg-surface-muted active:bg-surface-container",
       )}
     >
       <input
@@ -537,6 +603,7 @@ function OptionCard({
         value={value}
         checked={checked}
         onChange={onChange}
+        disabled={disabled}
         className="sr-only"
       />
       <span
@@ -941,6 +1008,15 @@ export function OnboardingFlow({
   const raceDistance = profile?.raceTemplateId ?? null;
   const raceDate = profile?.raceDate ?? null;
   const profileSummary = trainingProfileSummary(profile);
+  const peerAgeBand = isPeerAgeBand(profile?.ageBand) ? profile.ageBand : null;
+  const peerGender = isPeerGender(profile?.gender) ? profile.gender : null;
+  const canJoinPeers = peerAgeBand !== null && peerGender !== null;
+  const peerJoinCaption =
+    canJoinPeers && peerAgeBand && peerGender
+      ? `Group: ${PEER_AGE_BAND_LABELS[peerAgeBand]} · ${PEER_GENDER_LABELS[peerGender]}`
+      : peerAgeBand && profile?.gender === "prefer-not-to-say"
+        ? "Peer comparison needs a gender group other than Prefer not to say."
+        : "Go back to add an age group and gender first.";
   const raceDateSuffix =
     profile?.goal === "race" && profile.raceDate
       ? ` · ${formatDayShort(profile.raceDate, true)}`
@@ -972,6 +1048,15 @@ export function OnboardingFlow({
       break;
     case "effort":
       continueDisabled = !effortValue;
+      break;
+    case "age":
+      continueDisabled = !profile?.ageBand;
+      break;
+    case "gender":
+      continueDisabled = !profile?.gender;
+      break;
+    case "peers":
+      continueDisabled = typeof profile?.peerComparison !== "boolean";
       break;
     case "mode":
       continueDisabled = !modeChosen;
@@ -1444,6 +1529,138 @@ export function OnboardingFlow({
                       label={EFFORT_TRACKER_LABELS[option]}
                     />
                   ))}
+                </div>
+              </>
+            ) : null}
+
+            {currentStep.id === "age" ? (
+              <>
+                <StepMascot pose="think" />
+                <StepHeading headingRef={headingRef}>
+                  What&apos;s your age group?
+                </StepHeading>
+                <p
+                  className={cn(
+                    formColumnClass,
+                    "mt-3 text-center text-sm leading-relaxed text-muted",
+                  )}
+                >
+                  Used to group your best times with athletes like you. Other
+                  athletes never see it.
+                </p>
+                <div
+                  role="radiogroup"
+                  aria-label="Age group"
+                  className="mx-auto mt-6 flex max-w-md flex-wrap justify-center gap-2 sm:mt-8"
+                >
+                  {PEER_AGE_BANDS.map((band) => {
+                    const selected = profile?.ageBand === band;
+                    return (
+                      <label
+                        key={band}
+                        className={cn(
+                          "inline-flex min-h-12 cursor-pointer select-none items-center rounded-full border px-5 py-3 text-base font-semibold leading-none transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                          selected
+                            ? "border-primary bg-primary text-on-primary"
+                            : "border-outline-strong bg-surface text-on-surface hover:bg-surface-muted",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="onboarding-age-band"
+                          value={band}
+                          checked={selected}
+                          onChange={() => {
+                            saveProfile({ ageBand: band });
+                            setStepError(null);
+                          }}
+                          className="sr-only"
+                        />
+                        {PEER_AGE_BAND_LABELS[band]}
+                      </label>
+                    );
+                  })}
+                </div>
+              </>
+            ) : null}
+
+            {currentStep.id === "gender" ? (
+              <>
+                <StepMascot pose="think" />
+                <StepHeading headingRef={headingRef}>
+                  Which group describes you?
+                </StepHeading>
+                <div
+                  role="radiogroup"
+                  aria-label="Gender"
+                  className={optionsGridClass}
+                >
+                  {GENDER_OPTIONS.map((option) => (
+                    <OptionCard
+                      key={option.value}
+                      name="onboarding-gender"
+                      value={option.value}
+                      checked={profile?.gender === option.value}
+                      onChange={() => {
+                        saveProfile({ gender: option.value });
+                        setStepError(null);
+                      }}
+                      icon={option.icon}
+                      label={option.label}
+                      caption={option.caption}
+                    />
+                  ))}
+                </div>
+              </>
+            ) : null}
+
+            {currentStep.id === "peers" ? (
+              <>
+                <StepMascot pose="run" />
+                <StepHeading headingRef={headingRef}>
+                  Compare with similar athletes?
+                </StepHeading>
+                <p
+                  className={cn(
+                    formColumnClass,
+                    "mt-3 text-center text-sm leading-relaxed text-muted",
+                  )}
+                >
+                  Join to add your best times to anonymous group averages by
+                  age group and gender. Other athletes never see your name,
+                  activities, or individual times.
+                </p>
+                <div
+                  role="radiogroup"
+                  aria-label="Peer comparison"
+                  className={optionsGridClass}
+                >
+                  <OptionCard
+                    name="onboarding-peers"
+                    value="join"
+                    checked={profile?.peerComparison === true}
+                    onChange={() => {
+                      if (!canJoinPeers) return;
+                      saveProfile({ peerComparison: true });
+                      setStepError(null);
+                    }}
+                    icon={Users}
+                    label="Join peer comparison"
+                    caption={peerJoinCaption}
+                    disabled={!canJoinPeers}
+                  />
+                  <OptionCard
+                    name="onboarding-peers"
+                    value="not-now"
+                    checked={profile?.peerComparison === false}
+                    onChange={() => {
+                      saveProfile({ peerComparison: false });
+                      setStepError(null);
+                    }}
+                    icon={CircleHelp}
+                    label="Not now"
+                    caption="You can join later in Settings."
+                  />
                 </div>
               </>
             ) : null}

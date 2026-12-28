@@ -5,6 +5,10 @@ import Link from "next/link";
 import { Check, FileUp, LoaderCircle } from "lucide-react";
 import { buttonClassName } from "@/components/ui/button";
 import {
+  slidingIndicatorClassName,
+  useSlidingIndicator,
+} from "@/components/ui/pill-tabs";
+import {
   RECENT_ACTIVITY_DAYS,
   type ActivitySourceOption,
   type ActivitySourceTab,
@@ -149,6 +153,10 @@ export function ActivitySourcePicker({
   if (activitiesEnabled) tabs.push({ value: "activities", label: "Activities" });
   tabs.push({ value: "saved", label: "Saved" });
   tabs.push({ value: "files", label: "Files" });
+  const { trackRef, indicatorRef, itemRefs } = useSlidingIndicator(
+    tab,
+    tabs.map((item) => item.value),
+  );
 
   const atLimit = selectedKeys.length >= limit;
   const retryButton = onRetryActivities ? (
@@ -165,15 +173,27 @@ export function ActivitySourcePicker({
   return (
     <div className="min-w-0">
       <div
+        ref={trackRef}
         role="tablist"
         aria-labelledby={labelId}
-        className="grid auto-cols-fr grid-flow-col gap-0.5 rounded-full bg-surface-container p-[3px]"
+        className="relative grid auto-cols-fr grid-flow-col gap-0.5 rounded-full bg-surface-container p-[3px]"
       >
+        <span
+          ref={indicatorRef}
+          aria-hidden="true"
+          className={cn(
+            "top-0 rounded-full border border-transparent bg-[var(--seg-on)] shadow-sm dark:border-input",
+            slidingIndicatorClassName,
+          )}
+        />
         {tabs.map((item) => {
           const active = item.value === tab;
           return (
             <button
               key={item.value}
+              ref={(node) => {
+                itemRefs.current[item.value] = node;
+              }}
               id={`${idPrefix}-${item.value}-tab`}
               type="button"
               role="tab"
@@ -181,10 +201,8 @@ export function ActivitySourcePicker({
               aria-controls={panelId}
               onClick={() => setTab(item.value)}
               className={cn(
-                "min-w-0 truncate rounded-full border border-transparent px-2 py-1.5 text-center text-xs font-medium leading-none transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                active
-                  ? "bg-[var(--seg-on)] text-on-surface shadow-sm dark:border-input"
-                  : "text-muted hover:text-on-surface",
+                "relative z-10 min-w-0 truncate rounded-full border border-transparent px-2 py-1.5 text-center text-xs font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                active ? "text-on-surface" : "text-muted hover:text-on-surface",
               )}
             >
               {item.label}

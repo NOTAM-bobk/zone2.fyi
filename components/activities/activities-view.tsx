@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowDownUp,
@@ -102,12 +102,9 @@ function ListSkeleton() {
 
 export function ActivitiesView({
   initialCustomRange,
-  tabs,
   demo = false,
 }: {
   initialCustomRange: ActivityDateRange | null;
-  /** Optional tab bar shown above the filters in the sticky header group. */
-  tabs?: ReactNode;
   /** Demo sessions show sample gear and read-only controls. */
   demo?: boolean;
 }) {
@@ -305,9 +302,10 @@ export function ActivitiesView({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      {/* Sticky header group: the tabs and filters slide away while scrolling
-          down and back down from the top edge when scrolling up. The wrapper
-          stays in the layout flow, so hiding it never shifts the list. */}
+      {/* Sticky filter group below the persistent tab bar. It slides away
+          while scrolling down and returns from the top edge on scroll up.
+          The wrapper stays in the layout flow, so hiding it never shifts the
+          list. */}
       <div
         aria-hidden={controlsHidden || undefined}
         inert={controlsHidden || undefined}
@@ -315,11 +313,11 @@ export function ActivitiesView({
           // `mb-0` cancels the page column's space-y margin under this wrapper,
           // so the gap below the filter card is only the wrapper's own bottom
           // padding (12px / 16px). Nothing overlaps the Showing line.
-          "sticky top-0 z-30 -mx-4 -mt-3 mb-0 bg-background px-4 pb-3 pt-3 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none sm:-mx-6 sm:-mt-4 sm:px-6 sm:pb-4 sm:pt-4 md:-mx-8 md:px-8",
-          controlsHidden && "pointer-events-none -translate-y-full opacity-0",
+          "sticky top-[4.75rem] z-20 -mx-4 mb-0 bg-background px-4 pb-3 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none sm:top-20 sm:-mx-6 sm:px-6 sm:pb-4 md:-mx-8 md:px-8",
+          controlsHidden &&
+            "pointer-events-none -translate-y-[calc(100%_+_4.75rem)] opacity-0 sm:-translate-y-[calc(100%_+_5rem)]",
         )}
       >
-      {tabs ? <div className="mb-5 sm:mb-6">{tabs}</div> : null}
       <section
         aria-label="Activity filters"
         className="rounded-2xl surface-3d p-3 shadow-panel sm:p-4"

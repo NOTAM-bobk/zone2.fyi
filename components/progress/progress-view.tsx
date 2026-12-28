@@ -30,6 +30,10 @@ import { XpHistoryPanel } from "@/components/progress/xp-history-panel";
 import { XpRulesCard } from "@/components/progress/xp-rules-card";
 import { usePreferences } from "@/components/providers/preferences-provider";
 import { Button, buttonClassName } from "@/components/ui/button";
+import {
+  slidingIndicatorClassName,
+  useSlidingIndicator,
+} from "@/components/ui/pill-tabs";
 import { ScrollEdgeMask } from "@/components/ui/scroll-edge-mask";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useScrollEdges } from "@/hooks/use-scroll-edges";
@@ -74,6 +78,8 @@ const TABS: readonly { id: ProgressTab; label: string }[] = [
   { id: "shop", label: "Shop" },
   { id: "xp", label: "XP history" },
 ];
+
+const PROGRESS_TAB_IDS = TABS.map((tab) => tab.id);
 
 /** On/off switch shown at the top of Progress. The sidebar marks the current
  * page, so there is no repeated page title here. */
@@ -230,6 +236,11 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
   useEffect(() => {
     revealActiveTab('[role="tab"][aria-selected="true"]');
   }, [revealActiveTab, activeTab]);
+  const { trackRef, indicatorRef, itemRefs } = useSlidingIndicator(
+    activeTab,
+    PROGRESS_TAB_IDS,
+    { matchHeight: false },
+  );
   const [questDialogOpen, setQuestDialogOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [ranksOpen, setRanksOpen] = useState(false);
@@ -629,49 +640,59 @@ export function ProgressView({ providers }: { providers: ProviderStatus }) {
             aria-label="Progress sections"
             onKeyDown={handleTabKeyDown}
             onScroll={onTabsScroll}
-            className="scrollbar-none flex gap-0.5 overflow-x-auto border-b border-outline px-1 pt-2 sm:gap-1 sm:px-3"
+            className="scrollbar-none flex overflow-x-auto border-b border-outline px-1 pt-2 sm:px-3"
           >
-          {TABS.map((tab) => {
-            const selected = activeTab === tab.id;
-            const count =
-              tab.id === "achievements"
-                ? `${earnedBadges}/${appliedAchievements.length}`
-                : tab.id === "prs"
-                  ? String(appliedPrs.length)
-                  : tab.id === "shop"
-                    ? `${ownedBadgeCount}/${AVATAR_BADGES.length}`
-                    : String(xpSummary.events.length);
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                data-tab={tab.id}
-                id={`progress-tab-${tab.id}`}
-                aria-selected={selected}
-                aria-controls={`progress-panel-${tab.id}`}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => setActiveTab(tab.id)}
+            <div
+              ref={trackRef}
+              className="relative flex items-center gap-0.5 sm:gap-1"
+            >
+              <span
+                ref={indicatorRef}
+                aria-hidden="true"
                 className={cn(
-                  "relative shrink-0 rounded-t-lg px-1.5 py-2.5 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:px-3 sm:text-sm",
-                  selected
-                    ? "text-on-surface"
-                    : "text-muted hover:text-on-surface",
+                  "bottom-0 h-0.5 rounded-full bg-primary",
+                  slidingIndicatorClassName,
                 )}
-              >
-                {tab.label}
-                <span className="tnum ml-1.5 hidden rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-semibold text-muted sm:inline">
-                  {count}
-                </span>
-                {selected ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
-                  />
-                ) : null}
-              </button>
-            );
-          })}
+              />
+              {TABS.map((tab) => {
+                const selected = activeTab === tab.id;
+                const count =
+                  tab.id === "achievements"
+                    ? `${earnedBadges}/${appliedAchievements.length}`
+                    : tab.id === "prs"
+                      ? String(appliedPrs.length)
+                      : tab.id === "shop"
+                        ? `${ownedBadgeCount}/${AVATAR_BADGES.length}`
+                        : String(xpSummary.events.length);
+                return (
+                  <button
+                    key={tab.id}
+                    ref={(node) => {
+                      itemRefs.current[tab.id] = node;
+                    }}
+                    type="button"
+                    role="tab"
+                    data-tab={tab.id}
+                    id={`progress-tab-${tab.id}`}
+                    aria-selected={selected}
+                    aria-controls={`progress-panel-${tab.id}`}
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      "relative z-10 shrink-0 rounded-t-lg px-1.5 py-2.5 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:px-3 sm:text-sm",
+                      selected
+                        ? "text-on-surface"
+                        : "text-muted hover:text-on-surface",
+                    )}
+                  >
+                    {tab.label}
+                    <span className="tnum ml-1.5 hidden rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.68rem] font-semibold text-muted sm:inline">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <ScrollEdgeMask edges={tabEdges} tone="surface" radius="none" />
         </div>

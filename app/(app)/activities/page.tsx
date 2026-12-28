@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { ConnectRequired } from "@/components/app/connect-required";
 import { ActivitiesView } from "@/components/activities/activities-view";
-import { ActivityFilesTabs } from "@/components/activities/activity-files-tabs";
 import {
   isValidDateKey,
   MAX_DATE_KEY,
@@ -55,15 +54,11 @@ export default async function ActivitiesPage({
     <div className="space-y-5 sm:space-y-6">
       {hasTrainingData ? (
         <ActivitiesView
-          tabs={<ActivityFilesTabs inline />}
           initialCustomRange={initialCustomRange}
           demo={Boolean(session.demo)}
         />
       ) : (
-        <>
-          <ActivityFilesTabs />
-          <ConnectRequired title="Activities" provider="wearable" />
-        </>
+        <ConnectRequired title="Activities" provider="wearable" />
       )}
     </div>
   );

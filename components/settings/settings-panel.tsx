@@ -61,6 +61,7 @@ import {
 import { HrZonesSettings } from "@/components/settings/hr-zones-settings";
 import { ImportCalendarSettings } from "@/components/settings/import-calendar-settings";
 import { NotificationSettings } from "@/components/settings/notification-settings";
+import { PeerComparisonSettings } from "@/components/settings/peer-comparison-settings";
 import { ProfileIconSettings } from "@/components/settings/profile-icon-settings";
 import { ResetSettingsControl } from "@/components/settings/reset-settings-control";
 import { SettingRow } from "@/components/settings/setting-row";
@@ -1084,6 +1085,11 @@ export function SettingsPanel({
                 seed={account?.publicId ?? athlete?.name}
               />
             </SettingsGroup>
+
+            <PeerComparisonSettings
+              disabled={readOnly}
+              accountReady={Boolean(account)}
+            />
 
             {account ? (
               <SettingsAccountSection account={account} showWelcome={welcome} />

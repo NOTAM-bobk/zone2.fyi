@@ -205,7 +205,7 @@ export function AiPlanBuilder({
             className="border-t border-outline pt-6"
           >
             <div className="grid gap-4 sm:grid-cols-2 lg:max-w-xl">
-              <div className="sm:col-span-2">
+              <div className="min-w-0 sm:col-span-2">
                 <span
                   id="ai-plan-goal-label"
                   className="block text-xs font-semibold text-on-surface"
@@ -229,7 +229,7 @@ export function AiPlanBuilder({
                   />
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <label
                   htmlFor="ai-plan-race-date"
                   className="block text-xs font-semibold text-on-surface"
@@ -250,7 +250,7 @@ export function AiPlanBuilder({
                   className={cn(inputClassName(false), "tnum mt-1.5")}
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label
                   htmlFor="ai-plan-days"
                   className="block text-xs font-semibold text-on-surface"

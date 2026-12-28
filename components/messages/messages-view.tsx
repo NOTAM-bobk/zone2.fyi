@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IntervalsInbox } from "@/components/messages/intervals-inbox";
 import { MyTempoInbox } from "@/components/messages/mytempo-inbox";
@@ -31,21 +31,33 @@ export function MessagesView({
     : "mytempo";
   const [previousInitial, setPreviousInitial] = useState(effectiveInitial);
   const [source, setSource] = useState<MessageSource>(effectiveInitial);
+  // Remember the tab being left so the remounted inbox can slide its pill in.
+  const [switchFrom, setSwitchFrom] = useState<MessageSource | null>(null);
 
   // Follow URL changes from back/forward navigation without an effect.
   if (effectiveInitial !== previousInitial) {
     setPreviousInitial(effectiveInitial);
     setSource(effectiveInitial);
+    setSwitchFrom(null);
   }
+
+  useEffect(() => {
+    if (switchFrom === null) return;
+    // Let the remounted inbox read the hint in its layout effect, then clear
+    // it so later remounts do not replay the slide.
+    const timer = window.setTimeout(() => setSwitchFrom(null), 0);
+    return () => window.clearTimeout(timer);
+  }, [switchFrom]);
 
   function goTo(next: MessageSource) {
     if (next === source || !intervalsConnected) return;
+    setSwitchFrom(source);
     setSource(next);
     router.push(`/messages?source=${next}`, { scroll: false });
   }
 
   if (source === "intervals") {
-    return <IntervalsInbox onSwitch={goTo} />;
+    return <IntervalsInbox onSwitch={goTo} switchFrom={switchFrom} />;
   }
 
   return (
@@ -54,6 +66,7 @@ export function MessagesView({
       initialContact={initialContact}
       onSwitch={goTo}
       intervalsConnected={intervalsConnected}
+      switchFrom={switchFrom}
     />
   );
 }
