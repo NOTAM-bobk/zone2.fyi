@@ -23,6 +23,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import {
+  slidingIndicatorClassName,
+  useSlidingIndicator,
+} from "@/components/ui/pill-tabs";
 import type { ChatKind, ChatMessage, MessageSource } from "@/lib/messages/types";
 import { cn, getInitials } from "@/lib/utils";
 
@@ -198,6 +202,7 @@ export function MessagesTopBar({
   newChatTitle,
   showIntervalsSwitch = true,
   hideBack = false,
+  sourceSwitchFrom = null,
 }: {
   onBack: () => void;
   backLabel: string;
@@ -217,9 +222,16 @@ export function MessagesTopBar({
   showIntervalsSwitch?: boolean;
   /** Hide the back button when there is no screen to go back to. */
   hideBack?: boolean;
+  /** Previous source after a switch, used to slide the pill from that tab. */
+  sourceSwitchFrom?: MessageSource | null;
 }) {
   const switchOptions = SOURCE_OPTIONS.filter(
     (option) => option.value === source || showIntervalsSwitch,
+  );
+  const { trackRef, indicatorRef, itemRefs } = useSlidingIndicator(
+    switchOptions.length > 1 ? source : null,
+    switchOptions.map((option) => option.value),
+    { initialFromId: sourceSwitchFrom },
   );
 
   return (
@@ -264,15 +276,27 @@ export function MessagesTopBar({
       <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         {switchOptions.length > 1 ? (
           <div
+            ref={trackRef}
             role="group"
             aria-label="Chat source"
-            className="flex shrink-0 items-center gap-0.5 rounded-full border border-outline bg-surface-muted/60 p-0.5"
+            className="relative flex shrink-0 items-center gap-0.5 rounded-full border border-outline bg-surface-muted/60 p-0.5"
           >
+            <span
+              ref={indicatorRef}
+              aria-hidden="true"
+              className={cn(
+                "top-0 rounded-full bg-surface shadow-sm",
+                slidingIndicatorClassName,
+              )}
+            />
             {switchOptions.map((option) => {
               const active = option.value === source;
               return (
                 <button
                   key={option.value}
+                  ref={(node) => {
+                    itemRefs.current[option.value] = node;
+                  }}
                   type="button"
                   onClick={() => {
                     if (!active) onSwitch(option.value);
@@ -281,9 +305,9 @@ export function MessagesTopBar({
                   aria-label={option.fullLabel}
                   title={option.fullLabel}
                   className={cn(
-                    "h-7 rounded-full px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-3 sm:text-xs",
+                    "relative z-10 h-7 rounded-full px-1.5 text-[0.68rem] font-medium leading-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8 sm:px-3 sm:text-xs",
                     active
-                      ? "bg-surface text-on-surface shadow-sm"
+                      ? "text-on-surface"
                       : "text-muted hover:text-on-surface",
                   )}
                 >

@@ -109,12 +109,12 @@ const SPORT_CHIP_WIDTHS = [
   "w-16",
 ] as const;
 
-function ActivityListSkeleton() {
+function ActivityListSkeleton({ showTabs = true }: { showTabs?: boolean }) {
   return (
     <div className="space-y-5 sm:space-y-6">
-      <ActivityTabsSkeleton />
+      {showTabs ? <ActivityTabsSkeleton /> : null}
 
-      {/* Sticky header group: tabs sit above the filter card on this page. */}
+      {/* Filter card below the tabs on the activities list page. */}
       <section className="rounded-2xl surface-3d p-3 shadow-panel sm:p-4">
         <div className="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_13rem_auto]">
           <Skeleton className="h-11 w-full sm:h-9" rounded="lg" />
@@ -211,10 +211,10 @@ function ActivityListSkeleton() {
 /* Overlay and Custom metrics: tabs, intro card, picker column, main column   */
 /* -------------------------------------------------------------------------- */
 
-function ActivityPanelSkeleton() {
+function ActivityPanelSkeleton({ showTabs = true }: { showTabs?: boolean }) {
   return (
     <div className="space-y-5 sm:space-y-6">
-      <ActivityTabsSkeleton />
+      {showTabs ? <ActivityTabsSkeleton /> : null}
 
       <section className="rounded-2xl surface-3d p-5 shadow-panel sm:p-7">
         <div className="flex items-start justify-between gap-3">
@@ -699,6 +699,37 @@ function WorkspaceSkeleton() {
             </div>
           </section>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Loading skeleton for the activities section below the persistent tab bar.
+ * The tabs never turn into placeholders; only the content below them does.
+ */
+export function ActivityLoadingSkeleton() {
+  const pathname = usePathname();
+  const path = normalizePath(pathname);
+  const list =
+    path === "/activities" ||
+    path === "/activities/saved" ||
+    path === "/activities/files";
+  const panel =
+    path === "/activities/overlay" || path === "/activities/metrics";
+  return (
+    <div aria-busy="true" aria-label="Loading page" className="page-loading-enter">
+      <span role="status" className="sr-only">
+        Loading page
+      </span>
+      <div aria-hidden="true">
+        {list ? (
+          <ActivityListSkeleton showTabs={false} />
+        ) : panel ? (
+          <ActivityPanelSkeleton showTabs={false} />
+        ) : (
+          <WorkspaceSkeleton />
+        )}
       </div>
     </div>
   );

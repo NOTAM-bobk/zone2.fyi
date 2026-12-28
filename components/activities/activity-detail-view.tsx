@@ -52,6 +52,10 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { LabGate } from "@/components/ui/lab-gate";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
+import {
+  slidingIndicatorClassName,
+  useSlidingIndicator,
+} from "@/components/ui/pill-tabs";
 import { LimitedBadge } from "@/components/ui/limited-badge";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -496,6 +500,81 @@ function NotFoundPanel() {
         </Link>
       </div>
     </section>
+  );
+}
+
+function ActivitySectionTabs({
+  tabs,
+  currentTab,
+  onSelect,
+}: {
+  tabs: readonly { id: ActivityTab; label: string }[];
+  currentTab: ActivityTab;
+  onSelect: (id: ActivityTab) => void;
+}) {
+  const { trackRef, indicatorRef, itemRefs } = useSlidingIndicator(
+    currentTab,
+    tabs.map((tab) => tab.id),
+    { matchHeight: false },
+  );
+  return (
+    <div
+      role="tablist"
+      aria-label="Activity sections"
+      className="-mb-px flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]"
+    >
+      <div ref={trackRef} className="relative flex min-w-0 items-center gap-1">
+        <span
+          ref={indicatorRef}
+          aria-hidden="true"
+          className={cn(
+            "bottom-0 h-0.5 rounded-full bg-on-surface",
+            slidingIndicatorClassName,
+          )}
+        />
+        {tabs.map((tab) => {
+          const selected = tab.id === currentTab;
+          return (
+            <button
+              key={tab.id}
+              ref={(node) => {
+                itemRefs.current[tab.id] = node;
+              }}
+              type="button"
+              role="tab"
+              id={`activity-tab-${tab.id}`}
+              aria-selected={selected}
+              aria-controls={`activity-tabpanel-${tab.id}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => onSelect(tab.id)}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
+                  return;
+                }
+                event.preventDefault();
+                const index = tabs.findIndex(
+                  (item) => item.id === currentTab,
+                );
+                const step = event.key === "ArrowRight" ? 1 : -1;
+                const next = tabs[(index + step + tabs.length) % tabs.length];
+                if (next) {
+                  onSelect(next.id);
+                  document.getElementById(`activity-tab-${next.id}`)?.focus();
+                }
+              }}
+              className={cn(
+                "relative z-10 h-12 shrink-0 px-2 text-sm font-medium transition-colors",
+                selected
+                  ? "text-on-surface"
+                  : "text-muted hover:text-on-surface",
+              )}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -1931,52 +2010,14 @@ export function ActivityDetailView({
           ) : (
             <>
               <div className="flex items-end justify-between gap-4 border-b border-outline">
-                <div
-                  role="tablist"
-                  aria-label="Activity sections"
-                  className="-mb-px flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]"
-                >
-                  {tabs.map((tab) => {
-                    const selected = tab.id === currentTab;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        id={`activity-tab-${tab.id}`}
-                        aria-selected={selected}
-                        aria-controls={`activity-tabpanel-${tab.id}`}
-                        tabIndex={selected ? 0 : -1}
-                        onClick={() => {
-                          setChartFocus(null);
-                          setActiveTab(tab.id);
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
-                            return;
-                          }
-                          event.preventDefault();
-                          const index = tabs.findIndex((item) => item.id === currentTab);
-                          const step = event.key === "ArrowRight" ? 1 : -1;
-                          const next = tabs[(index + step + tabs.length) % tabs.length];
-                          if (next) {
-                            setChartFocus(null);
-                            setActiveTab(next.id);
-                            document.getElementById(`activity-tab-${next.id}`)?.focus();
-                          }
-                        }}
-                        className={cn(
-                          "h-12 shrink-0 border-b-2 px-2 text-sm font-medium transition-colors",
-                          selected
-                            ? "border-on-surface text-on-surface"
-                            : "border-transparent text-muted hover:text-on-surface",
-                        )}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                <ActivitySectionTabs
+                  tabs={tabs}
+                  currentTab={currentTab}
+                  onSelect={(id) => {
+                    setChartFocus(null);
+                    setActiveTab(id);
+                  }}
+                />
                 <div className="shrink-0 pb-2">{notesButton}</div>
               </div>
 

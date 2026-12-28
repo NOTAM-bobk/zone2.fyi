@@ -11,7 +11,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ActivityFilesTabs } from "@/components/activities/activity-files-tabs";
 import { ActivitySourcePicker } from "@/components/activities/activity-source-picker";
 import { DataError } from "@/components/app/data-error";
 import { ChartTooltipCard } from "@/components/fitness/chart-tooltip";
@@ -384,7 +383,6 @@ export function ActivityOverlayView({
   if (overviewQuery.isPending) {
     return (
       <div className="space-y-5 sm:space-y-6">
-        <ActivityFilesTabs />
         <OverlaySkeleton />
       </div>
     );
@@ -393,7 +391,6 @@ export function ActivityOverlayView({
   if (overviewQuery.isError) {
     return (
       <div className="space-y-5 sm:space-y-6">
-        <ActivityFilesTabs />
         <DataError
           title="Could not load your activity files"
           error={overviewQuery.error}
@@ -406,7 +403,6 @@ export function ActivityOverlayView({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <ActivityFilesTabs />
       {header}
 
       {!libraryAvailable ? (

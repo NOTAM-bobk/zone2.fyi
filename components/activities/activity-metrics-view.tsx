@@ -20,7 +20,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ActivityFilesTabs } from "@/components/activities/activity-files-tabs";
 import { ActivitySourcePicker } from "@/components/activities/activity-source-picker";
 import { DataError } from "@/components/app/data-error";
 import { ChartTooltipCard } from "@/components/fitness/chart-tooltip";
@@ -482,8 +481,6 @@ export function ActivityMetricsView({
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <ActivityFilesTabs />
-
       <section
         aria-labelledby="metrics-heading"
         className="rounded-2xl surface-3d p-5 shadow-panel sm:p-7"

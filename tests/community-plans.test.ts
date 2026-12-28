@@ -42,7 +42,9 @@ import {
   updateCommunityPlan,
 } from "@/lib/community-plans/supabase";
 import {
+  BUILT_IN_COMMUNITY_PLANS,
   DEMO_COMMUNITY_PLANS,
+  getBuiltInCommunityPlan,
   getDemoCommunityPlan,
 } from "@/lib/demo/community-plans";
 import { buildTrainingPlan, defaultPlanForm } from "@/lib/plan-templates";
@@ -472,6 +474,37 @@ describe("demo community plans and library filters", () => {
     expect(getDemoCommunityPlan("demo-missing")).toBeNull();
   });
 
+  it("ships the built-in Josh Kerr training plan with valid content", () => {
+    expect(BUILT_IN_COMMUNITY_PLANS).toHaveLength(1);
+    const plan = getBuiltInCommunityPlan("demo-josh-kerr-training-plan");
+    expect(plan).not.toBeNull();
+    if (!plan) return;
+    expect(plan.demo).toBeUndefined();
+    expect(plan.title).toBe("Josh Kerr training plan");
+    expect(plan.weeks).toBe(8);
+    expect(plan.sessionsPerWeek).toBe(5);
+    expect(plan.structure.weeks).toHaveLength(8);
+    for (const week of plan.structure.weeks) {
+      expect(
+        week.sessions.filter((session) => session.type !== "rest"),
+      ).toHaveLength(5);
+    }
+    expect(
+      communityPlanContentSchema.safeParse({
+        title: plan.title,
+        description: plan.description,
+        sport: plan.sport,
+        goalType: plan.goalType,
+        weeks: plan.weeks,
+        sessionsPerWeek: plan.sessionsPerWeek,
+        level: plan.level,
+        tags: plan.tags,
+        structure: plan.structure,
+      }).success,
+    ).toBe(true);
+    expect(plan.description).toContain("not Josh Kerr's official plan");
+  });
+
   it("searches by title, filters, and sorts", () => {
     const query = (overrides: Partial<CommunityPlanQuery>) => ({
       ...EMPTY_COMMUNITY_PLAN_QUERY,
@@ -594,6 +627,21 @@ describe("community plan storage", () => {
     expect(text).not.toContain("owner@example.com");
     expect(text).not.toContain("owner_account_id");
     expect(text).not.toContain("structure");
+  });
+
+  it("keeps the built-in Josh Kerr plan in an otherwise empty live library", async () => {
+    installFetch(({ url, method }) => {
+      if (tableOf(url) === "mytempo_community_plans" && method === "GET") {
+        return json([]);
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+    const plans = await listPublicCommunityPlans(EMPTY_COMMUNITY_PLAN_QUERY);
+    expect(plans.map((plan) => plan.id)).toEqual([
+      "demo-josh-kerr-training-plan",
+    ]);
+    expect(plans[0]?.title).toBe("Josh Kerr training plan");
+    expect(plans[0]?.description).toContain("not Josh Kerr's official plan");
   });
 
   it("returns null for unpublished or missing detail rows", async () => {
@@ -726,8 +774,13 @@ describe("community plans API routes", () => {
     const payload = await response.json();
     expect(payload.ok).toBe(true);
     expect(payload.demo).toBe(true);
-    expect(payload.plans).toHaveLength(4);
+    expect(payload.plans).toHaveLength(5);
     expect(payload.plans[0].id).toBe("demo-half-marathon");
+    expect(
+      payload.plans.some(
+        (plan: { id: string }) => plan.id === "demo-josh-kerr-training-plan",
+      ),
+    ).toBe(true);
     expect(fetchMock).not.toHaveBeenCalled();
 
     const demoDetail = await getCommunityPlan(
@@ -823,6 +876,74 @@ describe("community plans API routes", () => {
     expect(text).not.toContain(ACCOUNT_ID);
     expect(text).not.toContain("owner@example.com");
     expect(text).not.toContain("owner_account_id");
+  });
+
+  it("serves the built-in Josh Kerr plan in a live empty library and copies it", async () => {
+    installFetch(({ url, method }) => {
+      if (tableOf(url) === "mytempo_community_plans" && method === "GET") {
+        return json([]);
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+    const response = await getCommunityPlans(
+      makeRequest("/api/community/plans"),
+    );
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload).toMatchObject({ ok: true, configured: true, demo: false });
+    expect(payload.plans.map((plan: { id: string }) => plan.id)).toEqual([
+      "demo-josh-kerr-training-plan",
+    ]);
+    expect(payload.plans[0].demo).toBeUndefined();
+
+    const detail = await getCommunityPlan(
+      makeRequest("/api/community/plans/demo-josh-kerr-training-plan"),
+      context("demo-josh-kerr-training-plan"),
+    );
+    expect(detail.status).toBe(200);
+    expect((await detail.json()).plan).toMatchObject({
+      title: "Josh Kerr training plan",
+      weeks: 8,
+      authorName: "Zone2 editorial",
+    });
+
+    await signIn(ACCOUNT);
+    const { calls } = installFetch(({ url, method }) => {
+      if (tableOf(url) === "mytempo_training_plans" && method === "POST") {
+        return json(
+          [
+            privateRow({
+              id: COPY_ID,
+              title: "Josh Kerr training plan",
+              source_plan_id: "demo-josh-kerr-training-plan",
+              source_title: "Josh Kerr training plan",
+              source_author: "Zone2 editorial",
+            }),
+          ],
+          201,
+        );
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+    const copy = await copyCommunityPlanRoute(
+      makeRequest("/api/community/plans/demo-josh-kerr-training-plan/copy", {
+        method: "POST",
+      }),
+      context("demo-josh-kerr-training-plan"),
+    );
+    expect(copy.status).toBe(200);
+    expect((await copy.json()).plan).toMatchObject({
+      id: COPY_ID,
+      title: "Josh Kerr training plan",
+      source: {
+        planId: "demo-josh-kerr-training-plan",
+        title: "Josh Kerr training plan",
+        authorName: "Zone2 editorial",
+      },
+    });
+    expect(
+      calls.some((call) => tableOf(call.url) === "mytempo_community_plans"),
+    ).toBe(false);
   });
 
   it("returns detail only for published plans", async () => {

@@ -263,21 +263,91 @@ const CYCLING_WEEKS: readonly CommunityPlanWeek[] = [
   ]),
 ];
 
-function defineDemoPlan(input: {
-  id: string;
-  title: string;
-  description: string;
-  sport: CommunityPlanDetail["sport"];
-  goalType: CommunityPlanDetail["goalType"];
-  sessionsPerWeek: number;
-  level: CommunityPlanDetail["level"];
-  tags: string[];
-  authorName: string;
-  copyCount: number;
-  publishedAt: string;
-  updatedAt: string;
-  weeks: readonly CommunityPlanWeek[];
-}): CommunityPlanDetail {
+const JOSH_KERR_WEEKS: readonly CommunityPlanWeek[] = [
+  week(1, "Build a calm rhythm: two quality days, easy running between them, and a long run with short strides.", [
+    [1, "easy", "Easy run + strides · 40 min", "Relaxed run at conversational effort (RPE 3–4/10). Finish with 4 × 20 s smooth strides on a flat path.", 40],
+    [2, "tempo", "Tempo · 3 × 6 min", "Warm up 15 min easy. Run 3 × 6 min at a controlled threshold effort (RPE 6–7/10) with 2 min easy jog between. Cool down 10 min easy. Add a short strength session after the run if you lift.", 55],
+    [3, "easy", "Easy run · 35 min", "Keep it easy and relaxed (RPE 3–4/10). No hard efforts today.", 35],
+    [5, "intervals", "Track session · 8 × 200 m", "Warm up 15 min easy with drills and 4 strides. Run 8 × 200 m at a controlled fast effort (RPE 7–8/10) with 200 m slow jog recovery. Cool down 10 min easy. Strength after the run if you lift.", 45],
+    [6, "rest", "Rest day", "Full rest from running. Walk, stretch, and get an early night.", null],
+    [0, "long", "Long run · 65 min", "Easy long run (RPE 4/10). Finish with 4 × 20 s relaxed strides in the last 20 min.", 65],
+  ]),
+  week(2, "Add a little volume: longer tempo blocks, 400 m repeats, and a 75 min long run.", [
+    [1, "easy", "Easy run + strides · 45 min", "Relaxed aerobic run at conversational pace. Finish with 4 × 20 s smooth strides.", 45],
+    [2, "tempo", "Tempo · 2 × 10 min", "Warm up 15 min easy. Run 2 × 10 min at a controlled threshold effort (RPE 6–7/10) with 3 min easy jog between. Cool down 10 min easy. Strength after the run if you lift.", 55],
+    [3, "easy", "Easy run · 40 min", "Keep the effort easy enough to chat (RPE 3–4/10). Stay relaxed on any hills.", 40],
+    [5, "intervals", "Track session · 6 × 400 m", "Warm up 15 min easy with drills and strides. Run 6 × 400 m at controlled 5K effort (RPE 7–8/10) with 90 s easy jog between. Cool down 10 min easy.", 45],
+    [6, "rest", "Rest day", "Full rest from running. Mobility and an early night help the next block.", null],
+    [0, "long", "Long run · 75 min", "Easy long run at RPE 4/10. Keep it relaxed and finish with 4 × 20 s strides.", 75],
+  ]),
+  week(3, "A steady build week: continuous tempo, 600 m repeats, and a long run with a controlled finish.", [
+    [1, "easy", "Easy run + strides · 45 min", "Easy conversational run, then 4 × 20 s strides. Keep the strides quick but relaxed.", 45],
+    [2, "tempo", "Tempo · 20 min", "Warm up 15 min easy. Hold 20 min at a controlled threshold effort (RPE 6–7/10). Cool down 10 min easy. Strength after the run if you lift.", 50],
+    [3, "easy", "Easy run · 40 min", "Relaxed easy run (RPE 3–4/10). No strides or hard efforts today.", 40],
+    [5, "intervals", "Track session · 5 × 600 m", "Warm up 15 min easy with drills and strides. Run 5 × 600 m at goal 5K effort (RPE 7–8/10), keeping the last 200 m smooth and quicker. 2 min slow jog between reps. Cool down 10 min easy.", 55],
+    [6, "rest", "Rest day", "Full rest from running. Eat well and hydrate.", null],
+    [0, "long", "Long run · 80 min", "Easy long run with the last 10 min at a controlled steady effort (RPE 5–6/10). Stay smooth.", 80],
+  ]),
+  week(4, "Cutback week: shorter sessions so the body absorbs the first three weeks.", [
+    [1, "easy", "Easy run + strides · 35 min", "Short easy run with 4 × 20 s light strides. Keep it relaxed.", 35],
+    [2, "tempo", "Tempo · 2 × 6 min", "Warm up 12 min easy. Run 2 × 6 min at a gentle threshold effort (RPE 6/10) with 2 min easy jog between. Cool down 10 min easy.", 40],
+    [3, "easy", "Easy run · 30 min", "Very easy recovery run. Keep the effort light the whole way.", 30],
+    [5, "intervals", "Sharpener · 6 × 200 m", "Warm up 12 min easy with drills. Run 6 × 200 m at a relaxed fast effort (RPE 7/10) with 200 m slow jog. Cool down 10 min easy.", 35],
+    [6, "rest", "Rest day", "Full rest from running. A walk counts as active recovery.", null],
+    [0, "long", "Long run · 60 min", "Relaxed long run at easy effort. Finish feeling fresh, not tired.", 60],
+  ]),
+  week(5, "Back to building: longer tempo, 6 × 800 m at 5K effort, and a long run with pickups.", [
+    [1, "easy", "Easy run + strides · 45 min", "Easy running at conversational pace, then 4 × 20 s smooth strides.", 45],
+    [2, "tempo", "Tempo · 3 × 8 min", "Warm up 15 min easy. Run 3 × 8 min at a controlled threshold effort (RPE 6–7/10) with 2 min easy jog between. Cool down 10 min easy. Strength after the run if you lift.", 55],
+    [3, "easy", "Easy run · 40 min", "Easy recovery run. Keep the effort easy enough to hold a conversation.", 40],
+    [5, "intervals", "Track session · 6 × 800 m", "Warm up 15 min easy with drills and strides. Run 6 × 800 m: first 600 m at goal 5K pace, last 200 m faster. 2 min very slow jog between reps. Effort 7–8/10, not all-out. Cool down 10 min easy.", 60],
+    [6, "rest", "Rest day", "Full rest from running. Walk a little and stretch.", null],
+    [0, "long", "Long run · 85 min + pickups", "Easy long run with 2 × 6 min controlled pickups at RPE 6/10 in the second half. Recover to easy between them.", 85],
+  ]),
+  week(6, "Race-specific week: 8 × 400 m a touch faster than goal race pace and a 90 min long run.", [
+    [1, "easy", "Easy run + strides · 50 min", "Aerobic run at conversational effort, then 4 × 20 s strides. Keep it light.", 50],
+    [2, "tempo", "Tempo · 25 min + strides", "Warm up 15 min easy. Hold 25 min at a controlled threshold effort (RPE 6–7/10). Cool down 10 min easy, then 4 × 20 s strides. Strength after the run if you lift.", 55],
+    [3, "easy", "Easy run · 40 min", "Easy recovery run. No hard efforts today; let the legs absorb the work.", 40],
+    [5, "intervals", "Track session · 8 × 400 m", "Warm up 15 min easy with drills and strides. Run 8 × 400 m slightly faster than goal 1500 m or 5K race pace (RPE 8–9/10) with 90 s easy jog between. Cool down 10 min easy. Strength after the run if you lift.", 55],
+    [6, "rest", "Rest day", "Full rest from running. Hydrate, eat well, and sleep well.", null],
+    [0, "long", "Long run · 90 min + pickups", "Easy long run with 3 × 6 min controlled pickups at RPE 6/10 in the second half. Keep the pickups smooth, not flat out.", 90],
+  ]),
+  week(7, "Sharpen: less volume, 4 × 800 m at race effort, and a shorter long run.", [
+    [1, "easy", "Easy run + strides · 40 min", "Relaxed easy run with 4 × 20 s strides. Keep the strides crisp.", 40],
+    [2, "tempo", "Tempo · 2 × 8 min", "Warm up 15 min easy. Run 2 × 8 min at threshold effort (RPE 6–7/10) with 2 min easy jog between. Cool down 10 min easy.", 45],
+    [3, "easy", "Easy run · 35 min", "Short easy run. Stay relaxed and save energy for Friday.", 35],
+    [5, "intervals", "Race-pace session · 4 × 800 m", "Warm up 15 min easy with drills and strides. Run 4 × 800 m at race effort (RPE 8/10) with 2–3 min easy jog between. Stay relaxed and smooth. Cool down 10 min easy.", 50],
+    [6, "rest", "Rest day", "Full rest from running. Check your race kit and plan race-day breakfast.", null],
+    [0, "long", "Long run · 65 min", "Relaxed long run at easy effort, finishing with 4 × 20 s strides.", 65],
+  ]),
+  week(8, "Race week: short touches, extra rest, then a 1500 m or 5K race or time trial.", [
+    [1, "easy", "Easy run + strides · 30 min", "Short easy run with 4 × 20 s relaxed strides. Keep it light.", 30],
+    [2, "intervals", "Race-pace touch · 4 × 200 m", "Warm up 15 min easy with drills and strides. Run 4 × 200 m at goal race pace with full easy recovery. Cool down 10 min easy.", 35],
+    [3, "easy", "Easy run · 25 min", "Very easy shakeout run. Keep the effort light and your stride loose.", 25],
+    [5, "easy", "Shakeout · 20 min", "Very easy run with 4 × 20 s relaxed strides. Finish feeling fresh.", 20],
+    [6, "rest", "Rest day", "Rest and prepare your kit, breakfast, and race plan. Get an early night.", null],
+    [0, "race", "Race day · 1500 m or 5K", "Warm up 15–20 min easy with drills and strides. Run controlled early, stay relaxed, and build the last lap or kilometre. Effort 8–9/10, not all-out.", 45],
+  ]),
+];
+
+function defineDemoPlan(
+  input: {
+    id: string;
+    title: string;
+    description: string;
+    sport: CommunityPlanDetail["sport"];
+    goalType: CommunityPlanDetail["goalType"];
+    sessionsPerWeek: number;
+    level: CommunityPlanDetail["level"];
+    tags: string[];
+    authorName: string;
+    copyCount: number;
+    publishedAt: string;
+    updatedAt: string;
+    weeks: readonly CommunityPlanWeek[];
+  },
+  options: { demo?: boolean } = {},
+): CommunityPlanDetail {
   const structure = { weeks: [...input.weeks] };
   return {
     id: input.id,
@@ -294,7 +364,7 @@ function defineDemoPlan(input: {
     publishedAt: input.publishedAt,
     updatedAt: input.updatedAt,
     structure,
-    demo: true,
+    ...(options.demo === false ? {} : { demo: true }),
   };
 }
 
@@ -365,10 +435,39 @@ export const DEMO_COMMUNITY_PLANS: readonly CommunityPlanDetail[] = [
   }),
 ];
 
+/**
+ * Editorial built-in plans that stay in the public library even when shared
+ * storage already has community plans. Read-only, like the demo samples.
+ */
+export const BUILT_IN_COMMUNITY_PLANS: readonly CommunityPlanDetail[] = [
+  defineDemoPlan({
+    id: "demo-josh-kerr-training-plan",
+    title: "Josh Kerr training plan",
+    description:
+      "An eight-week 1500 m/5K block inspired by publicly reported training habits of Josh Kerr and coach Danny Mackey: two quality days, easy running between them, a long run with pickups, and strength after hard days. A recreational adaptation for intermediate runners. This is not Josh Kerr's official plan and is not endorsed by him or his team. Scale volume to your own fitness and use effort, not elite paces.",
+    sport: "run",
+    goalType: "5k",
+    sessionsPerWeek: 5,
+    level: "intermediate",
+    tags: ["1500m", "5K", "Middle distance"],
+    authorName: "Zone2 editorial",
+    copyCount: 0,
+    publishedAt: "2026-12-28T08:00:00.000Z",
+    updatedAt: "2026-12-28T08:00:00.000Z",
+    weeks: JOSH_KERR_WEEKS,
+  }, { demo: false }),
+];
+
 export function getDemoCommunityPlan(
   id: string,
 ): CommunityPlanDetail | null {
   return DEMO_COMMUNITY_PLANS.find((plan) => plan.id === id) ?? null;
+}
+
+export function getBuiltInCommunityPlan(
+  id: string,
+): CommunityPlanDetail | null {
+  return BUILT_IN_COMMUNITY_PLANS.find((plan) => plan.id === id) ?? null;
 }
 
 export function demoCommunityPlanSessionCounts(): Record<string, number> {

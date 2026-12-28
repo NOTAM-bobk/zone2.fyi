@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { Bookmark } from "lucide-react";
-import { ActivityFilesTabs } from "@/components/activities/activity-files-tabs";
 import { ActivityRow } from "@/components/activities/activity-row";
 import { buttonClassName } from "@/components/ui/button";
 import { MascotBadge } from "@/components/ui/mascot";
@@ -18,8 +17,6 @@ export function SavedActivitiesView() {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <ActivityFilesTabs />
-
       <section
         aria-labelledby="saved-activities-heading"
         className="rounded-2xl surface-3d p-5 shadow-panel sm:p-7"

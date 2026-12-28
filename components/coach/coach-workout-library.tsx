@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { Dumbbell, Library, Plus } from "lucide-react";
 import { PageHeading } from "@/components/app/page-heading";
 import { WorkoutBuilder } from "@/components/planning/workout-builder";
@@ -8,8 +8,7 @@ import { WorkoutLibrary } from "@/components/planning/workout-library";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { MascotBadge } from "@/components/ui/mascot";
-import { ScrollEdgeMask } from "@/components/ui/scroll-edge-mask";
-import { useScrollEdges } from "@/hooks/use-scroll-edges";
+import { PillTabBar } from "@/components/ui/pill-tabs";
 import {
   useCoachWorkouts,
   useDeleteCoachWorkout,
@@ -17,7 +16,6 @@ import {
 } from "@/hooks/use-coach";
 import type { ProviderStatus } from "@/lib/providers";
 import type { WorkoutLibraryEntry } from "@/lib/workout-library";
-import { cn } from "@/lib/utils";
 
 const COACHING_MIGRATION =
   "supabase/migrations/20261224000000_zone2_coaching.sql";
@@ -51,20 +49,7 @@ export function CoachWorkoutLibrary({
   const saveWorkout = useSaveCoachWorkout();
   const deleteWorkout = useDeleteCoachWorkout();
 
-  const tabRefs = useRef<Record<CoachLibraryMode, HTMLButtonElement | null>>({
-    workout: null,
-    library: null,
-  });
   const [mode, setMode] = useState<CoachLibraryMode>("library");
-  const {
-    ref: tabsScrollerRef,
-    edges: tabEdges,
-    onScroll: onTabsScroll,
-    revealActive: revealActiveTab,
-  } = useScrollEdges<HTMLDivElement>(mode);
-  useEffect(() => {
-    revealActiveTab('[role="tab"][aria-selected="true"]');
-  }, [revealActiveTab, mode]);
   const [visited, setVisited] = useState<ReadonlySet<CoachLibraryMode>>(
     () => new Set<CoachLibraryMode>(["library"]),
   );
@@ -86,22 +71,6 @@ export function CoachWorkoutLibrary({
     setVisited((current) =>
       current.has(next) ? current : new Set(current).add(next),
     );
-  }
-
-  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    const order = MODES.map((item) => item.id);
-    const current = order.indexOf(mode);
-    let next = current;
-    if (event.key === "ArrowRight") next = (current + 1) % order.length;
-    else if (event.key === "ArrowLeft")
-      next = (current - 1 + order.length) % order.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = order.length - 1;
-    else return;
-    event.preventDefault();
-    const nextMode = order[next]!;
-    selectMode(nextMode);
-    tabRefs.current[nextMode]?.focus();
   }
 
   function resetMessages() {
@@ -154,24 +123,48 @@ export function CoachWorkoutLibrary({
     }
   }
 
-  if (workoutsQuery.isPending && !workoutsQuery.data) {
-    return (
-      <div
-        aria-busy="true"
-        aria-label="Loading workout library"
-        className="space-y-5"
-      >
-        <span className="skeleton block h-12 w-72 max-w-full rounded-2xl" />
-        <span className="skeleton block h-64 w-full rounded-2xl" />
-      </div>
-    );
-  }
+  const initialLoading = workoutsQuery.isPending && !workoutsQuery.data;
+  const initialError = workoutsQuery.isError && !workoutsQuery.data;
 
-  if (workoutsQuery.isError && !workoutsQuery.data) {
-    return (
-      <div className="space-y-5">
-        <PageHeading title="Workout library" />
-        <div className="rounded-2xl surface-3d p-6 text-center shadow-panel">
+  return (
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <PillTabBar
+          items={MODES}
+          value={mode}
+          onChange={selectMode}
+          ariaLabel="Workout tools"
+          idPrefix="coach-workout-tab"
+          panelIdPrefix="coach-workout-panel"
+        />
+        {mode === "workout" &&
+        editing &&
+        !initialLoading &&
+        !initialError &&
+        configured ? (
+          <Button variant="outline" className="sm:ml-auto" onClick={startNew}>
+            <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
+            New workout
+          </Button>
+        ) : null}
+      </div>
+
+      {initialLoading ? (
+        <div
+          aria-busy="true"
+          aria-label="Loading workout library"
+          className="space-y-5"
+        >
+          <span className="sr-only">Loading workout library...</span>
+          <div aria-hidden="true" className="space-y-5">
+            <span className="skeleton block h-10 w-48 max-w-full rounded-xl" />
+            <span className="skeleton block h-64 w-full rounded-2xl" />
+          </div>
+        </div>
+      ) : initialError ? (
+        <>
+          <PageHeading title="Workout library" />
+          <div className="rounded-2xl surface-3d p-6 text-center shadow-panel">
           <MascotBadge pose="oops" size={56} className="mx-auto" />
           <h2 className="display-title mt-3 text-xl text-on-surface">
             Could not load your workout library
@@ -190,16 +183,12 @@ export function CoachWorkoutLibrary({
           >
             {workoutsQuery.isFetching ? "Trying again..." : "Try again"}
           </Button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!configured) {
-    return (
-      <div className="space-y-5">
-        <PageHeading title="Workout library" />
-        <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/40 p-5 sm:p-6">
+          </div>
+        </>
+      ) : !configured ? (
+        <>
+          <PageHeading title="Workout library" />
+          <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/40 p-5 sm:p-6">
           <MascotBadge pose="plan" size={52} />
           <h2 className="display-title mt-3 text-xl text-on-surface">
             Workout library storage is not set up yet
@@ -228,125 +217,66 @@ export function CoachWorkoutLibrary({
               for this deployment, then reload this page.
             </li>
           </ol>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-5 sm:space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 max-w-full">
-          <div
-            ref={tabsScrollerRef}
-            role="tablist"
-            aria-label="Workout tools"
-            onScroll={onTabsScroll}
-            className="scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl surface-3d p-1 shadow-panel sm:flex-wrap sm:overflow-visible"
-          >
-          {MODES.map((item) => {
-            const active = item.id === mode;
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                ref={(node) => {
-                  tabRefs.current[item.id] = node;
-                }}
-                id={`coach-workout-tab-${item.id}`}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-controls={`coach-workout-panel-${item.id}`}
-                tabIndex={active ? 0 : -1}
-                onClick={() => selectMode(item.id)}
-                onKeyDown={handleTabKeyDown}
-                className={cn(
-                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[0.8125rem] font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-8",
-                  active
-                    ? "bg-on-surface font-semibold text-surface"
-                    : "text-muted hover:bg-surface-muted hover:text-on-surface",
-                )}
-              >
-                <Icon
-                  aria-hidden="true"
-                  className="size-3.5 shrink-0"
-                  strokeWidth={1.9}
-                />
-                {item.label}
-              </button>
-            );
-          })}
           </div>
-          <ScrollEdgeMask
-            edges={tabEdges}
-            tone="surface"
-            radius="2xl"
-            className="sm:hidden"
-          />
-        </div>
-        {mode === "workout" && editing ? (
-          <Button variant="outline" className="sm:ml-auto" onClick={startNew}>
-            <Plus aria-hidden="true" className="size-4" strokeWidth={2} />
-            New workout
-          </Button>
-        ) : null}
-      </div>
-
-      {notice ? (
-        <p
-          role="status"
-          className="rounded-xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-3.5 py-2.5 text-sm text-on-surface"
-        >
-          {notice}
-        </p>
-      ) : null}
-      {actionError ? <InlineAlert tone="error">{actionError}</InlineAlert> : null}
-
-      {visited.has("workout") ? (
-        <div
-          id="coach-workout-panel-workout"
-          role="tabpanel"
-          aria-labelledby="coach-workout-tab-workout"
-          tabIndex={0}
-          hidden={mode !== "workout"}
-          className="focus-visible:outline-none"
-        >
-          {editing ? (
-            <p className="mb-2 text-xs font-medium text-muted">
-              Editing &quot;{editing.name}&quot;. Saving updates this saved
-              workout.
+        </>
+      ) : (
+        <>
+          {notice ? (
+            <p
+              role="status"
+              className="rounded-xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft px-3.5 py-2.5 text-sm text-on-surface"
+            >
+              {notice}
             </p>
           ) : null}
-          <WorkoutBuilder
-            key={builderToken}
-            providers={providers}
-            libraryMode
-            loadedWorkout={loadedWorkout}
-            onSaveToLibrary={handleSave}
-          />
-        </div>
-      ) : null}
+          {actionError ? <InlineAlert tone="error">{actionError}</InlineAlert> : null}
 
-      {visited.has("library") ? (
-        <div
-          id="coach-workout-panel-library"
-          role="tabpanel"
-          aria-labelledby="coach-workout-tab-library"
-          tabIndex={0}
-          hidden={mode !== "library"}
-          className="focus-visible:outline-none"
-        >
-          <WorkoutLibrary
-            workouts={workouts}
-            canUseCalendar={false}
-            description="Saved workouts for your athletes, stored on your account. Open one in the builder to change it, or pick one when you plan an activity."
-            onLoad={startEdit}
-            onDelete={(id) => void handleDelete(id)}
-            onOpenBuilder={startNew}
-          />
-        </div>
-      ) : null}
+          {visited.has("workout") ? (
+            <div
+              id="coach-workout-panel-workout"
+              role="tabpanel"
+              aria-labelledby="coach-workout-tab-workout"
+              tabIndex={0}
+              hidden={mode !== "workout"}
+              className="focus-visible:outline-none"
+            >
+              {editing ? (
+                <p className="mb-2 text-xs font-medium text-muted">
+                  Editing &quot;{editing.name}&quot;. Saving updates this saved
+                  workout.
+                </p>
+              ) : null}
+              <WorkoutBuilder
+                key={builderToken}
+                providers={providers}
+                libraryMode
+                loadedWorkout={loadedWorkout}
+                onSaveToLibrary={handleSave}
+              />
+            </div>
+          ) : null}
+
+          {visited.has("library") ? (
+            <div
+              id="coach-workout-panel-library"
+              role="tabpanel"
+              aria-labelledby="coach-workout-tab-library"
+              tabIndex={0}
+              hidden={mode !== "library"}
+              className="focus-visible:outline-none"
+            >
+              <WorkoutLibrary
+                workouts={workouts}
+                canUseCalendar={false}
+                description="Saved workouts for your athletes, stored on your account. Open one in the builder to change it, or pick one when you plan an activity."
+                onLoad={startEdit}
+                onDelete={(id) => void handleDelete(id)}
+                onOpenBuilder={startNew}
+              />
+            </div>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

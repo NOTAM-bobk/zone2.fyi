@@ -569,7 +569,12 @@ export function AppShell({
             <>
               <ScrollEdgeBlur key={pathname} />
               <div
-                key={pathname}
+                key={
+                  pathname === "/activities" ||
+                  pathname.startsWith("/activities/")
+                    ? "activities-section"
+                    : pathname
+                }
                 className="page-enter mx-auto w-full max-w-[1160px] px-4 pb-24 pt-5 sm:px-6 sm:pt-6 md:px-8 md:pb-12 md:pt-7"
               >
                 {children}

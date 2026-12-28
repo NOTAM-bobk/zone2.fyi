@@ -495,7 +495,7 @@ export function PlanBuilder({ canAddToCalendar }: { canAddToCalendar: boolean })
                   />
                 </PlanningField>
 
-                <div>
+                <div className="min-w-0 sm:col-span-2 xl:col-span-1">
                   <span
                     id={`${FIELD_IDS.level}-label`}
                     className="block text-xs font-semibold text-on-surface"
