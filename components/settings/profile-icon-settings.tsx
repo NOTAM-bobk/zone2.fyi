@@ -93,8 +93,8 @@ export function ProfileIconSettings({
         </p>
         <p className="mt-0.5 max-w-md text-sm leading-relaxed text-muted">
           {savedToAccount
-            ? "Shown in the account menu and Progress. You get a free default avatar from DiceBear, or add your own image. The image is resized on this device and saved to your zone2 account."
-            : "Shown in the account menu and Progress. You get a free default avatar from DiceBear, or add your own image. The image is resized and saved only in this browser's local storage."}
+            ? "Saved to your account."
+            : "Saved in this browser only."}
         </p>
         {error ? (
           <InlineAlert tone="error" className="mt-3">

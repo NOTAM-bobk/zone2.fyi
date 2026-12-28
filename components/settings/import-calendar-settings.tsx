@@ -92,7 +92,7 @@ export function ImportCalendarSettings() {
   return (
     <CollapsibleSection
       title="Imported calendar"
-      description="Upload an .ics calendar file to fill dates on your calendar. Imported dates show as read-only entries and stay on this device."
+      description="Show dates from an .ics file. Stays on this device."
     >
       <div className="space-y-4 px-5 py-5 sm:px-6">
         {calendar ? (

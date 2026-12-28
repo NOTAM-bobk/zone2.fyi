@@ -141,8 +141,7 @@ export function BillingSettings({
       <SettingsGroup
         title="Plan"
         headingId="billing-heading"
-        description="Your zone2.fyi plan, invoices, and billing settings."
-      >
+              >
         <p className="px-5 py-4 text-sm leading-relaxed text-muted sm:px-6">
           Demo mode is read-only. Create a zone2 account to see your plan and
           billing.
@@ -156,8 +155,7 @@ export function BillingSettings({
       <SettingsGroup
         title="Plan"
         headingId="billing-heading"
-        description="Your zone2.fyi plan, invoices, and billing settings."
-      >
+              >
         <p
           role="status"
           className="inline-flex items-center gap-1.5 px-5 py-4 text-sm text-muted sm:px-6"
@@ -177,8 +175,7 @@ export function BillingSettings({
       <SettingsGroup
         title="Plan"
         headingId="billing-heading"
-        description="Your zone2.fyi plan, invoices, and billing settings."
-      >
+              >
         <div className="space-y-3 px-5 py-4 sm:px-6">
           <InlineAlert tone="error">
             {billingQuery.error instanceof ApiClientError
@@ -219,7 +216,7 @@ export function BillingSettings({
       <SettingsGroup
         title="Plan"
         headingId="billing-heading"
-        description="Your zone2.fyi plan, invoices, and billing settings. Payments are handled by Stripe."
+        description="Payments by Stripe."
       >
         <div className="space-y-4 px-5 py-4 sm:px-6">
           {billingReturn === "success" ? (
@@ -333,7 +330,7 @@ export function BillingSettings({
       ) : null}
 
       {hasCustomer && invoices.length > 0 ? (
-        <SettingsGroup title="Invoices" description="Recent receipts from Stripe.">
+        <SettingsGroup title="Invoices">
           <ul className="divide-y divide-outline">
             {invoices.map((invoice) => (
               <li

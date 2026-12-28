@@ -775,7 +775,7 @@ export function FitnessView({
                         ? `CTL · ${formatDayShort(pmcSummary.date)}`
                         : "CTL"
                     }
-                    help="Fitness (CTL) is your rolling 42-day training load. More load raises it, and rest days lower it slowly."
+                    help="Fitness (CTL) is your rolling 42-day average of daily training load (TSS). More load raises it, and rest days lower it slowly."
                   />
                 </Reveal>
                 <Reveal className="min-w-0" delay={0.05}>
@@ -783,7 +783,7 @@ export function FitnessView({
                     label="Fatigue"
                     value={formatOneDecimal(pmcSummary?.atl ?? null)}
                     hint="ATL"
-                    help="Fatigue (ATL) is your rolling 7-day training load. It moves faster than fitness and shows your recent stress."
+                    help="Fatigue (ATL) is your rolling 7-day average of daily training load (TSS). It moves faster than fitness and shows your recent stress."
                   />
                 </Reveal>
                 <Reveal className="min-w-0" delay={0.1}>
@@ -841,6 +841,10 @@ export function FitnessView({
                     >
                       Fitness and form
                     </h2>
+                    <p className="mt-0.5 text-xs text-muted">
+                      Training Stress Score (TSS) from each session drives
+                      fitness, fatigue, and form.
+                    </p>
                   </div>
                   <ul
                     aria-label="Chart legend"

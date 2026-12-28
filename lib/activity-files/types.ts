@@ -23,7 +23,7 @@ export type ActivityFileFormat = (typeof ACTIVITY_FILE_FORMATS)[number];
 export type ActivityFileStatus = "pending" | "processing" | "ready" | "failed";
 
 /** Where a training load number came from. */
-export type TrainingLoadSource = "device" | "heart_rate" | "power";
+export type TrainingLoadSource = "device" | "heart_rate" | "power" | "pace";
 
 /** Lightweight workout summary shown in lists. Never includes raw streams. */
 export type ActivityFileSummary = {

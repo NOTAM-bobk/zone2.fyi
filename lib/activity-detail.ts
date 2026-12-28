@@ -824,23 +824,23 @@ export function buildStatGroups(
   }
   addIfPresent(
     load,
-    "Power load",
+    "Power TSS",
     formatRounded(detail.powerLoad),
-    undefined,
+    "From power",
     panelGraph("power", "power"),
   );
   addIfPresent(
     load,
-    "HR load",
+    "hrTSS",
     formatRounded(detail.hrLoad),
-    undefined,
+    "From heart rate",
     panelGraph("heartrate", "heartRate"),
   );
   addIfPresent(
     load,
-    "Pace load",
+    "rTSS",
     formatRounded(detail.paceLoad),
-    undefined,
+    "From pace",
     panelGraph("speed", "speed"),
   );
   addIfPresent(

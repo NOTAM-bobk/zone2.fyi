@@ -66,9 +66,11 @@ export function trainingLoadSourceLabel(
     case "device":
       return "From the device";
     case "heart_rate":
-      return "Estimated from heart rate";
+      return "Estimated from heart rate (hrTSS)";
     case "power":
-      return "Estimated from power";
+      return "Estimated from power (TSS)";
+    case "pace":
+      return "Estimated from pace (rTSS)";
     default:
       return null;
   }

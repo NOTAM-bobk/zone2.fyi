@@ -4,6 +4,13 @@ import type {
   ActivityFileStreams,
   TrainingLoadSource,
 } from "@/lib/activity-files/types";
+import {
+  estimateSessionTss,
+  normalizedPaceFromStreams,
+  normalizedPowerFromStreams,
+  usesPaceTss,
+  type TssThresholdOverrides,
+} from "@/lib/tss";
 
 /** A user-facing problem found while reading an activity file. */
 export class ActivityFileParseError extends Error {
@@ -97,13 +104,6 @@ export const MAX_STORED_SAMPLES = 100_000;
 const MAX_DURATION_SECONDS = 7 * 86_400;
 const EARTH_RADIUS_METERS = 6_371_008.8;
 const MOVING_SPEED_MPS = 0.5;
-
-/**
- * Default thresholds for estimated training load when a file has no device
- * value. Load follows the familiar intensity-squared hours formula.
- */
-export const DEFAULT_THRESHOLD_HEART_RATE = 160;
-export const DEFAULT_THRESHOLD_POWER_WATTS = 250;
 
 const SPORT_TITLE_LABELS: Record<string, string> = {
   Run: "Run",
@@ -203,30 +203,6 @@ function maximum(values: readonly (number | null)[]): number | null {
     if (max === null || value > max) max = value;
   }
   return max;
-}
-
-/**
- * Estimate training load from heart rate (threshold 160 bpm) or power
- * (threshold 250 W). Used only when the file has no device value.
- */
-export function estimateTrainingLoad(input: {
-  durationSeconds: number;
-  averageHeartRate: number | null;
-  averagePowerWatts: number | null;
-}): { load: number; source: "heart_rate" | "power" } | null {
-  if (!(input.durationSeconds > 0)) return null;
-  const hours = input.durationSeconds / 3_600;
-  if (input.averageHeartRate !== null && input.averageHeartRate >= 60) {
-    const intensity = input.averageHeartRate / DEFAULT_THRESHOLD_HEART_RATE;
-    const load = round(hours * intensity * intensity * 100, 1);
-    return load > 0 ? { load, source: "heart_rate" } : null;
-  }
-  if (input.averagePowerWatts !== null && input.averagePowerWatts > 0) {
-    const intensity = input.averagePowerWatts / DEFAULT_THRESHOLD_POWER_WATTS;
-    const load = round(hours * intensity * intensity * 100, 1);
-    return load > 0 ? { load, source: "power" } : null;
-  }
-  return null;
 }
 
 /** Local wall-clock start from a file, when it is a valid date-time. */
@@ -388,7 +364,10 @@ function buildStreams(
  * Turn raw parser output into clean, index-aligned JSON arrays and a
  * summary. Throws ActivityFileParseError when the file cannot make a workout.
  */
-export function normalizeActivity(raw: RawActivity): ParsedActivityFile {
+export function normalizeActivity(
+  raw: RawActivity,
+  thresholds?: TssThresholdOverrides | null,
+): ParsedActivityFile {
   const timed: { t: number; sample: RawSample }[] = [];
   for (const sample of raw.samples) {
     const t = finiteOrNull(sample.t);
@@ -561,6 +540,8 @@ export function normalizeActivity(raw: RawActivity): ParsedActivityFile {
   const calories =
     rawCalories !== null && rawCalories > 0 ? Math.round(rawCalories) : null;
 
+  const sport = normalizeActivitySport(raw.sport);
+
   const deviceLoad = finiteOrNull(raw.totals.trainingLoad);
   let trainingLoad: number | null = null;
   let trainingLoadSource: TrainingLoadSource | null = null;
@@ -571,10 +552,19 @@ export function normalizeActivity(raw: RawActivity): ParsedActivityFile {
       trainingLoadSource = "device";
     }
   } else {
-    const estimated = estimateTrainingLoad({
+    // No device value: estimate TSS from normalized power, pace (rTSS), or
+    // heart rate (hrTSS), in that order. Streams shorter than 30 seconds use
+    // the session averages instead.
+    const estimated = estimateSessionTss({
+      sport,
       durationSeconds: movingTimeSeconds,
+      powerWatts:
+        normalizedPowerFromStreams(streams.watts, times) ?? averagePowerWatts,
+      paceMps: usesPaceTss(sport)
+        ? (normalizedPaceFromStreams(streams.speed, times) ?? averageSpeedMps)
+        : null,
       averageHeartRate,
-      averagePowerWatts,
+      thresholds,
     });
     if (estimated) {
       trainingLoad = estimated.load;
@@ -585,7 +575,6 @@ export function normalizeActivity(raw: RawActivity): ParsedActivityFile {
   const startedAt = new Date(startMs).toISOString();
   const startedAtLocal =
     normalizeLocalStart(raw.localStart) ?? utcLocalStart(startMs);
-  const sport = normalizeActivitySport(raw.sport);
   const embeddedTitle = raw.title
     ?.replace(/\s+/g, " ")
     .trim()

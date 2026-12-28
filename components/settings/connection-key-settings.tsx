@@ -21,14 +21,14 @@ const STORAGE_OPTIONS: readonly {
     id: "account",
     title: "Save to my account",
     description:
-      "Log in on any device and your connections load. Only keys are saved, never activities or fitness data.",
+      "Connections load on any device you sign in to.",
     icon: Cloud,
   },
   {
     id: "local",
     title: "Only this device",
     description:
-      "Keys stay in this browser's encrypted cookie. The account copy is deleted, and other devices need to connect again.",
+      "Other devices need to connect again.",
     icon: HardDrive,
   },
 ];
@@ -120,8 +120,7 @@ export function ConnectionKeySettings({
             Where connection keys are saved
           </p>
           <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted">
-            Keys are encrypted. Only keys are saved, never your activities,
-            wellness, or streams.
+            Encrypted. Only keys are saved, never your training data.
           </p>
         </div>
       </div>

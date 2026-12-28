@@ -38,9 +38,7 @@ export function GearSettingsSection({ readOnly = false }: { readOnly?: boolean }
               Shoe and gear mileage
             </h3>
             <p className="mt-1 max-w-md text-sm leading-relaxed text-muted">
-              Track shoes, bikes, and other gear. Set a default shoe per sport,
-              change gear on any activity, and get a warning before a shoe
-              wears out.
+              Get a warning before gear wears out.
             </p>
             <p className="mt-1 text-xs text-muted">
               {hasGear
@@ -114,8 +112,7 @@ export function GearSettingsSection({ readOnly = false }: { readOnly?: boolean }
       </div>
 
       <p className="px-1 text-xs leading-relaxed text-muted">
-        Gear and activity choices stay in this browser. The same tracker is
-        under Tools → Gear.
+        Saved in this browser. Also in Tools → Gear.
       </p>
     </div>
   );

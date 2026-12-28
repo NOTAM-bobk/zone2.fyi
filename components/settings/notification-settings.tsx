@@ -114,13 +114,13 @@ export function NotificationSettings() {
   return (
     <CollapsibleSection
       title="Browser notifications"
-      description="Get browser notifications on this device for new activities, planned sessions, notes, and reminders. Notifications arrive while zone2.fyi is open in a tab. Your browser asks for permission only when you turn notifications on."
+      description="On this device, while zone2.fyi is open in a tab."
     >
       <div className="divide-y divide-outline">
         <SettingRow
           labelId="notifications-enabled-label"
           title="Send notifications"
-          description="Master switch for browser notifications on this device."
+          description="Turn all notifications on or off."
           control={
             <ToggleSwitch
               labelledBy="notifications-enabled-label"
@@ -202,7 +202,7 @@ export function NotificationSettings() {
         <SettingRow
           labelId="notify-activities-label"
           title="New activities"
-          description="When a new activity is ready to view."
+          description="When a new activity is ready."
           control={
             <ToggleSwitch
               labelledBy="notify-activities-label"
@@ -230,7 +230,7 @@ export function NotificationSettings() {
         <SettingRow
           labelId="notify-reminders-label"
           title="Reminders"
-          description="Up to one hour before a timed session starts."
+          description="Up to an hour before a timed session."
           control={
             <ToggleSwitch
               labelledBy="notify-reminders-label"

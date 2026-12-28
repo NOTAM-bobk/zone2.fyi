@@ -24,7 +24,7 @@ The app is full of old "splitline" / "mytempo" internal names (cookies, storage 
 | `/messages` | Zone2 Group chat + intervals.icu chats |
 | `/ai` | Full-screen AI coach chat |
 | `/automation` | Strava/intervals.icu rules and scheduled recaps/workouts |
-| `/settings` | No page of its own: redirects to the home page and opens Settings as a popup over it (account, profile, connections, appearance, calendar, progress, offline, notifications, HR zones) |
+| `/settings` | No page of its own: redirects to the home page and opens Settings as a popup over it. Left nav groups: Account (account, plan & billing, notifications), Connections (connections grouped as training data / calendar & tasks / AI, API), Training (HR zones, gear, progress), App (appearance, calendar, sidebar, privacy & offline), More (lab, updates & support, about). Keep settings copy short: one short line per row, no repeated explanations |
 | `/coach`, `/athletes`, `/athletes/[publicId]`, `/coach/calendar`, `/clubs` | Coach mode: Today home, athletes, coach calendar, and Groups (coach groups with auto-assigned coaches and saved group settings) |
 | `/blog`, `/blog/[slug]`, `/compare`, `/compare/[slug]`, `/features`, `/features/[slug]`, `/integrations`, `/integrations/[slug]`, `/for/[slug]`, `/glossary` | Public content (`app/(content)`), SEO pages, `/sitemap.xml`, `/robots.txt`, `/llms.txt`. Feature, integration, and audience page copy lives in `lib/content/topics/`; glossary terms in `lib/content/glossary.ts`; share metadata via `shareMetadata()` in `lib/content/site.ts` |
 | `/privacy`, `/cookies`, `/security`, `/terms` | Legal pages |

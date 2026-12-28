@@ -10,6 +10,7 @@ import { gunzipBytes } from "@/lib/activity-files/streams";
 import { parseTcxActivity } from "@/lib/activity-files/tcx-parser";
 import type { ActivityFileFormat } from "@/lib/activity-files/types";
 import { decodeXmlText } from "@/lib/activity-files/xml";
+import type { TssThresholdOverrides } from "@/lib/tss";
 
 /** Largest uncompressed activity payload the parser will read. */
 export const MAX_UNCOMPRESSED_ACTIVITY_BYTES = 64 * 1024 * 1024;
@@ -69,6 +70,8 @@ function detectFormat(
 export async function parseActivityFile(input: {
   bytes: Uint8Array;
   fileName: string;
+  /** Athlete thresholds for the estimated training load (TSS, rTSS, hrTSS). */
+  thresholds?: TssThresholdOverrides | null;
 }): Promise<ParsedActivityFile> {
   const bytes = input.bytes;
   if (bytes.byteLength === 0) {
@@ -117,5 +120,5 @@ export async function parseActivityFile(input: {
   } else {
     raw = parseTcxActivity({ text: decodeXmlText(payload), compressed });
   }
-  return normalizeActivity(raw);
+  return normalizeActivity(raw, input.thresholds);
 }

@@ -74,9 +74,7 @@ export function ResetSettingsControl() {
             Reset every setting to its default?
           </p>
           <p className="mt-1 max-w-xl text-xs leading-relaxed">
-            Appearance, units, calendar, notifications, training zones, and
-            sidebar choices go back to their defaults. Account, connections,
-            and saved data are not changed. This cannot be undone.
+            Account and connections are not changed. This cannot be undone.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
@@ -105,9 +103,7 @@ export function ResetSettingsControl() {
               Reset all settings
             </p>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted">
-              Put every preference back to its default: appearance, units,
-              calendar, notifications, training zones, and sidebar choices.
-              Account, connections, and saved data are not changed.
+              Account and connections are kept.
             </p>
           </div>
           <Button

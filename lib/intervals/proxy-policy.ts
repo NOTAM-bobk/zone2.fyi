@@ -46,7 +46,11 @@ const MAX_RANGE_DAYS = 366 * 40;
 /** At most two curves per request: the main period and one comparison. */
 export const MAX_CURVE_SPECS = 2;
 
-/** Streams requested for activity detail. Fixed server-side so clients cannot widen it. */
+/**
+ * Streams requested for activity detail. Fixed server-side so clients cannot
+ * widen it. Torque and the CORE sensor streams come back only when intervals.icu
+ * has them for the activity (computed torque, or recorded CORE fields).
+ */
 export const REQUESTED_ACTIVITY_STREAM_TYPES = [
   "time",
   "watts",
@@ -58,6 +62,10 @@ export const REQUESTED_ACTIVITY_STREAM_TYPES = [
   "fixed_altitude",
   "temp",
   "latlng",
+  "torque",
+  "core_temperature",
+  "skin_temperature",
+  "heat_strain_index",
 ] as const;
 
 const AROUND_LIMIT = "30";

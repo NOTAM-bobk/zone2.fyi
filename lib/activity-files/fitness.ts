@@ -1,6 +1,7 @@
 import {
   addDays,
   dateKeyToUtcMs,
+  diffDays,
   isValidDateKey,
   type DateKey,
 } from "@/lib/date-keys";
@@ -113,7 +114,29 @@ export function extendDailyFitnessRows(
   return valid;
 }
 
-/** Shape stored daily rows for the fitness and form chart. */
+/**
+ * Weekly change in fitness (ramp rate): the change from the closest earlier
+ * row at least 7 days back, scaled to 7 days. Null before a week of history.
+ */
+function rampRateFor(
+  rows: readonly DailyFitnessRow[],
+  index: number,
+): number | null {
+  const row = rows[index];
+  if (!row) return null;
+  const target = addDays(row.day, -7);
+  for (let earlierIndex = index - 1; earlierIndex >= 0; earlierIndex -= 1) {
+    const earlier = rows[earlierIndex];
+    if (!earlier || earlier.day > target) continue;
+    const days = diffDays(row.day, earlier.day);
+    return days > 0
+      ? round1(((row.fitness - earlier.fitness) * 7) / days)
+      : null;
+  }
+  return null;
+}
+
+/** Shape stored daily rows for the fitness and form chart, with ramp rate. */
 export function buildDailyFitnessSeries(
   rows: readonly DailyFitnessRow[],
 ): {
@@ -126,12 +149,13 @@ export function buildDailyFitnessSeries(
     .filter((row) => isValidDateKey(row.day))
     .map((row) => ({ ...row }))
     .sort((a, b) => a.day.localeCompare(b.day));
-  const points: PmcPoint[] = valid.map((row) => ({
+  const points: PmcPoint[] = valid.map((row, index) => ({
     date: row.day,
     timeMs: dateKeyToUtcMs(row.day),
     ctl: row.fitness,
     atl: row.fatigue,
     form: row.form,
+    rampRate: rampRateFor(valid, index),
   }));
   const first = points[0];
   const last = points[points.length - 1];

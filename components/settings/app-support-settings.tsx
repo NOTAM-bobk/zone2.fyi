@@ -177,8 +177,7 @@ export function AppSupportSettings({ readOnly = false }: { readOnly?: boolean })
               Updates
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-muted">
-              Check whether this build is the newest version of zone2.fyi. If
-              GitHub has a newer version, update the app from here.
+              Check for a newer version.
             </p>
           </div>
           <Button
@@ -307,7 +306,7 @@ export function AppSupportSettings({ readOnly = false }: { readOnly?: boolean })
                     : status.canTriggerDeploy && deployBlocked
                       ? `A new deployment was started recently. Update now is available again${cooldownUntil ? ` at ${cooldownUntil}` : " in 5 hours"}.`
                       : status.canTriggerDeploy
-                        ? "Update now starts a new deployment and reloads the app when the new version is ready. You can start one deployment every 5 hours."
+                        ? "Reloads when the new version is ready. Once every 5 hours."
                         : "Update now reloads the app with fresh files. If the newest version is not live yet, deploy it from your host. Set APP_UPDATE_DEPLOY_HOOK_URL to start deployments from here."}
                 </p>
               </div>
@@ -349,9 +348,8 @@ export function AppSupportSettings({ readOnly = false }: { readOnly?: boolean })
               Support
             </h2>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-              Need help, found a problem, or want a new feature? Contact the
-              owner of zone2.fyi, or open an issue on GitHub. GitHub issues are
-              public, so never include API keys, passwords, or health data.
+              Questions, bugs, or ideas. GitHub issues are public, so leave out
+              keys, passwords, and health data.
             </p>
           </div>
         </div>

@@ -98,6 +98,24 @@ describe("intervals.icu server client", () => {
     ).rejects.toMatchObject({ name: "IntervalsRequestError", kind, status });
   });
 
+  it("keeps the upstream error message from a 422 response", async () => {
+    vi.stubEnv("INTERVALS_API_BASE_URL", BASE);
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse(
+        { status: 422, error: "Invalid stream type [stride_length]" },
+        422,
+      ),
+    );
+
+    await expect(
+      intervalsGet("/activity/i12345/streams.json", API_KEY, { fetchImpl }),
+    ).rejects.toMatchObject({
+      kind: "upstream",
+      status: 422,
+      upstreamMessage: "Invalid stream type [stride_length]",
+    });
+  });
+
   it("treats redirects as upstream failures instead of following them", async () => {
     vi.stubEnv("INTERVALS_API_BASE_URL", BASE);
     const fetchImpl = vi.fn(

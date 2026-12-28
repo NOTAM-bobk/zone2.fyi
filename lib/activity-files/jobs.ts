@@ -17,6 +17,7 @@ import {
 import { parseActivityFile } from "@/lib/activity-files/parse";
 import { summaryFromStoredFile } from "@/lib/activity-files/service";
 import { encodeStreamsBlob, toChartStreams } from "@/lib/activity-files/streams";
+import { loadAthleteTssThresholds } from "@/lib/activity-files/thresholds";
 import {
   ACTIVITY_FILE_STREAMS_VERSION,
   type StoredActivityFile,
@@ -72,9 +73,13 @@ export async function runClaimedActivityFileJob(
       return "failed";
     }
 
+    // Athlete thresholds make the TSS, rTSS, or hrTSS estimate personal. Any
+    // lookup failure returns null, so the file still parses with defaults.
+    const thresholds = await loadAthleteTssThresholds(accountId);
     const parsed = await parseActivityFile({
       bytes,
       fileName: claimed.fileName,
+      thresholds,
     });
     const streamsBlob = await encodeStreamsBlob({
       version: ACTIVITY_FILE_STREAMS_VERSION,

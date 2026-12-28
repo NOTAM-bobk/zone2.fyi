@@ -235,7 +235,7 @@ export function ApiSettings({
       <SettingsGroup
         title="Developer API"
         headingId="api-heading"
-        description="Read your own training data from scripts, widgets, and other apps with the zone2.fyi public API."
+        description="Read your training data from your own scripts and apps."
       >
         <div className="px-5 py-4 sm:px-6">
           <p className="max-w-2xl text-sm leading-relaxed text-muted">
@@ -269,7 +269,7 @@ export function ApiSettings({
 
       <SettingsGroup
         title="Personal API keys"
-        description="Each key carries the scopes you pick and acts as your account. Treat a key like a password. Only a hash is stored, so copy a new key before you leave this panel."
+        description="Treat keys like passwords. A new key is shown once."
       >
         {!signedIn ? (
           <div className="px-5 py-4 sm:px-6">
@@ -505,7 +505,7 @@ export function ApiSettings({
 
       <SettingsGroup
         title="Connected apps"
-        description="Third-party apps you allowed through OAuth. Revoking access stops their tokens right away."
+        description="Apps you allowed to access your account."
       >
         <div className="px-5 py-4 sm:px-6 sm:py-5">
           {!signedIn ? (
