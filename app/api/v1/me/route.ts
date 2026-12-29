@@ -51,6 +51,13 @@ export async function GET(request: NextRequest) {
           session.fitbitExpiresAt &&
           session.fitbitConnectedAt,
       ),
+      coros: Boolean(
+        session.corosAccessToken &&
+          session.corosRefreshToken &&
+          session.corosExpiresAt &&
+          session.corosConnectedAt &&
+          session.corosMcpUrl,
+      ),
       strava: Boolean(session.stravaRefreshToken),
     },
     token: {

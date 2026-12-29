@@ -115,6 +115,15 @@ export default function CookiesPage() {
           holds the pending Google sign-in state for the Fitbit connection
           through the Google Health API.
         </p>
+        <p>
+          Starting a COROS connection sets the same kind of cookie, named{" "}
+          <code className="font-mono text-[0.9em]">splitline_coros_oauth</code>.
+          It uses the same encryption and flags, expires after 10 minutes, and
+          is scoped to{" "}
+          <code className="font-mono text-[0.9em]">/api/coros/oauth</code>. It
+          holds the pending COROS MCP sign-in state, PKCE verifier, registered
+          client ID, and the discovered token endpoints.
+        </p>
       </LegalSection>
 
       <LegalSection title="Analytics cookies">

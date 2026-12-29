@@ -328,13 +328,16 @@ export default function PrivacyPage() {
             separate access and refresh tokens and connection time plus the
             chosen Google calendar ID, task list ID, and sync time zone, for
             Fitbit through Google Health the access and refresh tokens,
-            connection time, and Google Health user IDs, and your Todoist API
-            token. It also marks a read-only demo session. It
+            connection time, and Google Health user IDs, for COROS the access
+            and refresh tokens, connection time, client ID, MCP URL, token and
+            revocation endpoints, resource, and granted scope, and your Todoist
+            API token. It also marks a read-only demo session. It
             expires after 30 days or when you sign out.
           </li>
           <li>
-            Connection keys (intervals.icu, Garmin, Fitbit, Strava, Google
-            Tasks and Google Calendar, Garmin MCP, Todoist, and AI settings)
+            Connection keys (intervals.icu, Garmin, Fitbit, COROS, Strava,
+            Google Tasks and Google Calendar, Garmin MCP, Todoist, and AI
+            settings)
             are saved to
             your zone2 account by default, encrypted with AES-256-GCM, in{" "}
             <code className="font-mono text-[0.9em]">
@@ -361,9 +364,13 @@ export default function PrivacyPage() {
             , and{" "}
             <code className="font-mono text-[0.9em]">
               splitline_fitbit_oauth
+            </code>
+            , and{" "}
+            <code className="font-mono text-[0.9em]">
+              splitline_coros_oauth
             </code>{" "}
-            hold pending Garmin MCP, Strava, Google, and Fitbit browser sign-in
-            state for up to 10 minutes. They are scoped to the matching sign-in
+            hold pending Garmin MCP, Strava, Google, Fitbit, and COROS browser
+            sign-in state for up to 10 minutes. They are scoped to the matching sign-in
             routes. Gmail sign-in keeps its pending OAuth state in a
             short-lived Better Auth cookie in the same way.
           </li>
@@ -429,7 +436,11 @@ export default function PrivacyPage() {
           Google tokens to Google to read tasks and calendar events and to
           sync planned training. When Fitbit is connected, it sends your
           Google OAuth token to the Google Health API (health.googleapis.com)
-          to read workouts, heart rate, sleep, steps, and weight. It sends
+          to read workouts, heart rate, sleep, steps, and weight. When COROS is
+          connected, it sends your COROS access token to the COROS MCP server
+          (mcp.coros.com or the regional mcpus, mcpeu, or mcpcn host) to read
+          activities, laps, sleep, HRV, and daily health, and to save or
+          schedule workouts you send from the workout builder. It sends
           your Todoist API token to Todoist to read tasks with due dates. The
           raw keys and tokens stay on the server.
           Account pages and sync routes read and write the Supabase tables
@@ -507,14 +518,27 @@ export default function PrivacyPage() {
           first.
         </p>
         <p>
+          If you connect COROS, sign-in happens on COROS and zone2.fyi never
+          sees your COROS password. zone2.fyi registers itself as a public
+          OAuth client with PKCE and asks for openid, mcp.tools, and
+          offline_access. COROS tokens are stored in your encrypted session
+          cookie and, by default, your account connection store, and refresh
+          automatically; COROS rotates the refresh token on each refresh. COROS
+          data is requested live through the COROS MCP server and is not copied
+          to your zone2 account. Workouts you send to COROS are created in your
+          COROS workout library or scheduled on your COROS calendar. Removing
+          COROS deletes the saved tokens and revokes the refresh token when
+          COROS offers a revocation endpoint.
+        </p>
+        <p>
           If you connect Todoist, zone2.fyi sends your Todoist API token to
           Todoist to read the tasks that have a due date and show them on the
           calendar. Todoist tasks are read-only in zone2.fyi. Your token is
           stored in your encrypted session cookie and, by default, your
           account connection store; removing the connection deletes the
-          stored token. COROS, WHOOP, and Apple Health are shown as coming
-          soon. They are not connected yet, and this page will describe each
-          one before it launches.
+          stored token. WHOOP and Apple Health are shown as coming soon. They
+          are not connected yet, and this page will describe each one before
+          it launches.
         </p>
       </LegalSection>
 

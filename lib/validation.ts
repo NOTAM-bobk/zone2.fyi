@@ -186,6 +186,7 @@ export const removeConnectionSchema = z.object({
     "intervals",
     "garmin",
     "fitbit",
+    "coros",
     "strava",
     "garminMcp",
     "todoist",

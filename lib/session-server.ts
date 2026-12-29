@@ -160,6 +160,9 @@ export async function readSessionFromCookies(): Promise<SessionPayload | null> {
         (rest.fitbitAccessToken &&
           rest.fitbitRefreshToken &&
           rest.fitbitConnectedAt) ||
+        (rest.corosAccessToken &&
+          rest.corosRefreshToken &&
+          rest.corosConnectedAt) ||
         (rest.stravaAccessToken &&
           rest.stravaRefreshToken &&
           rest.stravaAthleteId),
@@ -193,7 +196,11 @@ export async function readTrainingDataSession(): Promise<SessionPayload | null> 
     session.garminApiKey ||
     (session.fitbitAccessToken &&
       session.fitbitRefreshToken &&
-      session.fitbitConnectedAt)
+      session.fitbitConnectedAt) ||
+    (session.corosAccessToken &&
+      session.corosRefreshToken &&
+      session.corosConnectedAt &&
+      session.corosMcpUrl)
   ) {
     return session;
   }

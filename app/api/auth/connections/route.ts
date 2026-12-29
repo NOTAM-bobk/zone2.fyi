@@ -8,6 +8,7 @@ import { validateGarminConnection } from "@/lib/garmin/server";
 import { garminMcpConnectFailure } from "@/lib/garmin-mcp/errors";
 import { validateGarminMcpConnection } from "@/lib/garmin-mcp/validate";
 import { addDays } from "@/lib/date-keys";
+import { revokeCorosToken } from "@/lib/coros/oauth";
 import { revokeFitbitToken } from "@/lib/fitbit/tokens";
 import { jsonError } from "@/lib/http";
 import { dateKeyInTimeZone, googleOwnerKey } from "@/lib/google/calendar";
@@ -295,6 +296,14 @@ export async function DELETE(request: NextRequest) {
     parsed.data.provider === "fitbit"
       ? (session.fitbitRefreshToken ?? null)
       : null;
+  const corosRevoke =
+    parsed.data.provider === "coros" && session.corosRefreshToken && session.corosClientId
+      ? {
+          revocationEndpoint: session.corosRevocationEndpoint ?? null,
+          token: session.corosRefreshToken,
+          clientId: session.corosClientId,
+        }
+      : null;
 
   // Removing a provider stops its background automations too.
   if (parsed.data.provider === "strava") {
@@ -329,6 +338,17 @@ export async function DELETE(request: NextRequest) {
     delete nextCredentials.garminMcpToken;
   } else if (parsed.data.provider === "todoist") {
     delete nextCredentials.todoistApiKey;
+  } else if (parsed.data.provider === "coros") {
+    delete nextCredentials.corosAccessToken;
+    delete nextCredentials.corosRefreshToken;
+    delete nextCredentials.corosExpiresAt;
+    delete nextCredentials.corosConnectedAt;
+    delete nextCredentials.corosClientId;
+    delete nextCredentials.corosMcpUrl;
+    delete nextCredentials.corosTokenEndpoint;
+    delete nextCredentials.corosResource;
+    delete nextCredentials.corosRevocationEndpoint;
+    delete nextCredentials.corosScope;
   } else if (parsed.data.provider === "googleTasks") {
     delete nextCredentials.googleTasksAccessToken;
     delete nextCredentials.googleTasksRefreshToken;
@@ -362,11 +382,16 @@ export async function DELETE(request: NextRequest) {
     // Best effort: Google may already have revoked the grant.
     await revokeFitbitToken(fitbitRevokeToken).catch(() => false);
   }
+  if (corosRevoke) {
+    // Best effort: COROS may already have revoked the token.
+    await revokeCorosToken(corosRevoke).catch(() => false);
+  }
 
   if (
     !providers.intervals &&
     !providers.garmin &&
     !providers.fitbit &&
+    !providers.coros &&
     !providers.strava &&
     !providers.todoist &&
     !providers.googleTasks &&

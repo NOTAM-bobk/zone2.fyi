@@ -52,6 +52,12 @@ const GOOGLE_CALENDAR_ID_PATTERN = /^[\x21-\x7E]{1,256}$/;
 const GOOGLE_TASK_LIST_ID_PATTERN = /^[\x21-\x7E]{1,1024}$/;
 const GOOGLE_TIME_ZONE_PATTERN = /^[A-Za-z0-9_+\-/]{1,64}$/;
 const FITBIT_USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const COROS_TOKEN_PATTERN = /^[\x21-\x7E]{8,4096}$/;
+const COROS_CLIENT_ID_PATTERN = /^[A-Za-z0-9._~-]{4,200}$/;
+const COROS_MCP_URL_PATTERN =
+  /^https:\/\/(?:mcp|mcpus|mcpeu|mcpcn)\.coros\.com\/mcp$/;
+const COROS_ENDPOINT_PATTERN = /^https:\/\/[\x21-\x7E]{1,300}$/;
+const COROS_SCOPE_PATTERN = /^[A-Za-z0-9_.: /-]{1,200}$/;
 
 export type ConnectionKeys = {
   apiKey?: string;
@@ -87,6 +93,16 @@ export type ConnectionKeys = {
   fitbitConnectedAt?: number;
   fitbitHealthUserId?: string;
   fitbitLegacyUserId?: string;
+  corosAccessToken?: string;
+  corosRefreshToken?: string;
+  corosExpiresAt?: number;
+  corosConnectedAt?: number;
+  corosClientId?: string;
+  corosMcpUrl?: string;
+  corosTokenEndpoint?: string;
+  corosResource?: string;
+  corosRevocationEndpoint?: string;
+  corosScope?: string;
 };
 
 const connectionKeysSchema = z
@@ -124,6 +140,16 @@ const connectionKeysSchema = z
     fitbitConnectedAt: z.number().int().positive().optional(),
     fitbitHealthUserId: z.string().regex(FITBIT_USER_ID_PATTERN).optional(),
     fitbitLegacyUserId: z.string().regex(FITBIT_USER_ID_PATTERN).optional(),
+    corosAccessToken: z.string().regex(COROS_TOKEN_PATTERN).optional(),
+    corosRefreshToken: z.string().regex(COROS_TOKEN_PATTERN).optional(),
+    corosExpiresAt: z.number().int().positive().optional(),
+    corosConnectedAt: z.number().int().positive().optional(),
+    corosClientId: z.string().regex(COROS_CLIENT_ID_PATTERN).optional(),
+    corosMcpUrl: z.string().regex(COROS_MCP_URL_PATTERN).optional(),
+    corosTokenEndpoint: z.string().regex(COROS_ENDPOINT_PATTERN).optional(),
+    corosResource: z.string().regex(COROS_ENDPOINT_PATTERN).optional(),
+    corosRevocationEndpoint: z.string().regex(COROS_ENDPOINT_PATTERN).optional(),
+    corosScope: z.string().regex(COROS_SCOPE_PATTERN).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -218,6 +244,27 @@ const connectionKeysSchema = z
         message: "Fitbit connection details are incomplete.",
       });
     }
+    const corosCore = [
+      value.corosAccessToken,
+      value.corosRefreshToken,
+      value.corosExpiresAt,
+      value.corosConnectedAt,
+      value.corosClientId,
+      value.corosMcpUrl,
+      value.corosTokenEndpoint,
+    ];
+    const hasCorosAny =
+      corosCore.some((item) => item !== undefined) ||
+      value.corosResource !== undefined ||
+      value.corosRevocationEndpoint !== undefined ||
+      value.corosScope !== undefined;
+    if (hasCorosAny && !corosCore.every((item) => item !== undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["corosAccessToken"],
+        message: "COROS connection details are incomplete.",
+      });
+    }
   });
 
 const KEY_FIELDS = [
@@ -254,6 +301,16 @@ const KEY_FIELDS = [
   "fitbitConnectedAt",
   "fitbitHealthUserId",
   "fitbitLegacyUserId",
+  "corosAccessToken",
+  "corosRefreshToken",
+  "corosExpiresAt",
+  "corosConnectedAt",
+  "corosClientId",
+  "corosMcpUrl",
+  "corosTokenEndpoint",
+  "corosResource",
+  "corosRevocationEndpoint",
+  "corosScope",
 ] as const satisfies readonly (keyof ConnectionKeys)[];
 
 /** Copy only provider keys and tokens out of a session-shaped object. */
@@ -293,6 +350,7 @@ export function hasConnectionKeys(keys: ConnectionKeys): boolean {
     googleTasksRefreshToken?: string;
     googleCalendarRefreshToken?: string;
     fitbitRefreshToken?: string;
+    corosRefreshToken?: string;
   };
   return Boolean(
     (keys.apiKey && keys.athleteId) ||
@@ -303,7 +361,8 @@ export function hasConnectionKeys(keys: ConnectionKeys): boolean {
       providers.todoistApiKey ||
       providers.googleTasksRefreshToken ||
       providers.googleCalendarRefreshToken ||
-      providers.fitbitRefreshToken,
+      providers.fitbitRefreshToken ||
+      providers.corosRefreshToken,
   );
 }
 

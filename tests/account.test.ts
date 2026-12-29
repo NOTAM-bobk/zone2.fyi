@@ -827,6 +827,7 @@ describe("account profile, sync data, and sessions", () => {
       intervals: false,
       garmin: false,
       fitbit: false,
+      coros: false,
       strava: false,
       garminMcp: false,
 

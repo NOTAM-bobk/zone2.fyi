@@ -15,7 +15,8 @@ export default async function FitnessPage() {
     session.demo ||
       providers.intervals ||
       providers.garmin ||
-      providers.fitbit,
+      providers.fitbit ||
+      providers.coros,
   );
   // Accounts without a wearable can still see fitness and form from their
   // uploaded activity files.
@@ -27,6 +28,7 @@ export default async function FitnessPage() {
       intervalsConnected={providers.intervals}
       garminConnected={providers.garmin}
       fitbitConnected={providers.fitbit}
+      corosConnected={providers.coros}
       filesOnly={!hasTrainingData}
       demo={session.demo === true}
     />

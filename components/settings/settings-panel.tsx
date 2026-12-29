@@ -48,6 +48,7 @@ import { ApiSettings } from "@/components/settings/api-settings";
 import { AppSupportSettings } from "@/components/settings/app-support-settings";
 import { BillingSettings } from "@/components/settings/billing-settings";
 import { ConnectionKeySettings } from "@/components/settings/connection-key-settings";
+import { CorosConnectionSettings } from "@/components/settings/coros-connection-settings";
 import { FitbitConnectionSettings } from "@/components/settings/fitbit-connection-settings";
 import { GearSettingsSection } from "@/components/settings/gear-settings";
 import {
@@ -145,6 +146,13 @@ const CONNECTIONS: readonly ConnectionMeta[] = [
     iconClass: "bg-secondary-container text-on-secondary-container",
   },
   {
+    id: "coros",
+    name: "COROS",
+    summary: "Watch data and workouts",
+    icon: Watch,
+    iconClass: "bg-data-soft text-data",
+  },
+  {
     id: "strava",
     name: "Strava",
     summary: "Rename, describe, and tag activities",
@@ -191,7 +199,10 @@ const CONNECTIONS: readonly ConnectionMeta[] = [
 type ConnectionGroup = { title: string; ids: readonly ProviderId[] };
 
 const CONNECTION_GROUPS: readonly ConnectionGroup[] = [
-  { title: "Training data", ids: ["intervals", "garmin", "fitbit", "strava"] },
+  {
+    title: "Training data",
+    ids: ["intervals", "garmin", "fitbit", "coros", "strava"],
+  },
   { title: "Calendar & tasks", ids: ["googleCalendar", "googleTasks", "todoist"] },
   { title: "AI", ids: ["ai", "garminMcp"] },
 ];
@@ -278,7 +289,7 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         label: "Connections",
         icon: Link2,
         keywords:
-          "intervals.icu garmin connect fitbit strava mcp todoist google tasks calendar ai coach key token upload add activity sources wearable storage",
+          "intervals.icu garmin connect fitbit coros strava mcp todoist google tasks calendar ai coach key token upload add activity sources wearable storage",
       },
       {
         id: "api",
@@ -424,6 +435,7 @@ export function SettingsPanel({
   fitbitConfigured = false,
   fitbitNotice = null,
   fitbitNoticeSignupUrl = null,
+  corosNotice = null,
   account = null,
   welcome = false,
   keyStorage = "account",
@@ -443,6 +455,7 @@ export function SettingsPanel({
   fitbitNotice?: { tone: "success" | "error"; message: string } | null;
   /** Link to Google Health when the notice explains an unlinked account. */
   fitbitNoticeSignupUrl?: string | null;
+  corosNotice?: { tone: "success" | "error"; message: string } | null;
   account?: AccountInfo | null;
   welcome?: boolean;
   keyStorage?: "account" | "local";
@@ -470,7 +483,8 @@ export function SettingsPanel({
       stravaNotice ||
       googleTasksNotice ||
       googleCalendarNotice ||
-      fitbitNotice,
+      fitbitNotice ||
+      corosNotice,
   );
   const [section, setSection] = useState<SectionId>(
     hasNotice ? "connections" : "account",
@@ -549,11 +563,23 @@ export function SettingsPanel({
   const hasAccount = Boolean(account);
   // A zone2 account stays signed in after its last wearable is removed.
   const canRemoveIntervals =
-    hasAccount || providers.garmin || providers.fitbit || providers.strava;
+    hasAccount ||
+    providers.garmin ||
+    providers.fitbit ||
+    providers.coros ||
+    providers.strava;
   const canRemoveGarmin =
-    hasAccount || providers.intervals || providers.fitbit || providers.strava;
+    hasAccount ||
+    providers.intervals ||
+    providers.fitbit ||
+    providers.coros ||
+    providers.strava;
   const canRemoveStrava =
-    hasAccount || providers.intervals || providers.garmin || providers.fitbit;
+    hasAccount ||
+    providers.intervals ||
+    providers.garmin ||
+    providers.fitbit ||
+    providers.coros;
   const athletePending = providers.intervals && isPending;
   const accountGate = (
     <InlineAlert tone="info" className="mt-3">
@@ -689,6 +715,81 @@ export function SettingsPanel({
             </p>
           ) : null}
         </>
+      );
+    }
+
+    if (id === "coros") {
+      if (!providers.coros) {
+        return (
+          <>
+            <p className="max-w-xl text-sm leading-relaxed text-muted">
+              Sign in with COROS to pull activities, sleep, and daily health
+              into zone2.fyi, and to send structured workouts to your COROS
+              calendar and watch.
+            </p>
+            {!account ? (
+              accountGate
+            ) : (
+              <>
+                {/* OAuth start is a server redirect, so it needs a full page load. */}
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                <a
+                  href="/api/coros/oauth/start?returnTo=/settings"
+                  className={buttonClassName({ className: "mt-4" })}
+                >
+                  <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+                  Connect COROS
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={1.9}
+                  />
+                </a>
+                <p className="mt-3 text-xs leading-relaxed text-muted">
+                  You sign in on COROS. zone2.fyi never sees your COROS
+                  password. Using a regional COROS account? Connect through{" "}
+                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                  <a
+                    href="/api/coros/oauth/start?returnTo=/settings&region=us"
+                    className="font-medium underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
+                  >
+                    US
+                  </a>
+                  ,{" "}
+                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                  <a
+                    href="/api/coros/oauth/start?returnTo=/settings&region=eu"
+                    className="font-medium underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
+                  >
+                    EU
+                  </a>
+                  , or{" "}
+                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                  <a
+                    href="/api/coros/oauth/start?returnTo=/settings&region=cn"
+                    className="font-medium underline decoration-outline-strong underline-offset-2 hover:decoration-primary"
+                  >
+                    CN
+                  </a>
+                  .
+                </p>
+              </>
+            )}
+            <p className="mt-3 text-xs leading-relaxed text-muted">
+              Read-only access to activities, sleep, and daily health, plus
+              workout scheduling. Sync workouts to your watch with the COROS
+              app.
+            </p>
+          </>
+        );
+      }
+      return (
+        <CorosConnectionSettings
+          intervalsConnected={providers.intervals}
+          garminConnected={providers.garmin}
+          fitbitConnected={providers.fitbit}
+          accountName={account?.displayName || null}
+        />
       );
     }
 
@@ -1018,6 +1119,9 @@ export function SettingsPanel({
         <InlineAlert tone={googleCalendarNotice.tone}>
           {googleCalendarNotice.message}
         </InlineAlert>
+      ) : null}
+      {corosNotice ? (
+        <InlineAlert tone={corosNotice.tone}>{corosNotice.message}</InlineAlert>
       ) : null}
       {fitbitNotice ? (
         <InlineAlert tone={fitbitNotice.tone}>

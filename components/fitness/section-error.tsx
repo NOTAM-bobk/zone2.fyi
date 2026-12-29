@@ -23,8 +23,12 @@ export function SectionError({
     error instanceof ApiClientError &&
     (error.status === 401 ||
       error.code === "reauth_required" ||
-      error.code === "fitbit_reauth_required");
-  const isFitbit = error instanceof ApiClientError && error.code === "fitbit_reauth_required";
+      error.code === "fitbit_reauth_required" ||
+      error.code === "coros_reauth_required");
+  const isWearableReconnect =
+    error instanceof ApiClientError &&
+    (error.code === "fitbit_reauth_required" ||
+      error.code === "coros_reauth_required");
   const message =
     error instanceof ApiClientError
       ? error.message
@@ -40,10 +44,10 @@ export function SectionError({
       </span>
       {needsReconnect ? (
         <Link
-          href={isFitbit ? "/settings#connections-heading" : "/"}
+          href={isWearableReconnect ? "/settings#connections-heading" : "/"}
           className="inline-flex items-center gap-1.5 rounded-lg border border-current/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-error-container/50"
         >
-          {isFitbit ? "Open Settings" : "Reconnect"}
+          {isWearableReconnect ? "Open Settings" : "Reconnect"}
         </Link>
       ) : (
         <button

@@ -2,6 +2,13 @@ import {
   keysFromSession,
   saveStoredConnectionKeys,
 } from "@/lib/account/connections";
+import { corosFailure } from "@/lib/coros/errors";
+import { buildCorosProxyPayload } from "@/lib/coros/proxy";
+import {
+  ensureCorosTokens,
+  getCorosConnection,
+  hasCorosAccount,
+} from "@/lib/coros/session";
 import { fitbitFailure } from "@/lib/fitbit/errors";
 import { buildFitbitProxyPayload } from "@/lib/fitbit/proxy";
 import {
@@ -134,16 +141,17 @@ export function parsePublicApiLimit(
   return { ok: true, limit };
 }
 
-export type PublicApiSource = "intervals" | "garmin" | "fitbit";
+export type PublicApiSource = "intervals" | "garmin" | "fitbit" | "coros";
 
 function resolveSource(session: SessionPayload): PublicApiSource {
   if (session.apiKey && session.athleteId) return "intervals";
   if (session.garminApiKey) return "garmin";
   if (hasFitbitAccount(session)) return "fitbit";
+  if (hasCorosAccount(session)) return "coros";
   throw new PublicApiDataError(
     409,
     "source_not_connected",
-    "Connect intervals.icu, Garmin Connect, or Fitbit in Settings to use this endpoint.",
+    "Connect intervals.icu, Garmin Connect, Fitbit, or COROS in Settings to use this endpoint.",
   );
 }
 
@@ -214,7 +222,7 @@ export async function fetchPublicActivities(
     } catch (error) {
       throw failureToError(garminProxyFailure(error));
     }
-  } else {
+  } else if (source === "fitbit") {
     const connection = getFitbitConnection(session);
     try {
       const { accessToken, refreshed } = await ensureFitbitTokens(connection, {
@@ -241,6 +249,39 @@ export async function fetchPublicActivities(
       activities = Array.isArray(list) ? (list as ActivitySummary[]) : [];
     } catch (error) {
       throw failureToError(fitbitFailure(error));
+    }
+  } else {
+    const connection = getCorosConnection(session);
+    if (!connection) {
+      throw new PublicApiDataError(
+        409,
+        "source_not_connected",
+        "Connect COROS in Settings to use this endpoint.",
+      );
+    }
+    try {
+      const { accessToken, refreshed } = await ensureCorosTokens(connection);
+      if (refreshed && session.account) {
+        await saveStoredConnectionKeys(session.account.id, {
+          ...keysFromSession(session),
+          corosAccessToken: refreshed.accessToken,
+          corosRefreshToken: refreshed.refreshToken,
+          corosExpiresAt: refreshed.expiresAt,
+        }).catch(() => undefined);
+      }
+      const payload = await buildCorosProxyPayload(
+        targetFor("activities", range),
+        ["athlete", "0", "activities"],
+        {
+          accessToken,
+          mcpUrl: connection.mcpUrl,
+          accountName: session.account?.displayName ?? null,
+        },
+      );
+      const list = payload?.activities;
+      activities = Array.isArray(list) ? (list as ActivitySummary[]) : [];
+    } catch (error) {
+      throw failureToError(corosFailure(error));
     }
   }
 
@@ -298,7 +339,7 @@ export async function fetchPublicWellness(
     } catch (error) {
       throw failureToError(garminProxyFailure(error));
     }
-  } else {
+  } else if (source === "fitbit") {
     const connection = getFitbitConnection(session);
     try {
       const { accessToken, refreshed } = await ensureFitbitTokens(connection, {
@@ -325,6 +366,39 @@ export async function fetchPublicWellness(
       wellness = Array.isArray(list) ? (list as WellnessDay[]) : [];
     } catch (error) {
       throw failureToError(fitbitFailure(error));
+    }
+  } else {
+    const connection = getCorosConnection(session);
+    if (!connection) {
+      throw new PublicApiDataError(
+        409,
+        "source_not_connected",
+        "Connect COROS in Settings to use this endpoint.",
+      );
+    }
+    try {
+      const { accessToken, refreshed } = await ensureCorosTokens(connection);
+      if (refreshed && session.account) {
+        await saveStoredConnectionKeys(session.account.id, {
+          ...keysFromSession(session),
+          corosAccessToken: refreshed.accessToken,
+          corosRefreshToken: refreshed.refreshToken,
+          corosExpiresAt: refreshed.expiresAt,
+        }).catch(() => undefined);
+      }
+      const payload = await buildCorosProxyPayload(
+        targetFor("wellnessRange", range),
+        ["athlete", "0", "wellness"],
+        {
+          accessToken,
+          mcpUrl: connection.mcpUrl,
+          accountName: session.account?.displayName ?? null,
+        },
+      );
+      const list = payload?.wellness;
+      wellness = Array.isArray(list) ? (list as WellnessDay[]) : [];
+    } catch (error) {
+      throw failureToError(corosFailure(error));
     }
   }
 

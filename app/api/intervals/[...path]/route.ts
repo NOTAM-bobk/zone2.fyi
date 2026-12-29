@@ -24,6 +24,14 @@ import {
 } from "@/lib/activity-notes";
 import { combineCurveSets } from "@/lib/curves";
 import { buildDemoProxyPayload, demoTodayKey } from "@/lib/demo/data";
+import { buildCorosProxyPayload } from "@/lib/coros/proxy";
+import {
+  corosErrorResponse,
+  ensureCorosTokens,
+  getCorosConnection,
+  hasCorosAccount,
+  setRefreshedCorosSession,
+} from "@/lib/coros/session";
 import { buildFitbitProxyPayload } from "@/lib/fitbit/proxy";
 import {
   ensureFitbitTokens,
@@ -123,7 +131,13 @@ type RouteSession = SessionPayload & {
    */
   fitbitOnly?: boolean;
   /**
-   * Set when intervals.icu, Garmin, and Fitbit are not connected. Only curves
+   * Set when intervals.icu, Garmin, and Fitbit are not connected but COROS
+   * is. Reads are answered from COROS MCP and calendar events are kept in the
+   * account.
+   */
+  corosOnly?: boolean;
+  /**
+   * Set when intervals.icu, Garmin, Fitbit, and COROS are not connected. Only curves
    * built from the account's uploaded activity files are answered.
    */
   filesOnly?: boolean;
@@ -191,6 +205,18 @@ async function authenticate(request: NextRequest): Promise<AuthResult> {
         apiKey: "",
         athleteId: "fitbit",
         fitbitOnly: true,
+      },
+    };
+  }
+
+  if ((!session.apiKey || !session.athleteId) && hasCorosAccount(session)) {
+    return {
+      ok: true,
+      session: {
+        ...session,
+        apiKey: "",
+        athleteId: "coros",
+        corosOnly: true,
       },
     };
   }
@@ -622,6 +648,97 @@ async function fitbitRead(
   }
 }
 
+/** COROS-backed reads. Uploaded activity files still add curves. */
+async function corosRead(
+  request: NextRequest,
+  session: RouteSession,
+  target: NonNullable<ReturnType<typeof resolveProxyTarget>>,
+  path: string[],
+): Promise<NextResponse> {
+  const connection = getCorosConnection(session);
+  if (!connection) {
+    return jsonError(409, "intervals_not_connected", "Connect COROS to use this page.");
+  }
+  const account = session.account;
+  try {
+    const { accessToken, refreshed } = await ensureCorosTokens(connection);
+    const load = () =>
+      buildCorosProxyPayload(
+        target,
+        path,
+        {
+          accessToken,
+          mcpUrl: connection.mcpUrl,
+          accountName: account?.displayName ?? null,
+          loadAccountEvents: account
+            ? () => listAccountEvents(account.id, 1_000)
+            : undefined,
+        },
+        { bypassCache: wantsFreshData(request) },
+      );
+    // Saved account events change on every edit, so they are never cached.
+    const cacheable = isServerCacheEnabled() && target.resource !== "events";
+    const payload = (cacheable
+      ? await intervalsResponseCache.getOrLoad(
+          intervalsCacheKey(session.sid, `coros:${path.join("/")}`, target.query),
+          intervalsCacheTtlMs(target.resource),
+          load,
+          { bypass: wantsFreshData(request) },
+        )
+      : await load()) as Record<string, unknown> | null;
+    if (!payload) {
+      return jsonError(404, "not_found", "COROS has no data for this item.");
+    }
+    // Name, description, and effort edits on COROS activities live in the
+    // account because COROS MCP does not write them back.
+    if (target.resource === "activityDetail") {
+      await applyAccountActivityMeta(payload, account, path[1] ?? "");
+    }
+    // Uploaded activity files add their best efforts to the curve list.
+    let responsePayload: Record<string, unknown> = await applyStatEditsToPayload(
+      payload,
+      target.resource,
+      account,
+      path[1] ?? "",
+    );
+    const curve = curveRequest(target);
+    if (curve && account) {
+      try {
+        const fileCurves = await uploadedFileCurves(
+          account.id,
+          curve,
+          request.signal,
+        );
+        if (fileCurves.length > 0) {
+          const existing = Array.isArray(payload.curves)
+            ? (payload.curves as AthleteCurve[])
+            : [];
+          responsePayload = {
+            ...payload,
+            curves: combineCurveSets(curve.kind, existing, fileCurves),
+          };
+        }
+      } catch {
+        // Uploaded file curves are optional; the COROS payload still returns.
+      }
+    }
+    const response = NextResponse.json(responsePayload);
+    response.headers.set(
+      "Cache-Control",
+      target.resource === "events"
+        ? "no-store"
+        : "private, max-age=60, stale-while-revalidate=300",
+    );
+    response.headers.set("Vary", "Cookie");
+    if (refreshed) {
+      await setRefreshedCorosSession(response, session, refreshed);
+    }
+    return response;
+  } catch (error) {
+    return corosErrorResponse(error);
+  }
+}
+
 /** Calendar events for Garmin-only and Fitbit-only sessions live in the signed-in account. */
 async function handleAccountEventMutation(
   session: RouteSession,
@@ -756,6 +873,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
   if (session.fitbitOnly) {
     return fitbitRead(request, session, target, path);
+  }
+
+  if (session.corosOnly) {
+    return corosRead(request, session, target, path);
   }
 
   try {
@@ -989,7 +1110,7 @@ async function handleEventMutation(
     }
   }
 
-  if (session.garminOnly || session.fitbitOnly) {
+  if (session.garminOnly || session.fitbitOnly || session.corosOnly) {
     return handleAccountEventMutation(session, target, input);
   }
 
@@ -1203,12 +1324,12 @@ async function handleActivityUpdate(
     ...(carbsIngestedGrams !== undefined ? { carbsIngestedGrams } : {}),
   };
 
-  if (session.garminOnly || session.fitbitOnly) {
+  if (session.garminOnly || session.fitbitOnly || session.corosOnly) {
     if (!session.account) {
       return jsonError(
         409,
         "account_required",
-        "Sign in to your zone2 account to edit Garmin or Fitbit activities.",
+        "Sign in to your zone2 account to edit Garmin, Fitbit, or COROS activities.",
       );
     }
     try {
@@ -1300,7 +1421,7 @@ async function handleActivityUpload(
   if ("response" in authorized) return authorized.response;
   const { session } = authorized;
   if (session.demo) return demoReadOnlyResponse();
-  if (session.garminOnly || session.fitbitOnly) return garminUploadResponse();
+  if (session.garminOnly || session.fitbitOnly || session.corosOnly) return garminUploadResponse();
 
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.startsWith("multipart/form-data")) {
@@ -1408,7 +1529,7 @@ async function handleManualActivity(
   if ("response" in authorized) return authorized.response;
   const { session } = authorized;
   if (session.demo) return demoReadOnlyResponse();
-  if (session.garminOnly || session.fitbitOnly) return garminUploadResponse();
+  if (session.garminOnly || session.fitbitOnly || session.corosOnly) return garminUploadResponse();
 
   const parsedBody = await readJsonBody(request);
   if (!parsedBody.ok) return parsedBody.response;

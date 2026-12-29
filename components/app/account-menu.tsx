@@ -127,7 +127,11 @@ export function AccountMenu({
   const isIntervals = providers.intervals;
   const hasName = Boolean(athleteName);
   const hasConnection =
-    isIntervals || providers.garmin || providers.fitbit || providers.strava;
+    isIntervals ||
+    providers.garmin ||
+    providers.fitbit ||
+    providers.coros ||
+    providers.strava;
   const accountName = account
     ? account.displayName || "Zone2 account"
     : isIntervals
@@ -138,7 +142,9 @@ export function AccountMenu({
         ? "Garmin Connect"
         : providers.fitbit
           ? "Fitbit"
-          : "Strava account";
+          : providers.coros
+            ? "COROS"
+            : "Strava account";
   // The email stays out of the menu; only connection state shows under the
   // name.
   const accountMeta = account
@@ -161,7 +167,9 @@ export function AccountMenu({
         ? "Garmin"
         : providers.fitbit
           ? "Fitbit"
-          : "Strava";
+          : providers.coros
+            ? "COROS"
+            : "Strava";
   const avatarSeed = account?.publicId ?? avatarName;
   const triggerLabel = `Account menu${accountName ? `: ${accountName}` : ""}`;
 

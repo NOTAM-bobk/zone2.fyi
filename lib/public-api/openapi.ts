@@ -141,6 +141,7 @@ export function openApiDocument() {
                           intervals: { type: "boolean" },
                           garmin: { type: "boolean" },
                           fitbit: { type: "boolean" },
+                          coros: { type: "boolean" },
                           strava: { type: "boolean" },
                         },
                       },
@@ -170,7 +171,7 @@ export function openApiDocument() {
           tags: ["Activities"],
           summary: "List activities",
           description:
-            "Completed activities newest first from the connected source (intervals.icu, Garmin Connect, or Fitbit). Needs the activities:read scope.",
+            "Completed activities newest first from the connected source (intervals.icu, Garmin Connect, Fitbit, or COROS). Needs the activities:read scope.",
           parameters: [
             { $ref: "#/components/parameters/Oldest" },
             { $ref: "#/components/parameters/Newest" },
@@ -190,7 +191,7 @@ export function openApiDocument() {
                     type: "object",
                     properties: {
                       ok: { const: true },
-                      source: { enum: ["intervals", "garmin", "fitbit"] },
+                      source: { enum: ["intervals", "garmin", "fitbit", "coros"] },
                       range: {
                         type: "object",
                         properties: {
@@ -219,7 +220,7 @@ export function openApiDocument() {
           tags: ["Wellness"],
           summary: "List daily wellness records",
           description:
-            "Daily recovery, sleep, HRV, resting heart rate, and training load oldest first. Needs the wellness:read scope.",
+            "Daily recovery, sleep, HRV, resting heart rate, and training load oldest first from the connected source (intervals.icu, Garmin Connect, Fitbit, or COROS). Needs the wellness:read scope.",
           parameters: [
             { $ref: "#/components/parameters/Oldest" },
             { $ref: "#/components/parameters/Newest" },
@@ -233,7 +234,7 @@ export function openApiDocument() {
                     type: "object",
                     properties: {
                       ok: { const: true },
-                      source: { enum: ["intervals", "garmin", "fitbit"] },
+                      source: { enum: ["intervals", "garmin", "fitbit", "coros"] },
                       range: {
                         type: "object",
                         properties: {

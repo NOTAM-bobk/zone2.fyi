@@ -1,4 +1,5 @@
 import { serverAiConfig } from "@/lib/ai/config";
+import { buildCorosNotice } from "@/lib/coros/notices";
 import {
   FITBIT_HEALTH_SIGNUP_URL,
   isFitbitConfigured,
@@ -74,6 +75,7 @@ export type SettingsSearchParams = {
   googleCalendar?: string | string[];
   googleCleanup?: string | string[];
   fitbit?: string | string[];
+  coros?: string | string[];
   welcome?: string | string[];
 };
 
@@ -100,6 +102,7 @@ export async function loadSettingsPanelProps(
       providers.googleTasks ||
       providers.googleCalendar ||
       providers.fitbit ||
+      providers.coros ||
       session.aiApiKey,
   );
   const fitbitNotice = buildFitbitNotice(params);
@@ -122,6 +125,7 @@ export async function loadSettingsPanelProps(
       fitbitNotice?.tone === "error" && isAccountNotLinkedReason(params.reason)
         ? FITBIT_HEALTH_SIGNUP_URL
         : null,
+    corosNotice: buildCorosNotice(params),
     account: session.account ?? null,
     welcome,
     readOnly: Boolean(session.demo),

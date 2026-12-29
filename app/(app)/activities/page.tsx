@@ -28,7 +28,11 @@ export default async function ActivitiesPage({
       session.garminApiKey ||
       (session.fitbitAccessToken &&
         session.fitbitRefreshToken &&
-        session.fitbitConnectedAt),
+        session.fitbitConnectedAt) ||
+      (session.corosAccessToken &&
+        session.corosRefreshToken &&
+        session.corosConnectedAt &&
+        session.corosMcpUrl),
   );
   const rawFrom = firstParam(params.from);
   const rawTo = firstParam(params.to);

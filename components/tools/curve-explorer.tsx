@@ -135,10 +135,10 @@ export function CurveExplorer({
     kind === "power"
       ? `${periodHint}Power curves need rides with power data. ${
           fitbitOnly
-            ? "Fitbit does not send power data. Connect intervals.icu or Garmin, or upload activity files with power data."
+            ? "Fitbit and COROS do not send power streams. Connect intervals.icu or Garmin, or upload activity files with power data."
             : "Connect intervals.icu or Garmin, or upload activity files with power data."
         }`
-      : `${periodHint}Pace curves need runs with distance data. Connect intervals.icu, Garmin, or Fitbit, or upload activity files with distance data.`;
+      : `${periodHint}Pace curves need runs with distance data. Connect intervals.icu, Garmin, Fitbit, or COROS, or upload activity files with distance data.`;
 
   let content: React.ReactNode;
   if (!today || !primaryPeriod || query.isPending) {

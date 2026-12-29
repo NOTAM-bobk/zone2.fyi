@@ -69,6 +69,7 @@ import {
   isValidDateKey,
   startOfWeekKey,
 } from "@/lib/date-keys";
+import type { CorosNotice } from "@/lib/coros/notices";
 import type { FitbitNotice } from "@/lib/fitbit/notices";
 import type { GoogleNotice } from "@/lib/google/notices";
 import type { MascotPose } from "@/lib/mascot";
@@ -112,7 +113,7 @@ import {
 import type { UnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
-type WearableProvider = "intervals" | "garmin" | "fitbit";
+type WearableProvider = "intervals" | "garmin" | "fitbit" | "coros";
 
 type StepId =
   | "profile"
@@ -221,6 +222,12 @@ const WEARABLES: readonly {
     id: "fitbit",
     name: "Fitbit",
     summary: "Google Health: sleep, steps, HRV",
+    icon: Watch,
+  },
+  {
+    id: "coros",
+    name: "COROS",
+    summary: "Watch data and workouts",
     icon: Watch,
   },
 ];
@@ -669,11 +676,12 @@ export function OnboardingFlow({
   googleCalendarNotice = null,
   fitbitNotice = null,
   fitbitNoticeSignupUrl = null,
+  corosNotice = null,
 }: {
   account: AccountInfo;
   providers: Pick<
     ProviderStatus,
-    "intervals" | "garmin" | "fitbit" | "googleTasks" | "googleCalendar"
+    "intervals" | "garmin" | "fitbit" | "coros" | "googleTasks" | "googleCalendar"
   >;
   googleConfigured?: boolean;
   fitbitConfigured?: boolean;
@@ -683,6 +691,7 @@ export function OnboardingFlow({
   fitbitNotice?: FitbitNotice | null;
   /** Link to Google Health when the notice explains an unlinked account. */
   fitbitNoticeSignupUrl?: string | null;
+  corosNotice?: CorosNotice | null;
 }) {
   const { preferences, setPreference } = usePreferences();
   const todayKey = useTodayKey();
@@ -717,6 +726,14 @@ export function OnboardingFlow({
     if (providers.fitbit && !providers.intervals && !providers.garmin) {
       return "fitbit";
     }
+    if (
+      providers.coros &&
+      !providers.intervals &&
+      !providers.garmin &&
+      !providers.fitbit
+    ) {
+      return "coros";
+    }
     return "intervals";
   });
   const [connectedNow, setConnectedNow] = useState<
@@ -727,10 +744,11 @@ export function OnboardingFlow({
     intervals: providers.intervals || Boolean(connectedNow.intervals),
     garmin: providers.garmin || Boolean(connectedNow.garmin),
     fitbit: providers.fitbit,
+    coros: providers.coros,
   };
   const unitSystem = useUnitSystem(connected.intervals);
   const hasWearable =
-    connected.intervals || connected.garmin || connected.fitbit;
+    connected.intervals || connected.garmin || connected.fitbit || connected.coros;
   const wearables = WEARABLES.filter(
     (wearable) => wearable.id !== "fitbit" || showFitbit,
   );
@@ -767,7 +785,7 @@ export function OnboardingFlow({
     ? "/coach"
     : connected.intervals
       ? "/calendar"
-      : connected.garmin || connected.fitbit
+      : connected.garmin || connected.fitbit || connected.coros
         ? "/fitness"
         : "/calendar";
 
@@ -789,6 +807,7 @@ export function OnboardingFlow({
     ...(connected.intervals ? ["intervals.icu"] : []),
     ...(connected.garmin ? ["Garmin Connect"] : []),
     ...(connected.fitbit ? ["Fitbit"] : []),
+    ...(connected.coros ? ["COROS"] : []),
   ];
   const wearableSummary =
     listNames(connectedWearableNames) || "Not connected yet";
@@ -1749,6 +1768,14 @@ export function OnboardingFlow({
                 <StepHeading headingRef={headingRef}>
                   Connect your wearable
                 </StepHeading>
+                {corosNotice ? (
+                  <InlineAlert
+                    tone={corosNotice.tone}
+                    className={cn(formColumnClass, "mt-6")}
+                  >
+                    <span>{corosNotice.message}</span>
+                  </InlineAlert>
+                ) : null}
                 {fitbitNotice ? (
                   <InlineAlert
                     tone={fitbitNotice.tone}
@@ -1817,6 +1844,32 @@ export function OnboardingFlow({
                       <p className="text-sm font-semibold text-on-surface">
                         {activeWearableMeta.name} is connected.
                       </p>
+                    </div>
+                  ) : activeWearable === "coros" ? (
+                    <div className="rounded-2xl border border-outline bg-surface-muted/40 px-4 pb-5 pt-5 sm:px-5">
+                      <p className="text-sm leading-5 text-muted">
+                        Sign in with COROS to pull activities, sleep, and daily
+                        health into zone2.fyi, and to send workouts to your
+                        COROS watch.
+                      </p>
+                      {/* OAuth start is a server redirect, so it needs a full page load. */}
+                      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                      <a
+                        href="/api/coros/oauth/start?returnTo=/onboarding"
+                        className={buttonClassName({ className: "mt-4" })}
+                      >
+                        <Link2
+                          aria-hidden="true"
+                          className="size-4"
+                          strokeWidth={1.9}
+                        />
+                        Connect COROS
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="size-4"
+                          strokeWidth={1.9}
+                        />
+                      </a>
                     </div>
                   ) : activeWearable === "fitbit" ? (
                     <div className="rounded-2xl border border-outline bg-surface-muted/40 px-4 pb-5 pt-5 sm:px-5">

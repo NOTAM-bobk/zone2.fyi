@@ -23,8 +23,11 @@ export function DataError({
     error instanceof ApiClientError &&
     (error.status === 401 ||
       error.code === "reauth_required" ||
-      error.code === "fitbit_reauth_required");
+      error.code === "fitbit_reauth_required" ||
+      error.code === "coros_reauth_required");
   const isFitbit = error instanceof ApiClientError && error.code === "fitbit_reauth_required";
+  const isCoros = error instanceof ApiClientError && error.code === "coros_reauth_required";
+  const isWearableReconnect = isFitbit || isCoros;
   const message =
     error instanceof ApiClientError
       ? error.message
@@ -45,9 +48,11 @@ export function DataError({
         <div className="min-w-0">
           <h2 className="display-title text-[1.5rem] text-on-surface">
             {needsReconnect
-              ? isFitbit
-                ? "Reconnect your Fitbit connection"
-                : "Reconnect your intervals.icu account"
+              ? isCoros
+                ? "Reconnect your COROS connection"
+                : isFitbit
+                  ? "Reconnect your Fitbit connection"
+                  : "Reconnect your intervals.icu account"
               : title}
           </h2>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
@@ -56,10 +61,10 @@ export function DataError({
           <div className="mt-5 flex flex-wrap items-start gap-3">
             {needsReconnect ? (
               <Link
-                href={isFitbit ? "/settings#connections-heading" : "/"}
+                href={isWearableReconnect ? "/settings#connections-heading" : "/"}
                 className={buttonClassName()}
               >
-                {isFitbit ? "Open Settings" : "Reconnect"}
+                {isWearableReconnect ? "Open Settings" : "Reconnect"}
               </Link>
             ) : onRetry ? (
               <Button onClick={onRetry} disabled={isRetrying}>
