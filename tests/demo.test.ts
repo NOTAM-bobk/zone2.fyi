@@ -93,6 +93,11 @@ describe("demo session", () => {
       fitbit: false,
       coros: false,
       wahoo: false,
+      polar: false,
+      suunto: false,
+      withings: false,
+      oura: false,
+      whoop: false,
       strava: false,
       garminMcp: false,
 

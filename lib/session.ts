@@ -4,6 +4,7 @@ import {
   PUBLIC_ID_PATTERN,
   type AccountInfo,
 } from "@/lib/account/rules";
+import type { WearableProviderId } from "@/lib/wearables/catalog";
 import {
   providersFromSession,
   type ProviderStatus,
@@ -45,8 +46,49 @@ const COROS_ENDPOINT_PATTERN = /^https:\/\/[\x21-\x7E]{1,300}$/;
 const COROS_SCOPE_PATTERN = /^[A-Za-z0-9_.: /-]{1,200}$/;
 const WAHOO_TOKEN_PATTERN = /^[\x21-\x7E]{8,8192}$/;
 const WAHOO_USER_ID_PATTERN = /^\d{1,20}$/;
+const WEARABLE_TOKEN_PATTERN = /^[\x21-\x7E]{8,8192}$/;
+const WEARABLE_USER_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,128}$/;
 const ACCOUNT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export type WearableConnectionRecord = {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+  connectedAt: number;
+  userId?: string;
+};
+
+export type WearableConnections = Partial<
+  Record<WearableProviderId, WearableConnectionRecord>
+>;
+
+const wearableConnectionSchema = z
+  .object({
+    accessToken: z.string().regex(WEARABLE_TOKEN_PATTERN),
+    refreshToken: z.string().regex(WEARABLE_TOKEN_PATTERN),
+    expiresAt: z.number().int().positive(),
+    connectedAt: z.number().int().positive(),
+    userId: z.string().regex(WEARABLE_USER_ID_PATTERN).optional(),
+  })
+  .strict();
+
+const wearablesSchema = z
+  .object({
+    polar: wearableConnectionSchema.optional(),
+    suunto: wearableConnectionSchema.optional(),
+    withings: wearableConnectionSchema.optional(),
+    oura: wearableConnectionSchema.optional(),
+    whoop: wearableConnectionSchema.optional(),
+  })
+  .strict();
+
+function hasWearables(value: { wearables?: WearableConnections }): boolean {
+  return Boolean(
+    value.wearables &&
+      Object.values(value.wearables).some((entry) => entry !== undefined),
+  );
+}
 
 const accountPayloadSchema = z
   .object({
@@ -126,6 +168,7 @@ const sessionPayloadSchema = z
     wahooExpiresAt: z.number().int().positive().optional(),
     wahooConnectedAt: z.number().int().positive().optional(),
     wahooUserId: z.string().regex(WAHOO_USER_ID_PATTERN).optional(),
+    wearables: wearablesSchema.optional(),
     demo: z.literal(true).optional(),
     demoDate: z
       .string()
@@ -298,6 +341,13 @@ const sessionPayloadSchema = z
         message: "A demo session cannot include a Wahoo connection.",
       });
     }
+    if (value.demo === true && hasWearables(value)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["wearables"],
+        message: "A demo session cannot include a wearable connection.",
+      });
+    }
     if (
       value.demo !== true &&
       value.account === undefined &&
@@ -309,7 +359,8 @@ const sessionPayloadSchema = z
       value.googleCalendarRefreshToken === undefined &&
       value.fitbitRefreshToken === undefined &&
       value.corosRefreshToken === undefined &&
-      value.wahooRefreshToken === undefined
+      value.wahooRefreshToken === undefined &&
+      !hasWearables(value)
     ) {
       ctx.addIssue({
         code: "custom",
@@ -417,6 +468,8 @@ export type SessionInput = {
   wahooExpiresAt?: number;
   wahooConnectedAt?: number;
   wahooUserId?: string;
+  /** Polar, Suunto, Withings, Oura, and WHOOP connections. */
+  wearables?: WearableConnections;
   /** Demo sessions need no credentials and are read-only. */
   demo?: true;
   /** Local date (YYYY-MM-DD) the demo viewer started on. */
@@ -535,6 +588,9 @@ export function sessionCredentials(session: SessionPayload): SessionInput {
           wahooConnectedAt: session.wahooConnectedAt,
           wahooUserId: session.wahooUserId,
         }
+      : {}),
+    ...(session.wearables && hasWearables({ wearables: session.wearables })
+      ? { wearables: session.wearables }
       : {}),
   };
 }
@@ -848,6 +904,17 @@ export async function createSessionToken(
       throw new Error("Cannot create a session from invalid credentials.");
     }
   }
+  const hasWearablesInput =
+    input.wearables !== undefined && hasWearables({ wearables: input.wearables });
+  if (hasWearablesInput) {
+    if (isDemo) {
+      throw new Error("Cannot create a session with credentials.");
+    }
+    const checked = wearablesSchema.safeParse(input.wearables);
+    if (!checked.success) {
+      throw new Error("Cannot create a session from invalid credentials.");
+    }
+  }
   if (
     (input.googleCalendarId !== undefined &&
       !GOOGLE_CALENDAR_ID_PATTERN.test(input.googleCalendarId)) ||
@@ -902,7 +969,8 @@ export async function createSessionToken(
     !hasGoogleCalendar &&
     !hasFitbit &&
     !hasCoros &&
-    !hasWahoo
+    !hasWahoo &&
+    !hasWearablesInput
   ) {
     throw new Error("Cannot create a session without a connected account.");
   }
@@ -1021,6 +1089,7 @@ export async function createSessionToken(
           wahooUserId: input.wahooUserId,
         }
       : {}),
+    ...(hasWearablesInput ? { wearables: input.wearables } : {}),
     iat: issuedAt,
     exp: issuedAt + SESSION_TTL_SECONDS,
   };

@@ -349,6 +349,7 @@ export function FitnessView({
   garminConnected = false,
   fitbitConnected = false,
   corosConnected = false,
+  wearableConnected = false,
   filesOnly = false,
   demo = false,
 }: {
@@ -356,6 +357,8 @@ export function FitnessView({
   garminConnected?: boolean;
   fitbitConnected?: boolean;
   corosConnected?: boolean;
+  /** Polar, Suunto, Withings, Oura, or WHOOP is connected. */
+  wearableConnected?: boolean;
   /** No wearable connection: fitness and form come from uploaded files. */
   filesOnly?: boolean;
   /** Demo sessions show sample peers; real sessions never send data. */
@@ -367,7 +370,7 @@ export function FitnessView({
   // Fitbit and COROS record no training load in this app, so a session with
   // only those connections opens on the wellness charts, which their data
   // fills right away.
-  const wellnessOnly = fitbitConnected || corosConnected;
+  const wellnessOnly = fitbitConnected || corosConnected || wearableConnected;
   const [tab, setTab] = useState<FitnessTabId>(() =>
     !intervalsConnected && !garminConnected && wellnessOnly
       ? "wellness"
@@ -871,6 +874,8 @@ export function FitnessView({
                           ? "Fitbit does not record training load, so fitness and form are not shown. Your workouts are on the Volume tab, and sleep, heart rate, and steps are on the Wellness tab."
                           : corosConnected && !intervalsConnected
                             ? "COROS training load is not imported yet, so fitness and form are not shown. Your workouts are on the Volume tab, and sleep, heart rate, and steps are on the Wellness tab."
+                            : wearableConnected && !intervalsConnected
+                              ? "Your wearable does not record training load here, so fitness and form are not shown. Your workouts are on the Volume tab, and wellness data is on the Wellness tab."
                             : "Finish activities with training load, or sync wellness data in intervals.icu, to see fitness and form."
                   }
                 >
@@ -1773,6 +1778,8 @@ export function FitnessView({
                         ? "Sync your Fitbit with the Google Health app to see sleep, HRV, resting heart rate, and steps here."
                         : corosConnected && !intervalsConnected
                           ? "Sync your COROS watch with the COROS app to see sleep, HRV, resting heart rate, and steps here."
+                        : wearableConnected && !intervalsConnected
+                          ? "Tap Sync on your wearable connection in Settings after you add data to see sleep, HRV, resting heart rate, and steps here."
                         : intervalsConnected
                           ? "Sync sleep, HRV, resting heart rate, or steps from intervals.icu to see wellness trends."
                           : "Connect a wearable that syncs sleep, HRV, resting heart rate, or steps to see wellness trends."

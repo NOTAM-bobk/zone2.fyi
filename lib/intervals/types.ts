@@ -254,6 +254,8 @@ export type WellnessDay = {
   sleepScore: number | null;
   steps: number | null;
   weightKg: number | null;
+  /** Body fat percentage, when a scale provider reports it. */
+  bodyFatPercent?: number | null;
   ctl: number | null;
   atl: number | null;
   rampRate: number | null;

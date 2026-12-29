@@ -42,6 +42,8 @@ const WELLNESS_HELP: Record<WellnessMetricId, string> = {
     "Steps count daily movement inside and outside training. They show how active your easy days are.",
   weight:
     "Body weight is shown in your chosen units. Day-to-day changes are mostly water, so read the trend instead of single days.",
+  bodyFat:
+    "Body fat is the share of your weight that is fat, measured by a connected scale. Read the trend over weeks, not single days.",
 };
 
 function seriesRangeStart(

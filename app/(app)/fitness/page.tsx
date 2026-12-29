@@ -11,12 +11,21 @@ export const metadata: Metadata = {
 export default async function FitnessPage() {
   const session = await requireSession();
   const providers = providersFromSession(session);
+  const wearableConnected = Boolean(
+    providers.polar ||
+      providers.suunto ||
+      providers.withings ||
+      providers.oura ||
+      providers.whoop,
+  );
   const hasTrainingData = Boolean(
     session.demo ||
       providers.intervals ||
       providers.garmin ||
       providers.fitbit ||
-      providers.coros,
+      providers.coros ||
+      providers.wahoo ||
+      wearableConnected,
   );
   // Accounts without a wearable can still see fitness and form from their
   // uploaded activity files.
@@ -29,6 +38,7 @@ export default async function FitnessPage() {
       garminConnected={providers.garmin}
       fitbitConnected={providers.fitbit}
       corosConnected={providers.coros}
+      wearableConnected={wearableConnected}
       filesOnly={!hasTrainingData}
       demo={session.demo === true}
     />

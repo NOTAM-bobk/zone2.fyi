@@ -20,6 +20,15 @@ import { isStravaConfigured } from "@/lib/strava/config";
 import { buildStravaNotice } from "@/lib/strava/notices";
 import { isWahooConfigured } from "@/lib/wahoo/config";
 import { buildWahooNotice } from "@/lib/wahoo/notices";
+import {
+  WEARABLE_PROVIDER_IDS,
+  type WearableProviderId,
+} from "@/lib/wearables/catalog";
+import { isWearableConfigured } from "@/lib/wearables/config";
+import {
+  buildWearableNotice,
+  type WearableNotice,
+} from "@/lib/wearables/notices";
 import type { ComponentProps } from "react";
 import type { SettingsPanel } from "@/components/settings/settings-panel";
 
@@ -79,6 +88,11 @@ export type SettingsSearchParams = {
   fitbit?: string | string[];
   coros?: string | string[];
   wahoo?: string | string[];
+  polar?: string | string[];
+  suunto?: string | string[];
+  withings?: string | string[];
+  oura?: string | string[];
+  whoop?: string | string[];
   welcome?: string | string[];
 };
 
@@ -107,9 +121,29 @@ export async function loadSettingsPanelProps(
       providers.fitbit ||
       providers.coros ||
       providers.wahoo ||
+      providers.polar ||
+      providers.suunto ||
+      providers.withings ||
+      providers.oura ||
+      providers.whoop ||
       session.aiApiKey,
   );
   const fitbitNotice = buildFitbitNotice(params);
+  const wearableConfigured = Object.fromEntries(
+    WEARABLE_PROVIDER_IDS.map((provider) => [
+      provider,
+      isWearableConfigured(provider),
+    ]),
+  ) as Record<WearableProviderId, boolean>;
+  const wearableNotices: Partial<Record<WearableProviderId, WearableNotice>> = {};
+  for (const provider of WEARABLE_PROVIDER_IDS) {
+    const notice = buildWearableNotice(
+      provider,
+      params[provider],
+      params.reason,
+    );
+    if (notice) wearableNotices[provider] = notice;
+  }
   return {
     keyStorage: session.keyStore === "local" ? "local" : "account",
     hasSavedKeys,
@@ -132,6 +166,8 @@ export async function loadSettingsPanelProps(
     corosNotice: buildCorosNotice(params),
     wahooConfigured: isWahooConfigured(),
     wahooNotice: buildWahooNotice(params),
+    wearableConfigured,
+    wearableNotices,
     account: session.account ?? null,
     welcome,
     readOnly: Boolean(session.demo),

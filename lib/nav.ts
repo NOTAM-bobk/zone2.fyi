@@ -136,9 +136,14 @@ export function getNavUnavailableReason(
         providers.garmin ||
         providers.fitbit ||
         providers.coros ||
-        providers.wahoo
+        providers.wahoo ||
+        providers.polar ||
+        providers.suunto ||
+        providers.withings ||
+        providers.oura ||
+        providers.whoop
         ? null
-        : "Unavailable until intervals.icu, Garmin, Fitbit, COROS, or Wahoo is connected.";
+        : "Unavailable until intervals.icu, Garmin, Fitbit, COROS, Wahoo, Polar, Suunto, Withings, Oura, or WHOOP is connected.";
     case "fitness":
     case "fatigue":
       // Accounts without a wearable can use Fitness & wellness from their
@@ -148,9 +153,14 @@ export function getNavUnavailableReason(
         providers.fitbit ||
         providers.coros ||
         providers.wahoo ||
+        providers.polar ||
+        providers.suunto ||
+        providers.withings ||
+        providers.oura ||
+        providers.whoop ||
         hasAccount
         ? null
-        : "Unavailable until intervals.icu, Garmin, Fitbit, COROS, or Wahoo is connected.";
+        : "Unavailable until intervals.icu, Garmin, Fitbit, COROS, Wahoo, Polar, Suunto, Withings, Oura, or WHOOP is connected.";
     case "weather":
     case "tools":
       // Calculators and curves from uploaded activity files work with no

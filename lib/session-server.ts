@@ -122,6 +122,15 @@ async function mergeAccountKeys(
   return next;
 }
 
+function hasWearableSession(session: SessionPayload): boolean {
+  return Boolean(
+    session.wearables &&
+      Object.values(session.wearables).some(
+        (entry) => entry?.accessToken && entry?.refreshToken && entry?.connectedAt,
+      ),
+  );
+}
+
 function hasProviderCredentials(session: SessionPayload): boolean {
   return Boolean(
     (session.apiKey && session.athleteId) ||
@@ -142,6 +151,7 @@ function hasProviderCredentials(session: SessionPayload): boolean {
         session.wahooExpiresAt &&
         session.wahooConnectedAt &&
         session.wahooUserId) ||
+      hasWearableSession(session) ||
       (session.stravaAccessToken &&
         session.stravaRefreshToken &&
         session.stravaAthleteId),
@@ -245,7 +255,8 @@ export async function readTrainingDataSession(): Promise<SessionPayload | null> 
       session.wahooRefreshToken &&
       session.wahooExpiresAt &&
       session.wahooConnectedAt &&
-      session.wahooUserId)
+      session.wahooUserId) ||
+    hasWearableSession(session)
   ) {
     return session;
   }

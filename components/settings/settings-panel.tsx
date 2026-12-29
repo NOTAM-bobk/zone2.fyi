@@ -10,6 +10,8 @@ import {
   Bell,
   Bike,
   CircleUserRound,
+  Compass,
+  Flame,
   LifeBuoy,
   Palette,
   Search,
@@ -29,8 +31,10 @@ import {
   ListChecks,
   ListTodo,
   LoaderCircle,
+  Moon,
   PanelLeft,
   RefreshCw,
+  Scale,
   Server,
   Sparkles,
   Watch,
@@ -52,6 +56,7 @@ import { ConnectionKeySettings } from "@/components/settings/connection-key-sett
 import { CorosConnectionSettings } from "@/components/settings/coros-connection-settings";
 import { FitbitConnectionSettings } from "@/components/settings/fitbit-connection-settings";
 import { WahooConnectionSettings } from "@/components/settings/wahoo-connection-settings";
+import { WearableConnectionSettings } from "@/components/settings/wearable-connection-settings";
 import { GearSettingsSection } from "@/components/settings/gear-settings";
 import {
   AddConnectionForm,
@@ -92,6 +97,13 @@ import {
 import type { CalendarView, NavItemId, ThemePreference } from "@/lib/prefs";
 import type { ProviderId, ProviderStatus } from "@/lib/providers";
 import type { UnitSystem } from "@/lib/units";
+import {
+  WEARABLE_NAME,
+  WEARABLE_PROVIDER_IDS,
+  parseWearableProviderId,
+  type WearableProviderId,
+} from "@/lib/wearables/catalog";
+import type { WearableNotice } from "@/lib/wearables/notices";
 import { cn } from "@/lib/utils";
 
 const SOURCE_CODE_URL = "https://github.com/NOTAM-bobk/mytempo.me";
@@ -162,6 +174,41 @@ const CONNECTIONS: readonly ConnectionMeta[] = [
     iconClass: "bg-data-soft text-data",
   },
   {
+    id: "polar",
+    name: "Polar",
+    summary: "Exercises, activity, sleep, and weight",
+    icon: HeartPulse,
+    iconClass: "bg-data-soft text-data",
+  },
+  {
+    id: "suunto",
+    name: "Suunto",
+    summary: "Workouts, activity, and sleep",
+    icon: Compass,
+    iconClass: "bg-secondary-container text-on-secondary-container",
+  },
+  {
+    id: "withings",
+    name: "Withings",
+    summary: "Weight, body fat, sleep, and steps",
+    icon: Scale,
+    iconClass: "bg-tertiary-container text-on-tertiary-container",
+  },
+  {
+    id: "oura",
+    name: "Oura",
+    summary: "Sleep, HRV, readiness, and activity",
+    icon: Moon,
+    iconClass: "bg-data-soft text-data",
+  },
+  {
+    id: "whoop",
+    name: "WHOOP",
+    summary: "Recovery, sleep, cycles, and workouts",
+    icon: Flame,
+    iconClass: "bg-primary-container text-on-primary-container",
+  },
+  {
     id: "strava",
     name: "Strava",
     summary: "Rename, describe, and tag activities",
@@ -210,7 +257,19 @@ type ConnectionGroup = { title: string; ids: readonly ProviderId[] };
 const CONNECTION_GROUPS: readonly ConnectionGroup[] = [
   {
     title: "Training data",
-    ids: ["intervals", "garmin", "fitbit", "coros", "wahoo", "strava"],
+    ids: [
+      "intervals",
+      "garmin",
+      "fitbit",
+      "coros",
+      "wahoo",
+      "polar",
+      "suunto",
+      "withings",
+      "oura",
+      "whoop",
+      "strava",
+    ],
   },
   { title: "Calendar & tasks", ids: ["googleCalendar", "googleTasks", "todoist"] },
   { title: "AI", ids: ["ai", "garminMcp"] },
@@ -298,7 +357,7 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         label: "Connections",
         icon: Link2,
         keywords:
-          "intervals.icu garmin connect fitbit coros wahoo elemnt kickr strava mcp todoist google tasks calendar ai coach key token upload add activity sources wearable storage",
+          "intervals.icu garmin connect fitbit coros wahoo elemnt kickr polar suunto withings oura whoop strava mcp todoist google tasks calendar ai coach key token upload add activity sources wearable storage sleep hrv recovery",
       },
       {
         id: "api",
@@ -447,6 +506,8 @@ export function SettingsPanel({
   corosNotice = null,
   wahooConfigured = false,
   wahooNotice = null,
+  wearableConfigured = {},
+  wearableNotices = {},
   account = null,
   welcome = false,
   keyStorage = "account",
@@ -469,6 +530,8 @@ export function SettingsPanel({
   corosNotice?: { tone: "success" | "error"; message: string } | null;
   wahooConfigured?: boolean;
   wahooNotice?: { tone: "success" | "error"; message: string } | null;
+  wearableConfigured?: Partial<Record<WearableProviderId, boolean>>;
+  wearableNotices?: Partial<Record<WearableProviderId, WearableNotice>>;
   account?: AccountInfo | null;
   welcome?: boolean;
   keyStorage?: "account" | "local";
@@ -498,7 +561,8 @@ export function SettingsPanel({
       googleCalendarNotice ||
       fitbitNotice ||
       corosNotice ||
-      wahooNotice,
+      wahooNotice ||
+      WEARABLE_PROVIDER_IDS.some((provider) => wearableNotices[provider]),
   );
   const [section, setSection] = useState<SectionId>(
     hasNotice ? "connections" : "account",
@@ -612,7 +676,40 @@ export function SettingsPanel({
     </InlineAlert>
   );
 
+  function isWearableComingSoon(id: ProviderId): boolean {
+    const wearable = parseWearableProviderId(id);
+    return Boolean(
+      wearable && !(wearableConfigured[wearable] ?? false) && !providers[id],
+    );
+  }
+
   function renderConnectionBody(id: ProviderId) {
+    const wearableId = parseWearableProviderId(id);
+    if (wearableId) {
+      const otherSources: string[] = [];
+      if (providers.intervals) otherSources.push("intervals.icu");
+      if (providers.garmin) otherSources.push("Garmin Connect");
+      if (providers.fitbit) otherSources.push("Fitbit");
+      if (providers.coros) otherSources.push("COROS");
+      if (providers.wahoo) otherSources.push("Wahoo");
+      for (const other of WEARABLE_PROVIDER_IDS) {
+        if (other !== wearableId && providers[other]) {
+          otherSources.push(WEARABLE_NAME[other]);
+        }
+      }
+      return (
+        <WearableConnectionSettings
+          provider={wearableId}
+          connected={providers[wearableId]}
+          configured={wearableConfigured[wearableId] ?? false}
+          hasAccount={Boolean(account)}
+          accountName={account?.displayName || null}
+          notice={wearableNotices[wearableId] ?? null}
+          otherSources={otherSources}
+        />
+      );
+    }
+
     if (id === "intervals") {
       if (!providers.intervals) {
         return (
@@ -1196,6 +1293,14 @@ export function SettingsPanel({
       {wahooNotice ? (
         <InlineAlert tone={wahooNotice.tone}>{wahooNotice.message}</InlineAlert>
       ) : null}
+      {WEARABLE_PROVIDER_IDS.map((provider) => {
+        const notice = wearableNotices[provider];
+        return notice ? (
+          <InlineAlert key={provider} tone={notice.tone}>
+            {notice.message}
+          </InlineAlert>
+        ) : null;
+      })}
       {fitbitNotice ? (
         <InlineAlert tone={fitbitNotice.tone}>
           <span>{fitbitNotice.message}</span>
@@ -1307,6 +1412,11 @@ export function SettingsPanel({
                             {connection.id === "ai" && aiSource === "server" ? (
                               <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.68rem] font-medium text-muted">
                                 Set by server
+                              </span>
+                            ) : null}
+                            {isWearableComingSoon(connection.id) ? (
+                              <span className="rounded-full bg-surface-muted px-2 py-0.5 text-[0.68rem] font-medium text-muted">
+                                Coming soon
                               </span>
                             ) : null}
                           </span>

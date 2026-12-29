@@ -2,7 +2,6 @@ import {
   Check,
   FileUp,
   Footprints,
-  Gauge,
   Heart,
   Timer,
   Watch,
@@ -44,12 +43,6 @@ export const COMING_SOON_SOURCES: readonly DataSource[] = [
     name: "COROS",
     detail: "Sync workouts and recovery",
     icon: Timer,
-  },
-  {
-    id: "whoop",
-    name: "WHOOP",
-    detail: "Recovery, sleep, and strain",
-    icon: Gauge,
   },
   {
     id: "apple-health",

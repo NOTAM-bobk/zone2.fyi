@@ -25,6 +25,11 @@ export default async function CalendarPage({
     !providers.fitbit &&
     !providers.coros &&
     !providers.wahoo &&
+    !providers.polar &&
+    !providers.suunto &&
+    !providers.withings &&
+    !providers.oura &&
+    !providers.whoop &&
     !account
   ) {
     return <ConnectRequired title="Calendar" provider="wearable" />;

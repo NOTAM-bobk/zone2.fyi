@@ -52,10 +52,20 @@ type FieldName =
   | "todoistToken";
 type FieldErrors = Partial<Record<FieldName, string>>;
 
-/** Strava, Fitbit, COROS, Wahoo, and the Google connections use browser sign-in, so they have no key form here. */
+/** OAuth connections use browser sign-in, so they have no key form here. */
 type AddableProviderId = Exclude<
   ProviderId,
-  "strava" | "fitbit" | "coros" | "wahoo" | "googleTasks" | "googleCalendar"
+  | "strava"
+  | "fitbit"
+  | "coros"
+  | "wahoo"
+  | "polar"
+  | "suunto"
+  | "withings"
+  | "oura"
+  | "whoop"
+  | "googleTasks"
+  | "googleCalendar"
 >;
 
 const PROVIDER_LABELS: Record<AddableProviderId, string> = {

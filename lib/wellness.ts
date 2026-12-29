@@ -22,6 +22,7 @@ export const WELLNESS_METRIC_IDS = [
   "readiness",
   "steps",
   "weight",
+  "bodyFat",
 ] as const;
 export type WellnessMetricId = (typeof WELLNESS_METRIC_IDS)[number];
 
@@ -109,6 +110,15 @@ export const WELLNESS_METRICS: Record<
     formatValue: (value, unitSystem) =>
       `${value.toFixed(1)} ${unitSystem === "imperial" ? "lb" : "kg"}`,
     formatAxis: (value) => value.toFixed(1),
+  },
+  bodyFat: {
+    id: "bodyFat",
+    label: "Body fat",
+    description: "Body fat percentage",
+    color: "var(--chart-cadence)",
+    getValue: (day) => day.bodyFatPercent ?? null,
+    formatValue: (value) => `${value.toFixed(1)}%`,
+    formatAxis: (value) => value.toFixed(0),
   },
   readiness: {
     id: "readiness",

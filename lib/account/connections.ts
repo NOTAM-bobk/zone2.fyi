@@ -10,6 +10,8 @@ import {
   sessionCredentials,
   type SessionInput,
   type SessionPayload,
+  type WearableConnections,
+  type WearableConnectionRecord,
 } from "@/lib/session";
 
 /**
@@ -61,6 +63,28 @@ const COROS_ENDPOINT_PATTERN = /^https:\/\/[\x21-\x7E]{1,300}$/;
 const COROS_SCOPE_PATTERN = /^[A-Za-z0-9_.: /-]{1,200}$/;
 const WAHOO_TOKEN_PATTERN = /^[\x21-\x7E]{8,8192}$/;
 const WAHOO_USER_ID_PATTERN = /^\d{1,20}$/;
+const WEARABLE_TOKEN_PATTERN = /^[\x21-\x7E]{8,8192}$/;
+const WEARABLE_USER_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,128}$/;
+
+const wearableConnectionKeysSchema = z
+  .object({
+    accessToken: z.string().regex(WEARABLE_TOKEN_PATTERN),
+    refreshToken: z.string().regex(WEARABLE_TOKEN_PATTERN),
+    expiresAt: z.number().int().positive(),
+    connectedAt: z.number().int().positive(),
+    userId: z.string().regex(WEARABLE_USER_ID_PATTERN).optional(),
+  })
+  .strict();
+
+const wearableConnectionsKeysSchema = z
+  .object({
+    polar: wearableConnectionKeysSchema.optional(),
+    suunto: wearableConnectionKeysSchema.optional(),
+    withings: wearableConnectionKeysSchema.optional(),
+    oura: wearableConnectionKeysSchema.optional(),
+    whoop: wearableConnectionKeysSchema.optional(),
+  })
+  .strict();
 
 export type ConnectionKeys = {
   apiKey?: string;
@@ -111,6 +135,7 @@ export type ConnectionKeys = {
   wahooExpiresAt?: number;
   wahooConnectedAt?: number;
   wahooUserId?: string;
+  wearables?: WearableConnections;
 };
 
 const connectionKeysSchema = z
@@ -163,6 +188,7 @@ const connectionKeysSchema = z
     wahooExpiresAt: z.number().int().positive().optional(),
     wahooConnectedAt: z.number().int().positive().optional(),
     wahooUserId: z.string().regex(WAHOO_USER_ID_PATTERN).optional(),
+    wearables: wearableConnectionsKeysSchema.optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -346,6 +372,7 @@ const KEY_FIELDS = [
   "wahooExpiresAt",
   "wahooConnectedAt",
   "wahooUserId",
+  "wearables",
 ] as const satisfies readonly (keyof ConnectionKeys)[];
 
 /** Copy only provider keys and tokens out of a session-shaped object. */
@@ -387,7 +414,11 @@ export function hasConnectionKeys(keys: ConnectionKeys): boolean {
     fitbitRefreshToken?: string;
     corosRefreshToken?: string;
     wahooRefreshToken?: string;
+    wearables?: Partial<Record<string, { refreshToken?: string }>>;
   };
+  const wearableConnected = Object.values(keys.wearables ?? {}).some(
+    (entry) => Boolean(entry?.refreshToken),
+  );
   return Boolean(
     (keys.apiKey && keys.athleteId) ||
       providers.garminApiKey ||
@@ -399,7 +430,8 @@ export function hasConnectionKeys(keys: ConnectionKeys): boolean {
       providers.googleCalendarRefreshToken ||
       providers.fitbitRefreshToken ||
       providers.corosRefreshToken ||
-      providers.wahooRefreshToken,
+      providers.wahooRefreshToken ||
+      wearableConnected,
   );
 }
 
@@ -410,10 +442,22 @@ export function mergeConnectionKeys(
 ): ConnectionKeys {
   const merged: ConnectionKeys = { ...(saved ?? {}) };
   for (const field of KEY_FIELDS) {
+    if (field === "wearables") continue;
     const value = local?.[field];
     if (value !== undefined) {
       (merged as Record<string, unknown>)[field] = value;
     }
+  }
+  // Wearable connections merge one provider at a time so adding a provider on
+  // one device does not drop the others.
+  if (saved?.wearables || local?.wearables) {
+    const wearables: WearableConnections = { ...(saved?.wearables ?? {}) };
+    for (const [provider, entry] of Object.entries(local?.wearables ?? {})) {
+      if (entry !== undefined) {
+        (wearables as Record<string, WearableConnectionRecord>)[provider] = entry;
+      }
+    }
+    if (Object.keys(wearables).length > 0) merged.wearables = wearables;
   }
   return merged;
 }

@@ -34,6 +34,12 @@ import {
 } from "@/lib/coros/session";
 import { buildWahooProxyPayload } from "@/lib/wahoo/proxy";
 import { hasWahooAccount } from "@/lib/wahoo/session";
+import {
+  WEARABLE_PROVIDER_IDS,
+  type WearableProviderId,
+} from "@/lib/wearables/catalog";
+import { buildWearableProxyPayload } from "@/lib/wearables/proxy";
+import { getWearableConnection } from "@/lib/wearables/session";
 import { buildFitbitProxyPayload } from "@/lib/fitbit/proxy";
 import {
   ensureFitbitTokens,
@@ -145,6 +151,12 @@ type RouteSession = SessionPayload & {
    */
   wahooOnly?: boolean;
   /**
+   * Set when intervals.icu, Garmin, Fitbit, COROS, and Wahoo are not connected
+   * but Polar, Suunto, Withings, Oura, or WHOOP is. Reads come from the
+   * synced wearable tables.
+   */
+  wearableOnly?: WearableProviderId;
+  /**
    * Set when intervals.icu, Garmin, Fitbit, COROS, and Wahoo are not connected. Only curves
    * built from the account's uploaded activity files are answered.
    */
@@ -239,6 +251,22 @@ async function authenticate(request: NextRequest): Promise<AuthResult> {
         wahooOnly: true,
       },
     };
+  }
+
+  if (!session.apiKey || !session.athleteId) {
+    for (const provider of WEARABLE_PROVIDER_IDS) {
+      if (getWearableConnection(session, provider)) {
+        return {
+          ok: true,
+          session: {
+            ...session,
+            apiKey: "",
+            athleteId: provider,
+            wearableOnly: provider,
+          },
+        };
+      }
+    }
   }
 
   // Signed-in accounts without a data connection can still build curves from
@@ -815,6 +843,56 @@ async function wahooRead(
   }
 }
 
+/** Polar, Suunto, Withings, Oura, and WHOOP reads from synced storage. */
+async function wearableRead(
+  session: RouteSession,
+  target: NonNullable<ReturnType<typeof resolveProxyTarget>>,
+  path: string[],
+): Promise<NextResponse> {
+  const account = session.account;
+  if (!account) {
+    return jsonError(
+      409,
+      "account_required",
+      "Sign in to your zone2 account to see wearable data.",
+    );
+  }
+  try {
+    const payload = await buildWearableProxyPayload(target, path, {
+      accountId: account.id,
+      accountName: account.displayName,
+      loadAccountEvents: () => listAccountEvents(account.id, 1_000),
+    });
+    if (!payload) {
+      return jsonError(404, "not_found", "This wearable has no data for this item.");
+    }
+    if (target.resource === "activityDetail") {
+      await applyAccountActivityMeta(payload, account, path[1] ?? "");
+    }
+    const responsePayload = await applyStatEditsToPayload(
+      payload,
+      target.resource,
+      account,
+      path[1] ?? "",
+    );
+    const response = NextResponse.json(responsePayload);
+    response.headers.set(
+      "Cache-Control",
+      target.resource === "events"
+        ? "no-store"
+        : "private, max-age=60, stale-while-revalidate=300",
+    );
+    response.headers.set("Vary", "Cookie");
+    return response;
+  } catch {
+    return jsonError(
+      502,
+      "storage_error",
+      "Your wearable data could not be read. Try again.",
+    );
+  }
+}
+
 /** Calendar events for Garmin-only and Fitbit-only sessions live in the signed-in account. */
 async function handleAccountEventMutation(
   session: RouteSession,
@@ -957,6 +1035,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
   if (session.wahooOnly) {
     return wahooRead(session, target, path);
+  }
+
+  if (session.wearableOnly) {
+    return wearableRead(session, target, path);
   }
 
   try {
@@ -1190,7 +1272,7 @@ async function handleEventMutation(
     }
   }
 
-  if (session.garminOnly || session.fitbitOnly || session.corosOnly || session.wahooOnly) {
+  if (session.garminOnly || session.fitbitOnly || session.corosOnly || session.wahooOnly || session.wearableOnly) {
     return handleAccountEventMutation(session, target, input);
   }
 
@@ -1404,7 +1486,7 @@ async function handleActivityUpdate(
     ...(carbsIngestedGrams !== undefined ? { carbsIngestedGrams } : {}),
   };
 
-  if (session.garminOnly || session.fitbitOnly || session.corosOnly || session.wahooOnly) {
+  if (session.garminOnly || session.fitbitOnly || session.corosOnly || session.wahooOnly || session.wearableOnly) {
     if (!session.account) {
       return jsonError(
         409,
@@ -1501,7 +1583,7 @@ async function handleActivityUpload(
   if ("response" in authorized) return authorized.response;
   const { session } = authorized;
   if (session.demo) return demoReadOnlyResponse();
-  if (session.garminOnly || session.fitbitOnly || session.corosOnly || session.wahooOnly) return garminUploadResponse();
+  if (session.garminOnly || session.fitbitOnly || session.corosOnly || session.wahooOnly || session.wearableOnly) return garminUploadResponse();
 
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.startsWith("multipart/form-data")) {
@@ -1609,7 +1691,7 @@ async function handleManualActivity(
   if ("response" in authorized) return authorized.response;
   const { session } = authorized;
   if (session.demo) return demoReadOnlyResponse();
-  if (session.garminOnly || session.fitbitOnly || session.corosOnly || session.wahooOnly) return garminUploadResponse();
+  if (session.garminOnly || session.fitbitOnly || session.corosOnly || session.wahooOnly || session.wearableOnly) return garminUploadResponse();
 
   const parsedBody = await readJsonBody(request);
   if (!parsedBody.ok) return parsedBody.response;

@@ -6,6 +6,7 @@ import {
   MAX_DATE_KEY,
   MIN_DATE_KEY,
 } from "@/lib/date-keys";
+import { providersFromSession } from "@/lib/providers";
 import { requireSession } from "@/lib/session-server";
 
 export const metadata: Metadata = {
@@ -22,22 +23,19 @@ export default async function ActivitiesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [session, params] = await Promise.all([requireSession(), searchParams]);
+  const providers = providersFromSession(session);
   const hasTrainingData = Boolean(
     session.demo ||
-      (session.apiKey && session.athleteId) ||
-      session.garminApiKey ||
-      (session.fitbitAccessToken &&
-        session.fitbitRefreshToken &&
-        session.fitbitConnectedAt) ||
-      (session.corosAccessToken &&
-        session.corosRefreshToken &&
-        session.corosConnectedAt &&
-        session.corosMcpUrl) ||
-      (session.wahooAccessToken &&
-        session.wahooRefreshToken &&
-        session.wahooExpiresAt &&
-        session.wahooConnectedAt &&
-        session.wahooUserId),
+      providers.intervals ||
+      providers.garmin ||
+      providers.fitbit ||
+      providers.coros ||
+      providers.wahoo ||
+      providers.polar ||
+      providers.suunto ||
+      providers.withings ||
+      providers.oura ||
+      providers.whoop,
   );
   const rawFrom = firstParam(params.from);
   const rawTo = firstParam(params.to);

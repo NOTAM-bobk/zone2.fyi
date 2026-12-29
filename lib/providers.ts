@@ -7,6 +7,11 @@ export type ProviderId =
   | "fitbit"
   | "coros"
   | "wahoo"
+  | "polar"
+  | "suunto"
+  | "withings"
+  | "oura"
+  | "whoop"
   | "strava"
   | "garminMcp"
   | "todoist"
@@ -46,9 +51,33 @@ type SessionProviders = {
   wahooExpiresAt?: number;
   wahooConnectedAt?: number;
   wahooUserId?: string;
+  wearables?: Partial<
+    Record<
+      "polar" | "suunto" | "withings" | "oura" | "whoop",
+      {
+        accessToken?: string;
+        refreshToken?: string;
+        expiresAt?: number;
+        connectedAt?: number;
+      }
+    >
+  >;
   aiApiKey?: string;
   demo?: boolean;
 };
+
+function hasWearable(
+  session: SessionProviders | null | undefined,
+  provider: "polar" | "suunto" | "withings" | "oura" | "whoop",
+): boolean {
+  const entry = session?.wearables?.[provider];
+  return Boolean(
+    entry?.accessToken &&
+      entry.refreshToken &&
+      entry.expiresAt &&
+      entry.connectedAt,
+  );
+}
 
 export function providersFromSession(
   session: SessionProviders | null | undefined,
@@ -84,6 +113,11 @@ export function providersFromSession(
           session?.wahooConnectedAt &&
           session?.wahooUserId,
       ),
+    polar: !demo && hasWearable(session, "polar"),
+    suunto: !demo && hasWearable(session, "suunto"),
+    withings: !demo && hasWearable(session, "withings"),
+    oura: !demo && hasWearable(session, "oura"),
+    whoop: !demo && hasWearable(session, "whoop"),
     strava:
       !demo &&
       Boolean(
@@ -121,6 +155,15 @@ export function sessionHomePath(
   if (providers.garmin) return "/fitness";
   if (providers.fitbit) return "/fitness";
   if (providers.coros) return "/fitness";
+  if (
+    providers.polar ||
+    providers.suunto ||
+    providers.withings ||
+    providers.oura ||
+    providers.whoop
+  ) {
+    return "/fitness";
+  }
   if (providers.wahoo) return "/activities";
   if (providers.strava) return "/automation";
   // An account with no wearable yet lands on its calendar, where planned

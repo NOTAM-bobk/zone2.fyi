@@ -16,7 +16,13 @@ export default async function ActivityOverlayPage() {
         providers.intervals ||
         providers.garmin ||
         providers.fitbit ||
-        providers.wahoo
+        providers.coros ||
+        providers.wahoo ||
+        providers.polar ||
+        providers.suunto ||
+        providers.withings ||
+        providers.oura ||
+        providers.whoop
       }
     />
   );

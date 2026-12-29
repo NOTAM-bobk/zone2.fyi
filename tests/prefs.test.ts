@@ -289,7 +289,7 @@ describe("preferences", () => {
         {
           intervals: false,
           garmin: false,
-          fitbit: false, coros: false, wahoo: false,
+          fitbit: false, coros: false, wahoo: false, polar: false, suunto: false, withings: false, oura: false, whoop: false,
           strava: false,
           garminMcp: false,
 
@@ -332,7 +332,7 @@ describe("preferences", () => {
     const providers = {
       intervals: false,
       garmin: false,
-      fitbit: false, coros: false, wahoo: false,
+      fitbit: false, coros: false, wahoo: false, polar: false, suunto: false, withings: false, oura: false, whoop: false,
       strava: false,
       garminMcp: false,
 
@@ -357,7 +357,7 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "fitness",
-        { intervals: false, garmin: true, fitbit: false, coros: false, wahoo: false, strava: false, garminMcp: false,
+        { intervals: false, garmin: true, fitbit: false, coros: false, wahoo: false, polar: false, suunto: false, withings: false, oura: false, whoop: false, strava: false, garminMcp: false,
  todoist: false, googleTasks: false, googleCalendar: false, ai: false },
         preferences,
       ),
@@ -371,7 +371,7 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "progress",
-        { intervals: true, garmin: false, fitbit: false, coros: false, wahoo: false, strava: false, garminMcp: false,
+        { intervals: true, garmin: false, fitbit: false, coros: false, wahoo: false, polar: false, suunto: false, withings: false, oura: false, whoop: false, strava: false, garminMcp: false,
  todoist: false, googleTasks: false, googleCalendar: false, ai: false },
         { progressEnabled: false },
       ),
@@ -379,7 +379,7 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "progress",
-        { intervals: true, garmin: false, fitbit: false, coros: false, wahoo: false, strava: false, garminMcp: false,
+        { intervals: true, garmin: false, fitbit: false, coros: false, wahoo: false, polar: false, suunto: false, withings: false, oura: false, whoop: false, strava: false, garminMcp: false,
  todoist: false, googleTasks: false, googleCalendar: false, ai: false },
         { progressEnabled: true },
       ),

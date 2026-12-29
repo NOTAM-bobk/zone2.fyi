@@ -31,6 +31,11 @@ import {
 } from "@/lib/wahoo/session";
 import { unlinkWahooAccount } from "@/lib/wahoo/store";
 import { revokeWahooPermissions } from "@/lib/wahoo/tokens";
+import {
+  isWearableProviderId,
+} from "@/lib/wearables/catalog";
+import { withoutWearableConnection } from "@/lib/wearables/session";
+import { deleteWearableData } from "@/lib/wearables/store";
 import { connectRateLimiter } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import { readSessionFromCookies } from "@/lib/session-server";
@@ -318,7 +323,7 @@ export async function DELETE(request: NextRequest) {
     await forgetStoredAutomation({ intervalsAthleteId: session.athleteId });
   }
 
-  const nextCredentials: SessionInput = sessionCredentials(session);
+  let nextCredentials: SessionInput = sessionCredentials(session);
   if (parsed.data.provider === "intervals") {
     delete nextCredentials.apiKey;
     delete nextCredentials.athleteId;
@@ -361,6 +366,11 @@ export async function DELETE(request: NextRequest) {
     delete nextCredentials.wahooExpiresAt;
     delete nextCredentials.wahooConnectedAt;
     delete nextCredentials.wahooUserId;
+  } else if (isWearableProviderId(parsed.data.provider)) {
+    nextCredentials = withoutWearableConnection(
+      nextCredentials,
+      parsed.data.provider,
+    );
   } else if (parsed.data.provider === "googleTasks") {
     delete nextCredentials.googleTasksAccessToken;
     delete nextCredentials.googleTasksRefreshToken;
@@ -414,6 +424,12 @@ export async function DELETE(request: NextRequest) {
       await unlinkWahooAccount(session.account.id).catch(() => undefined);
     }
   }
+  if (isWearableProviderId(parsed.data.provider) && session.account) {
+    // Drop the provider's synced workouts and wellness days with the keys.
+    await deleteWearableData(session.account.id, parsed.data.provider).catch(
+      () => undefined,
+    );
+  }
 
   if (
     !providers.intervals &&
@@ -421,6 +437,11 @@ export async function DELETE(request: NextRequest) {
     !providers.fitbit &&
     !providers.coros &&
     !providers.wahoo &&
+    !providers.polar &&
+    !providers.suunto &&
+    !providers.withings &&
+    !providers.oura &&
+    !providers.whoop &&
     !providers.strava &&
     !providers.todoist &&
     !providers.googleTasks &&
