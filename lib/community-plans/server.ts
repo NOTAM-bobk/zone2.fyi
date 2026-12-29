@@ -40,7 +40,7 @@ export async function lookupPublicCommunityPlan(
     return {
       status: "unavailable",
       message:
-        "Community plans are not set up on this deployment yet. Check the community plans migration, then try again.",
+        "Something's not right. Try again.",
     };
   }
   try {

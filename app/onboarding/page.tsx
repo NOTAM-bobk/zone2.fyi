@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { AppProviders } from "@/components/providers/app-providers";
 import { loadAccountDataSnapshot } from "@/lib/account/server-data";
+import { buildCorosNotice } from "@/lib/coros/notices";
 import {
   FITBIT_HEALTH_SIGNUP_URL,
   isFitbitConfigured,
@@ -62,6 +63,7 @@ export default async function OnboardingPage({
           intervals: providers.intervals,
           garmin: providers.garmin,
           fitbit: providers.fitbit,
+          coros: providers.coros,
           googleTasks: providers.googleTasks,
           googleCalendar: providers.googleCalendar,
         }}
@@ -73,6 +75,7 @@ export default async function OnboardingPage({
             ? FITBIT_HEALTH_SIGNUP_URL
             : null
         }
+        corosNotice={buildCorosNotice(params)}
         initialStep={initialStep}
         googleTasksNotice={buildGoogleTasksNotice(params)}
         googleCalendarNotice={buildGoogleCalendarNotice(params)}

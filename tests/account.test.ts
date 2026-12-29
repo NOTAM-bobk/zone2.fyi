@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { GET as getAccount, PATCH as patchAccount } from "@/app/api/account/route";
-import { PUT as putAccountData } from "@/app/api/account/data/route";
+import {
+  GET as getAccountData,
+  PUT as putAccountData,
+} from "@/app/api/account/data/route";
 import { GET as getMytempo } from "@/app/api/messages/mytempo/route";
 import { GET as searchPeople } from "@/app/api/messages/mytempo/people/route";
 import { POST as postMytempo } from "@/app/api/messages/mytempo/route";
@@ -255,14 +258,54 @@ describe("account password, public ID, and validation rules", () => {
   it("normalizes account sections before saving", () => {
     const defaults = defaultAccountData();
     expect(Object.keys(defaults).sort()).toEqual([
+      "activityLayout",
+      "annualPlan",
       "automation",
       "brain",
+      "customLaps",
       "customMetrics",
+      "dashboard",
+      "eventLinks",
+      "gear",
+      "importedCalendar",
       "progress",
+      "routeOverrides",
+      "savedActivities",
       "settings",
+      "streamZones",
+      "workoutLibrary",
     ]);
     expect(defaults.automation).toEqual([]);
     expect(defaults.customMetrics).toEqual([]);
+    expect(defaults.gear).toEqual({ gear: [], assignments: {} });
+    expect(defaults.workoutLibrary).toEqual([]);
+    expect(defaults.streamZones).toEqual([]);
+    expect(defaults.savedActivities).toEqual([]);
+    expect(defaults.annualPlan).toBeNull();
+    expect(defaults.importedCalendar).toBeNull();
+    for (const section of [
+      "gear",
+      "workoutLibrary",
+      "streamZones",
+      "savedActivities",
+      "dashboard",
+      "routeOverrides",
+      "annualPlan",
+      "eventLinks",
+      "customLaps",
+      "activityLayout",
+      "importedCalendar",
+    ] as const) {
+      expect(() =>
+        normalizeAccountSection(section, defaults[section]),
+      ).not.toThrow();
+    }
+    expect(() => normalizeAccountSection("gear", {})).toThrow(
+      AccountDataValidationError,
+    );
+    expect(() => normalizeAccountSection("customLaps", [])).toThrow(
+      AccountDataValidationError,
+    );
     expect(() => normalizeAccountSection("progress", defaults.progress)).not.toThrow();
     expect(() => normalizeAccountSection("brain", defaults.brain)).not.toThrow();
     expect(() => normalizeAccountSection("settings", { ...DEFAULT_PREFERENCES, theme: "dark" })).not.toThrow();
@@ -532,6 +575,9 @@ describe("account profile, sync data, and sessions", () => {
   it("reads the cached profile without storage and saves one synced data section", async () => {
     mockSession = await readSessionToken(await createSessionToken({ account: ACCOUNT }));
     const fetchState = installFetch((call) => {
+      if (call.method === "GET" && call.url.pathname.endsWith("/mytempo_account_data")) {
+        return json([]);
+      }
       if (call.method === "POST" && call.url.pathname.endsWith("/mytempo_account_data")) {
         return json([{ account_id: ACCOUNT_ID, updated_at: NOW_ISO }], 201);
       }
@@ -576,6 +622,13 @@ describe("account profile, sync data, and sessions", () => {
       settings: { theme: "dark" },
     });
     expect(typeof (insert?.body as { updated_at?: unknown }).updated_at).toBe("string");
+    // The saved section gets its own change time for merging other devices.
+    const times = (insert?.body as { section_updated_at?: Record<string, unknown> })
+      .section_updated_at;
+    expect(times).toMatchObject({ settings: expect.any(String) });
+    expect(times?.settings).toBe(
+      (insert?.body as { updated_at?: unknown }).updated_at,
+    );
 
     const badSection = await putAccountData(
       makeRequest("/api/account/data", {
@@ -588,6 +641,164 @@ describe("account profile, sync data, and sessions", () => {
     expect(await badSection.json()).toMatchObject({
       error: { code: "validation_error", field: "section" },
     });
+  });
+
+  it("returns per-section change times and turns away stale section saves", async () => {
+    mockSession = await readSessionToken(await createSessionToken({ account: ACCOUNT }));
+    const GEAR_TIME = "2026-12-28T10:00:00.000Z";
+    const ROW_TIME = "2026-12-28T11:00:00.000Z";
+    const saved: Record<string, unknown>[] = [];
+    const { calls } = installFetch((call) => {
+      if (call.method === "GET" && call.url.pathname.endsWith("/mytempo_account_data")) {
+        expect(call.url.searchParams.get("select")).toContain("section_updated_at");
+        return json([
+          {
+            account_id: ACCOUNT_ID,
+            settings: DEFAULT_PREFERENCES,
+            gear: { gear: [], assignments: {} },
+            annual_plan: null,
+            section_updated_at: {
+              gear: GEAR_TIME,
+              annualPlan: GEAR_TIME,
+            },
+            updated_at: ROW_TIME,
+          },
+        ]);
+      }
+      if (call.method === "POST" && call.url.pathname.endsWith("/mytempo_account_data")) {
+        saved.push(call.body as Record<string, unknown>);
+        return new Response(null, { status: 201 });
+      }
+      throw new Error(`Unexpected ${call.method} ${call.url}`);
+    });
+
+    const read = await getAccountData();
+    expect(read.status).toBe(200);
+    const snapshot = (await read.json()).data;
+    expect(snapshot.sectionUpdatedAt.gear).toBe(GEAR_TIME);
+    // A cleared section keeps its tombstone time even though its value is null.
+    expect(snapshot.annualPlan).toBeNull();
+    expect(snapshot.sectionUpdatedAt.annualPlan).toBe(GEAR_TIME);
+    // Sections saved before section times existed fall back to the row time.
+    expect(snapshot.sectionUpdatedAt.settings).toBe(ROW_TIME);
+    expect(snapshot.sectionUpdatedAt.importedCalendar).toBeUndefined();
+
+    // A save based on the current server time goes through and advances only
+    // that section's time.
+    const fresh = await putAccountData(
+      makeRequest("/api/account/data", {
+        method: "PUT",
+        cookie: await accountCookie(),
+        body: {
+          section: "gear",
+          data: { gear: [], assignments: { a1: [] } },
+          baseUpdatedAt: GEAR_TIME,
+        },
+      }),
+    );
+    expect(fresh.status).toBe(200);
+    const freshBody = await fresh.json();
+    expect(freshBody).toMatchObject({ ok: true, section: "gear" });
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).toMatchObject({
+      account_id: ACCOUNT_ID,
+      gear: { assignments: { a1: [] } },
+    });
+    const times = saved[0]?.section_updated_at as Record<string, string>;
+    expect(times.annualPlan).toBe(GEAR_TIME);
+    expect(times.gear).toBe(freshBody.updatedAt);
+    expect(times.gear).not.toBe(GEAR_TIME);
+
+    // A save based on an older server time is refused so the browser merges.
+    const stale = await putAccountData(
+      makeRequest("/api/account/data", {
+        method: "PUT",
+        cookie: await accountCookie(),
+        body: {
+          section: "gear",
+          data: { gear: [], assignments: {} },
+          baseUpdatedAt: "2026-12-28T09:00:00.000Z",
+        },
+      }),
+    );
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({
+      error: { code: "conflict" },
+    });
+    expect(saved).toHaveLength(1);
+
+    // A save with no base time keeps working for older clients.
+    const noBase = await putAccountData(
+      makeRequest("/api/account/data", {
+        method: "PUT",
+        cookie: await accountCookie(),
+        body: { section: "gear", data: { gear: [], assignments: {} } },
+      }),
+    );
+    expect(noBase.status).toBe(200);
+    expect(saved).toHaveLength(2);
+    // The base time was checked on the row read before each save.
+    expect(
+      calls.filter((call) => call.method === "GET").length,
+    ).toBeGreaterThanOrEqual(4);
+  });
+
+  it("keeps saving on databases without per-section times yet", async () => {
+    mockSession = await readSessionToken(await createSessionToken({ account: ACCOUNT }));
+    const missingColumn = () =>
+      json(
+        { message: "column mytempo_account_data.section_updated_at does not exist" },
+        400,
+      );
+    let postBody: Record<string, unknown> | null = null;
+    const { calls } = installFetch((call) => {
+      if (call.method === "GET" && call.url.pathname.endsWith("/mytempo_account_data")) {
+        if (call.url.searchParams.get("select")?.includes("section_updated_at")) {
+          return missingColumn();
+        }
+        return json([
+          {
+            account_id: ACCOUNT_ID,
+            settings: DEFAULT_PREFERENCES,
+            gear: { gear: [], assignments: {} },
+            updated_at: NOW_ISO,
+          },
+        ]);
+      }
+      if (call.method === "POST" && call.url.pathname.endsWith("/mytempo_account_data")) {
+        postBody = call.body as Record<string, unknown>;
+        return new Response(null, { status: 201 });
+      }
+      throw new Error(`Unexpected ${call.method} ${call.url}`);
+    });
+
+    const read = await getAccountData();
+    expect(read.status).toBe(200);
+    const snapshot = (await read.json()).data;
+    expect(snapshot.gear).toEqual({ gear: [], assignments: {} });
+    expect(snapshot.sectionUpdatedAt.gear).toBe(NOW_ISO);
+
+    const save = await putAccountData(
+      makeRequest("/api/account/data", {
+        method: "PUT",
+        cookie: await accountCookie(),
+        body: {
+          section: "gear",
+          data: { gear: [], assignments: { a1: [] } },
+          baseUpdatedAt: NOW_ISO,
+        },
+      }),
+    );
+    expect(save.status).toBe(200);
+    expect(postBody).toMatchObject({ account_id: ACCOUNT_ID });
+    expect(postBody).not.toHaveProperty("section_updated_at");
+    expect(
+      calls.some(
+        (call) =>
+          call.method === "GET" &&
+          call.url.searchParams.get("select") === "section_updated_at,gear,updated_at",
+      ),
+    ).toBe(true);
   });
 
   it("refuses account data writes for demo and missing accounts", async () => {
@@ -629,6 +840,7 @@ describe("account profile, sync data, and sessions", () => {
       intervals: false,
       garmin: false,
       fitbit: false,
+      coros: false,
       strava: false,
       garminMcp: false,
 

@@ -33,6 +33,8 @@ const saveBodySchema = z
   .object({
     section: z.enum(ACCOUNT_DATA_SECTIONS),
     data: z.unknown(),
+    /** Server time of the copy this edit is based on (null for none). */
+    baseUpdatedAt: z.string().trim().min(1).max(64).nullable().optional(),
   })
   .strict();
 
@@ -58,6 +60,33 @@ export async function GET() {
             "customMetrics",
             row.customMetrics,
           ),
+          gear: normalizeStoredSection("gear", row.gear),
+          workoutLibrary: normalizeStoredSection(
+            "workoutLibrary",
+            row.workoutLibrary,
+          ),
+          streamZones: normalizeStoredSection("streamZones", row.streamZones),
+          savedActivities: normalizeStoredSection(
+            "savedActivities",
+            row.savedActivities,
+          ),
+          dashboard: normalizeStoredSection("dashboard", row.dashboard),
+          routeOverrides: normalizeStoredSection(
+            "routeOverrides",
+            row.routeOverrides,
+          ),
+          annualPlan: normalizeStoredSection("annualPlan", row.annualPlan),
+          eventLinks: normalizeStoredSection("eventLinks", row.eventLinks),
+          customLaps: normalizeStoredSection("customLaps", row.customLaps),
+          activityLayout: normalizeStoredSection(
+            "activityLayout",
+            row.activityLayout,
+          ),
+          importedCalendar: normalizeStoredSection(
+            "importedCalendar",
+            row.importedCalendar,
+          ),
+          sectionUpdatedAt: row.sectionUpdatedAt,
           updatedAt: row.updatedAt,
         }
       : emptyAccountDataSnapshot();
@@ -67,7 +96,7 @@ export async function GET() {
   }
 }
 
-/** Save one synced section: settings, progress, brain, automation, or custom metrics. */
+/** Save one synced section: settings, progress, brain, automation, custom metrics, gear, and the other athlete data sections. */
 export async function PUT(request: NextRequest) {
   if (!isSameOriginRequest(request)) {
     return jsonError(403, "forbidden", "This request came from another site.");
@@ -128,11 +157,25 @@ export async function PUT(request: NextRequest) {
   }
 
   try {
-    await saveAccountDataSection(session.account.id, section, normalized);
+    const saved = await saveAccountDataSection(
+      session.account.id,
+      section,
+      normalized,
+      { baseUpdatedAt: parsed.data.baseUpdatedAt },
+    );
+    if (!saved.ok) {
+      // Another device saved this section first. The browser pulls the latest
+      // account copy and keeps the later edit.
+      return jsonError(
+        409,
+        "conflict",
+        "This section changed on another device. Syncing the latest copy.",
+      );
+    }
     return noStoreJson({
       ok: true,
       section,
-      updatedAt: new Date().toISOString(),
+      updatedAt: saved.updatedAt,
     });
   } catch (error) {
     return accountErrorResponse(error);

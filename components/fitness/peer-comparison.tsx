@@ -22,14 +22,19 @@ import {
   PEER_DEFAULT_DISTANCE,
   PEER_GENDER_LABELS,
   PEER_GENDERS,
+  PEER_HEIGHT_BANDS,
+  PEER_HEIGHT_BAND_LABELS,
   PEER_SPORT_LABELS,
   PEER_SPORT_NOUNS,
   PEER_SPORTS,
   isPeerAgeBand,
   isPeerGender,
+  isPeerHeightBand,
   peerDistancesForSport,
+  peerHeightBandForCm,
   type PeerAgeBand,
   type PeerGender,
+  type PeerHeightBand,
   type PeerSport,
   type PeerSummary,
 } from "@/lib/peer/compare";
@@ -81,7 +86,7 @@ function PeerSummaryPanel({
         <p className="max-w-xl text-sm leading-relaxed text-muted">
           Not enough athletes in this group yet. A group needs at least{" "}
           {summary.minGroupSize} athletes before numbers show. Try another age
-          group, gender, or timeframe.
+          group, gender, height, or timeframe.
         </p>
         {ownSeconds !== null ? (
           <p className="text-sm text-muted">
@@ -148,8 +153,9 @@ function PeerSummaryPanel({
 /**
  * Peer comparison card on Fitness → Volume. Compares the athlete's best time
  * at a standard distance with opted-in athletes in one age group, gender,
- * and timeframe. The server returns group numbers only; in demo mode the
- * numbers come from sample peers and are labelled that way.
+ * optional height band, and timeframe. The server returns group numbers
+ * only; in demo mode the numbers come from sample peers and are labelled
+ * that way.
  */
 export function PeerComparisonSection({
   sports,
@@ -168,6 +174,7 @@ export function PeerComparisonSection({
   const sportNameId = useId();
   const ageSelectId = useId();
   const genderSelectId = useId();
+  const heightSelectId = useId();
 
   // Null choices follow the athlete's main sport and the default distance,
   // so saved preferences that load after hydration still pick the right tab.
@@ -177,11 +184,15 @@ export function PeerComparisonSection({
     ageBand?: PeerAgeBand;
     gender?: PeerGender;
   }>({});
+  const [heightChoice, setHeightChoice] = useState<
+    PeerHeightBand | "any" | null
+  >(null);
   const sport =
     sportChoice ?? initialSport(sports, profile?.mainSport ?? null);
 
   const ownAgeBand = isPeerAgeBand(profile?.ageBand) ? profile.ageBand : null;
   const ownGender = isPeerGender(profile?.gender) ? profile.gender : null;
+  const ownHeightBand = peerHeightBandForCm(profile?.heightCm);
   const hasGroupAnswers = ownAgeBand !== null && ownGender !== null;
 
   // Demo mode falls back to a sample group so the card always shows sample
@@ -192,6 +203,12 @@ export function PeerComparisonSection({
   const gender: PeerGender | null = demo
     ? (groupOverride.gender ?? ownGender ?? "man")
     : (groupOverride.gender ?? ownGender);
+  // Null means any height. Without a saved height the card starts on any
+  // height so nothing is filtered until the athlete picks a band.
+  const heightBand: PeerHeightBand | null =
+    heightChoice === "any"
+      ? null
+      : (heightChoice ?? ownHeightBand ?? (demo ? "170-179" : null));
 
   const distances = peerDistancesForSport(sport);
   const chosenDistance =
@@ -213,6 +230,7 @@ export function PeerComparisonSection({
           season,
           ageBand,
           gender,
+          heightBand,
           today,
         }
       : null;
@@ -226,6 +244,7 @@ export function PeerComparisonSection({
           distanceId: chosenDistance.id,
           ageBand,
           gender,
+          heightBand,
         })
       : null
     : (query.data ?? null);
@@ -267,8 +286,8 @@ export function PeerComparisonSection({
             </h2>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
               {demo
-                ? "Sample athletes show how the card reads. Real comparisons use best times from athletes who joined, grouped by age group and gender. Only group numbers show."
-                : "Your best time next to athletes in the same age group and gender who joined peer comparison. Only group numbers show. Names, activities, and individual times stay private."}
+                ? "Sample athletes show how the card reads. Real comparisons use best times from athletes who joined, grouped by age group, gender, and height group. Only group numbers show."
+                : "Your best time next to athletes in the same age group, gender, and height group who joined peer comparison. Only group numbers show. Names, activities, and individual times stay private."}
             </p>
           </div>
           <div className="min-w-0 max-w-full">
@@ -294,9 +313,9 @@ export function PeerComparisonSection({
                 Add your age group and gender to compare
               </p>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-                Peer comparison groups athletes by age group and gender. Set
-                both, and choose whether to join, in Settings → Account → Peer
-                comparison.
+                Peer comparison groups athletes by age group and gender, with
+                an optional height group. Set age group and gender, and choose
+                whether to join, in Settings → Account → Peer comparison.
               </p>
               <Link
                 href="/settings"
@@ -371,6 +390,34 @@ export function PeerComparisonSection({
                     {PEER_GENDERS.map((item) => (
                       <option key={item} value={item}>
                         {PEER_GENDER_LABELS[item]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label
+                  htmlFor={heightSelectId}
+                  className="flex items-center gap-2 text-xs font-medium text-muted"
+                >
+                  Height
+                  <select
+                    id={heightSelectId}
+                    value={heightBand ?? "any"}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setHeightChoice(
+                        value === "any"
+                          ? "any"
+                          : isPeerHeightBand(value)
+                            ? value
+                            : null,
+                      );
+                    }}
+                    className={selectClass}
+                  >
+                    <option value="any">Any height</option>
+                    {PEER_HEIGHT_BANDS.map((band) => (
+                      <option key={band} value={band}>
+                        {PEER_HEIGHT_BAND_LABELS[band]}
                       </option>
                     ))}
                   </select>

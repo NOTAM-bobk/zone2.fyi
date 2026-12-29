@@ -134,6 +134,9 @@ function hasProviderCredentials(session: SessionPayload): boolean {
       (session.fitbitAccessToken &&
         session.fitbitRefreshToken &&
         session.fitbitConnectedAt) ||
+      (session.corosAccessToken &&
+        session.corosRefreshToken &&
+        session.corosConnectedAt) ||
       (session.stravaAccessToken &&
         session.stravaRefreshToken &&
         session.stravaAthleteId),
@@ -227,7 +230,11 @@ export async function readTrainingDataSession(): Promise<SessionPayload | null> 
     session.garminApiKey ||
     (session.fitbitAccessToken &&
       session.fitbitRefreshToken &&
-      session.fitbitConnectedAt)
+      session.fitbitConnectedAt) ||
+    (session.corosAccessToken &&
+      session.corosRefreshToken &&
+      session.corosConnectedAt &&
+      session.corosMcpUrl)
   ) {
     return session;
   }

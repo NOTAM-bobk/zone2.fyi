@@ -249,7 +249,7 @@ export async function POST(request: NextRequest) {
         return oauthError(
           503,
           "temporarily_unavailable",
-          "OAuth is not ready on this server yet.",
+          "Something's not right. Try again.",
         );
       }
     }

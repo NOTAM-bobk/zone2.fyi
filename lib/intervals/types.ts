@@ -1,3 +1,4 @@
+import type { ActivityStatEdits } from "@/lib/activity-stat-edits";
 /**
  * Safe, allowlisted athlete profile returned to the browser. Raw
  * intervals.icu payloads (which can include `icu_api_key` and email) never
@@ -21,6 +22,8 @@ export type AthleteProfile = {
  * All distances are metres, times are seconds, and speeds are m/s.
  */
 export type ActivitySummary = {
+  /** Stats the athlete corrected by hand; present only when edited. */
+  statEdits?: ActivityStatEdits | null;
   id: string;
   name: string;
   startDateLocal: string | null;
@@ -130,6 +133,8 @@ export type ActivityZoneSummary = {
  * optional because intervals.icu omits fields that a device did not record.
  */
 export type ActivityDetail = {
+  /** Stats the athlete corrected by hand; present only when edited. */
+  statEdits?: ActivityStatEdits | null;
   id: string;
   name: string;
   description: string | null;

@@ -373,7 +373,7 @@ export function MyPlansPanel({
           ) : !configured ? (
             <InlineAlert tone="info">
               {listMessage ??
-                "My plans need shared storage on this deployment."}
+                "My plans aren't available right now. Something's not right. Try again in a moment."}
             </InlineAlert>
           ) : plans.length === 0 ? (
             <div className="rounded-xl border border-dashed border-outline px-4 py-8 text-center">

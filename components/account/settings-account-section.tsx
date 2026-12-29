@@ -15,6 +15,22 @@ import { DISPLAY_NAME_MAX, type AccountInfo } from "@/lib/account/rules";
 import { clearAccountLocalData } from "@/lib/account/local";
 import { ApiClientError, apiJson } from "@/lib/api-client";
 
+function formatSyncTime(iso: string): string {
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return iso;
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(date);
+  } catch {
+    return date.toISOString();
+  }
+}
+
+const syncActionClass =
+  "inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 disabled:hover:no-underline";
+
 function SyncStatusLine() {
   const sync = useAccountSync();
   if (!sync.enabled) {
@@ -38,11 +54,7 @@ function SyncStatusLine() {
           <p role="alert" className="text-xs leading-relaxed text-error">
             Could not load your account data.
           </p>
-          <button
-            type="button"
-            onClick={sync.retry}
-            className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
+          <button type="button" onClick={sync.retry} className={syncActionClass}>
             <RefreshCw aria-hidden="true" className="size-3" />
             Try again
           </button>
@@ -51,50 +63,84 @@ function SyncStatusLine() {
     }
     return (
       <p className="text-xs leading-relaxed text-muted">
-        Backend sync is not set up on this deployment. Add Supabase storage and
-        run the accounts migration to save Progress, Athlete Brain, Automation,
-        settings, and calendar events to your account.
+        Account sync isn&apos;t available right now. Something&apos;s not right.
+        Your changes stay on this device.
       </p>
     );
   }
+  const saving = sync.status === "saving";
+  const lastSynced = sync.lastSyncedAt ? (
+    <span className="text-muted">
+      Last synced {formatSyncTime(sync.lastSyncedAt)}
+    </span>
+  ) : null;
+  const action = (
+    <button
+      type="button"
+      onClick={sync.retry}
+      disabled={saving}
+      className={syncActionClass}
+    >
+      <RefreshCw
+        aria-hidden="true"
+        className={`size-3${saving ? " animate-spin motion-reduce:animate-none" : ""}`}
+      />
+      {sync.status === "error" ? "Try again" : "Sync now"}
+    </button>
+  );
   if (sync.status === "error") {
     return (
-      <div className="flex flex-wrap items-center gap-2">
-        <p role="alert" className="text-xs leading-relaxed text-error">
-          {sync.error ?? "Could not save to your account."}
-        </p>
-        <button
-          type="button"
-          onClick={sync.retry}
-          className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <RefreshCw aria-hidden="true" className="size-3" />
-          Try again
-        </button>
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-xs leading-relaxed text-error">
+            {sync.error ?? "Could not save to your account."}
+          </p>
+          {action}
+        </div>
+        {lastSynced ? (
+          <p className="text-xs leading-relaxed">{lastSynced}</p>
+        ) : null}
       </div>
     );
   }
-  if (sync.status === "saving") {
-    return (
-      <p role="status" className="inline-flex items-center gap-1.5 text-xs text-muted">
-        <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
-        Saving to your account...
-      </p>
-    );
-  }
-  if (sync.status === "saved") {
-    return (
-      <p role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary">
-        <Check aria-hidden="true" className="size-3.5" strokeWidth={2.2} />
-        Progress, Athlete Brain, Automation, settings, and calendar events save to your account.
-      </p>
-    );
-  }
   return (
-    <p className="text-xs leading-relaxed text-muted">
-      Progress, Athlete Brain, Automation, settings, and calendar events sync to
-      your account.
-    </p>
+    <div className="space-y-1.5">
+      {saving ? (
+        <p
+          role="status"
+          className="inline-flex items-center gap-1.5 text-xs text-muted"
+        >
+          <LoaderCircle
+            aria-hidden="true"
+            className="size-3.5 animate-spin motion-reduce:animate-none"
+          />
+          Saving to your account...
+        </p>
+      ) : sync.status === "saved" ? (
+        <p
+          role="status"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary"
+        >
+          <Check aria-hidden="true" className="size-3.5" strokeWidth={2.2} />
+          Settings, progress, gear, zones, and saved training data save to
+          your account.
+        </p>
+      ) : (
+        <p className="text-xs leading-relaxed text-muted">
+          Settings, progress, gear, zones, and saved training data sync to your
+          account.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed">
+        {lastSynced}
+        {lastSynced ? (
+          <span aria-hidden="true" className="text-muted">
+            ·
+          </span>
+        ) : null}
+        {action}
+      </div>
+    </div>
   );
 }
 
@@ -207,11 +253,6 @@ export function SettingsAccountSection({
         body: JSON.stringify({ confirm: "DELETE" }),
       });
       clearAccountLocalData();
-      try {
-        window.localStorage.removeItem("zone2:workout-library:v1");
-      } catch {
-        // Storage may be blocked; the account is already deleted.
-      }
       window.location.assign("/");
     } catch (caught) {
       setDeleteError(

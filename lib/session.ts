@@ -37,6 +37,12 @@ const STRAVA_ATHLETE_ID_PATTERN = /^\d{1,20}$/;
 const STRAVA_ATHLETE_NAME_PATTERN = /^[\x20-\x7E]{1,120}$/;
 const STRAVA_SCOPE_PATTERN = /^[A-Za-z0-9_:, ]{0,200}$/;
 const FITBIT_USER_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const COROS_TOKEN_PATTERN = /^[\x21-\x7E]{8,4096}$/;
+const COROS_CLIENT_ID_PATTERN = /^[A-Za-z0-9._~-]{4,200}$/;
+const COROS_MCP_URL_PATTERN =
+  /^https:\/\/(?:mcp|mcpus|mcpeu|mcpcn)\.coros\.com\/mcp$/;
+const COROS_ENDPOINT_PATTERN = /^https:\/\/[\x21-\x7E]{1,300}$/;
+const COROS_SCOPE_PATTERN = /^[A-Za-z0-9_.: /-]{1,200}$/;
 const ACCOUNT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -103,6 +109,16 @@ const sessionPayloadSchema = z
     fitbitConnectedAt: z.number().int().positive().optional(),
     fitbitHealthUserId: z.string().regex(FITBIT_USER_ID_PATTERN).optional(),
     fitbitLegacyUserId: z.string().regex(FITBIT_USER_ID_PATTERN).optional(),
+    corosAccessToken: z.string().regex(COROS_TOKEN_PATTERN).optional(),
+    corosRefreshToken: z.string().regex(COROS_TOKEN_PATTERN).optional(),
+    corosExpiresAt: z.number().int().positive().optional(),
+    corosConnectedAt: z.number().int().positive().optional(),
+    corosClientId: z.string().regex(COROS_CLIENT_ID_PATTERN).optional(),
+    corosMcpUrl: z.string().regex(COROS_MCP_URL_PATTERN).optional(),
+    corosTokenEndpoint: z.string().regex(COROS_ENDPOINT_PATTERN).optional(),
+    corosResource: z.string().regex(COROS_ENDPOINT_PATTERN).optional(),
+    corosRevocationEndpoint: z.string().regex(COROS_ENDPOINT_PATTERN).optional(),
+    corosScope: z.string().regex(COROS_SCOPE_PATTERN).optional(),
     demo: z.literal(true).optional(),
     demoDate: z
       .string()
@@ -225,6 +241,34 @@ const sessionPayloadSchema = z
         message: "A demo session cannot include a Fitbit connection.",
       });
     }
+    const corosCore = [
+      value.corosAccessToken,
+      value.corosRefreshToken,
+      value.corosExpiresAt,
+      value.corosConnectedAt,
+      value.corosClientId,
+      value.corosMcpUrl,
+      value.corosTokenEndpoint,
+    ];
+    const hasCorosAny =
+      corosCore.some((item) => item !== undefined) ||
+      value.corosResource !== undefined ||
+      value.corosRevocationEndpoint !== undefined ||
+      value.corosScope !== undefined;
+    if (hasCorosAny && !corosCore.every((item) => item !== undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["corosAccessToken"],
+        message: "COROS connection details are incomplete.",
+      });
+    }
+    if (value.demo === true && hasCorosAny) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["corosAccessToken"],
+        message: "A demo session cannot include a COROS connection.",
+      });
+    }
     if (
       value.demo !== true &&
       value.account === undefined &&
@@ -234,7 +278,8 @@ const sessionPayloadSchema = z
       value.todoistApiKey === undefined &&
       value.googleTasksRefreshToken === undefined &&
       value.googleCalendarRefreshToken === undefined &&
-      value.fitbitRefreshToken === undefined
+      value.fitbitRefreshToken === undefined &&
+      value.corosRefreshToken === undefined
     ) {
       ctx.addIssue({
         code: "custom",
@@ -325,6 +370,17 @@ export type SessionInput = {
   fitbitConnectedAt?: number;
   fitbitHealthUserId?: string;
   fitbitLegacyUserId?: string;
+  /** COROS MCP connection (self-service OAuth tokens and endpoints). */
+  corosAccessToken?: string;
+  corosRefreshToken?: string;
+  corosExpiresAt?: number;
+  corosConnectedAt?: number;
+  corosClientId?: string;
+  corosMcpUrl?: string;
+  corosTokenEndpoint?: string;
+  corosResource?: string;
+  corosRevocationEndpoint?: string;
+  corosScope?: string;
   /** Demo sessions need no credentials and are read-only. */
   demo?: true;
   /** Local date (YYYY-MM-DD) the demo viewer started on. */
@@ -406,6 +462,30 @@ export function sessionCredentials(session: SessionPayload): SessionInput {
       : {}),
     ...(session.fitbitLegacyUserId
       ? { fitbitLegacyUserId: session.fitbitLegacyUserId }
+      : {}),
+    ...(session.corosAccessToken &&
+    session.corosRefreshToken &&
+    session.corosExpiresAt &&
+    session.corosConnectedAt &&
+    session.corosClientId &&
+    session.corosMcpUrl &&
+    session.corosTokenEndpoint
+      ? {
+          corosAccessToken: session.corosAccessToken,
+          corosRefreshToken: session.corosRefreshToken,
+          corosExpiresAt: session.corosExpiresAt,
+          corosConnectedAt: session.corosConnectedAt,
+          corosClientId: session.corosClientId,
+          corosMcpUrl: session.corosMcpUrl,
+          corosTokenEndpoint: session.corosTokenEndpoint,
+          ...(session.corosResource
+            ? { corosResource: session.corosResource }
+            : {}),
+          ...(session.corosRevocationEndpoint
+            ? { corosRevocationEndpoint: session.corosRevocationEndpoint }
+            : {}),
+          ...(session.corosScope ? { corosScope: session.corosScope } : {}),
+        }
       : {}),
   };
 }
@@ -650,6 +730,48 @@ export async function createSessionToken(
       throw new Error("Cannot create a session from invalid credentials.");
     }
   }
+  const hasCoros =
+    input.corosAccessToken !== undefined ||
+    input.corosRefreshToken !== undefined ||
+    input.corosExpiresAt !== undefined ||
+    input.corosConnectedAt !== undefined ||
+    input.corosClientId !== undefined ||
+    input.corosMcpUrl !== undefined ||
+    input.corosTokenEndpoint !== undefined ||
+    input.corosResource !== undefined ||
+    input.corosRevocationEndpoint !== undefined ||
+    input.corosScope !== undefined;
+  if (hasCoros) {
+    if (isDemo) {
+      throw new Error("Cannot create a demo session with credentials.");
+    }
+    if (
+      input.corosAccessToken === undefined ||
+      input.corosRefreshToken === undefined ||
+      input.corosExpiresAt === undefined ||
+      input.corosConnectedAt === undefined ||
+      input.corosClientId === undefined ||
+      input.corosMcpUrl === undefined ||
+      input.corosTokenEndpoint === undefined ||
+      !COROS_TOKEN_PATTERN.test(input.corosAccessToken) ||
+      !COROS_TOKEN_PATTERN.test(input.corosRefreshToken) ||
+      !Number.isSafeInteger(input.corosExpiresAt) ||
+      input.corosExpiresAt <= 0 ||
+      !Number.isSafeInteger(input.corosConnectedAt) ||
+      input.corosConnectedAt <= 0 ||
+      !COROS_CLIENT_ID_PATTERN.test(input.corosClientId) ||
+      !COROS_MCP_URL_PATTERN.test(input.corosMcpUrl) ||
+      !COROS_ENDPOINT_PATTERN.test(input.corosTokenEndpoint) ||
+      (input.corosResource !== undefined &&
+        !COROS_ENDPOINT_PATTERN.test(input.corosResource)) ||
+      (input.corosRevocationEndpoint !== undefined &&
+        !COROS_ENDPOINT_PATTERN.test(input.corosRevocationEndpoint)) ||
+      (input.corosScope !== undefined &&
+        !COROS_SCOPE_PATTERN.test(input.corosScope))
+    ) {
+      throw new Error("Cannot create a session from invalid credentials.");
+    }
+  }
   if (
     (input.googleCalendarId !== undefined &&
       !GOOGLE_CALENDAR_ID_PATTERN.test(input.googleCalendarId)) ||
@@ -789,6 +911,26 @@ export async function createSessionToken(
             : {}),
           ...(input.fitbitLegacyUserId !== undefined
             ? { fitbitLegacyUserId: input.fitbitLegacyUserId }
+            : {}),
+        }
+      : {}),
+    ...(hasCoros
+      ? {
+          corosAccessToken: input.corosAccessToken,
+          corosRefreshToken: input.corosRefreshToken,
+          corosExpiresAt: input.corosExpiresAt,
+          corosConnectedAt: input.corosConnectedAt,
+          corosClientId: input.corosClientId,
+          corosMcpUrl: input.corosMcpUrl,
+          corosTokenEndpoint: input.corosTokenEndpoint,
+          ...(input.corosResource !== undefined
+            ? { corosResource: input.corosResource }
+            : {}),
+          ...(input.corosRevocationEndpoint !== undefined
+            ? { corosRevocationEndpoint: input.corosRevocationEndpoint }
+            : {}),
+          ...(input.corosScope !== undefined
+            ? { corosScope: input.corosScope }
             : {}),
         }
       : {}),

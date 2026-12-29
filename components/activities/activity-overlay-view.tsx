@@ -409,7 +409,7 @@ export function ActivityOverlayView({
         <InlineAlert tone="info">
           {overview?.available === false
             ? `${overview.message} `
-            : "Your activity file library is not available on this deployment. "}
+            : "Your activity file library isn't available right now. "}
           You can still compare your activities and add a file from another
           athlete below.
         </InlineAlert>
@@ -465,7 +465,7 @@ export function ActivityOverlayView({
                   filesUnavailableMessage={
                     overview?.available === false
                       ? overview.message
-                      : "Your activity file library is not available on this deployment."
+                      : "Your activity file library isn't available right now."
                   }
                   selectedColor={traceColor}
                 />

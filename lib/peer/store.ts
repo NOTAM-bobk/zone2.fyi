@@ -4,11 +4,14 @@ import {
   isAccountStoreConfigured,
   type RestOptions,
 } from "@/lib/account/supabase";
+import { GENERIC_ERROR_MESSAGE } from "@/lib/error-copy";
 import {
   isPeerAgeBand,
   isPeerGender,
+  peerHeightBandForCm,
   type PeerAgeBand,
   type PeerGender,
+  type PeerHeightBand,
   type PeerSeason,
   type PeerSport,
 } from "@/lib/peer/compare";
@@ -31,10 +34,8 @@ export class PeerStoreError extends Error {
   }
 }
 
-export const PEER_NOT_CONFIGURED_MESSAGE =
-  "Peer comparison needs Supabase storage on this deployment. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then run the peer comparison migration.";
-export const PEER_NOT_READY_MESSAGE =
-  "Peer comparison is not ready. Run the peer comparison migration, then try again.";
+export const PEER_NOT_CONFIGURED_MESSAGE = GENERIC_ERROR_MESSAGE;
+export const PEER_NOT_READY_MESSAGE = GENERIC_ERROR_MESSAGE;
 
 const ACCOUNT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,7 +58,9 @@ async function peerRest<T>(path: string, options: RestOptions): Promise<T> {
       throw new PeerStoreError(
         error.status === 429 ? 429 : 502,
         error.status === 429 ? "rate_limited" : "peer_store_error",
-        "Peer comparison storage is unavailable. Try again.",
+        error.code === "rate_limited"
+          ? "Too many requests. Wait a minute, then try again."
+          : GENERIC_ERROR_MESSAGE,
       );
     }
     throw error;
@@ -70,13 +73,17 @@ function assertAccountId(accountId: string): void {
   }
 }
 
-export type PeerProfileGroup = { ageBand: PeerAgeBand; gender: PeerGender };
+export type PeerProfileGroup = {
+  ageBand: PeerAgeBand;
+  gender: PeerGender;
+  heightBand: PeerHeightBand | null;
+};
 
 /**
  * Peer group chosen in the athlete's saved Settings (synced account data).
  * Best-time uploads use this group instead of trusting the request body, and
  * this returns null until the athlete joined with a complete age group and
- * gender.
+ * gender. The height band comes from the saved height, when one is set.
  */
 export async function loadPeerProfileGroup(
   accountId: string,
@@ -103,7 +110,11 @@ export async function loadPeerProfileGroup(
   ) {
     return null;
   }
-  return { ageBand: profile.data.ageBand, gender: profile.data.gender };
+  return {
+    ageBand: profile.data.ageBand,
+    gender: profile.data.gender,
+    heightBand: peerHeightBandForCm(profile.data.heightCm),
+  };
 }
 
 export type PeerBestRow = {
@@ -116,12 +127,14 @@ export type PeerBestRow = {
 
 /**
  * Replace every saved best for one account with the new set and group. An
- * empty set removes the athlete from the peer pool.
+ * empty set removes the athlete from the peer pool. The height band is
+ * optional; null keeps the athlete in height-agnostic groups only.
  */
 export async function replacePeerBests(input: {
   accountId: string;
   ageBand: PeerAgeBand;
   gender: PeerGender;
+  heightBand: PeerHeightBand | null;
   bests: readonly PeerBestRow[];
 }): Promise<number> {
   assertAccountId(input.accountId);
@@ -141,6 +154,7 @@ export async function replacePeerBests(input: {
     time_seconds: best.timeSeconds,
     age_band: input.ageBand,
     gender: input.gender,
+    height_band: input.heightBand,
     updated_at: now,
   }));
   await peerRest<null>("mytempo_peer_bests", {
@@ -167,6 +181,8 @@ export type PeerTimesFilter = {
   season: PeerSeason;
   ageBand: PeerAgeBand;
   gender: PeerGender;
+  /** Optional height band filter. Null keeps every height. */
+  heightBand: PeerHeightBand | null;
   /** Exact key for all-time and this-year windows, or the floor date for 90d. */
   seasonKey: string;
   seasonKeyFloor: string | null;
@@ -184,6 +200,7 @@ export async function listPeerTimes(filter: PeerTimesFilter): Promise<number[]> 
         season: `eq.${filter.season}`,
         age_band: `eq.${filter.ageBand}`,
         gender: `eq.${filter.gender}`,
+        ...(filter.heightBand ? { height_band: `eq.${filter.heightBand}` } : {}),
         season_key: filter.seasonKeyFloor
           ? `gte.${filter.seasonKeyFloor}`
           : `eq.${filter.seasonKey}`,

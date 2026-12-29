@@ -238,7 +238,7 @@ describe("AI config", () => {
     ).toMatchObject({
       status: 502,
       code: "ai_provider_error",
-      message: expect.stringContaining("model overloaded"),
+      message: "The AI provider returned an error. Try again.",
     });
     expect(aiChatFailure(new AiRequestError("invalid_response"))).toMatchObject({
       code: "ai_invalid_response",

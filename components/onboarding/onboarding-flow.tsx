@@ -47,6 +47,7 @@ import { usePreferences } from "@/components/providers/preferences-provider";
 import { AddConnectionForm } from "@/components/settings/connection-forms";
 import { AccentPicker } from "@/components/ui/accent-picker";
 import { buttonClassName } from "@/components/ui/button";
+import { HeightField } from "@/components/ui/height-field";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { Mascot } from "@/components/ui/mascot";
 import {
@@ -68,6 +69,7 @@ import {
   isValidDateKey,
   startOfWeekKey,
 } from "@/lib/date-keys";
+import type { CorosNotice } from "@/lib/coros/notices";
 import type { FitbitNotice } from "@/lib/fitbit/notices";
 import type { GoogleNotice } from "@/lib/google/notices";
 import type { MascotPose } from "@/lib/mascot";
@@ -75,8 +77,10 @@ import {
   PEER_AGE_BANDS,
   PEER_AGE_BAND_LABELS,
   PEER_GENDER_LABELS,
+  PEER_HEIGHT_BAND_LABELS,
   isPeerAgeBand,
   isPeerGender,
+  peerHeightBandForCm,
   type PeerGenderAnswer,
 } from "@/lib/peer/compare";
 import { getPlanTemplate } from "@/lib/plan-templates";
@@ -109,7 +113,7 @@ import {
 import type { UnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
-type WearableProvider = "intervals" | "garmin" | "fitbit";
+type WearableProvider = "intervals" | "garmin" | "fitbit" | "coros";
 
 type StepId =
   | "profile"
@@ -218,6 +222,12 @@ const WEARABLES: readonly {
     id: "fitbit",
     name: "Fitbit",
     summary: "Google Health: sleep, steps, HRV",
+    icon: Watch,
+  },
+  {
+    id: "coros",
+    name: "COROS",
+    summary: "Watch data and workouts",
     icon: Watch,
   },
 ];
@@ -464,6 +474,13 @@ function buildSummaryRows(input: SummaryInput): SummaryRow[] {
       target: "gender",
     },
     {
+      key: "height",
+      label: "Height",
+      value: input.profileSummary.heightBand ?? "Not set",
+      empty: !input.profileSummary.heightBand,
+      target: "peers",
+    },
+    {
       key: "peers",
       label: "Peer comparison",
       value: input.profileSummary.peerComparison === true ? "Joined" : "Off",
@@ -659,11 +676,12 @@ export function OnboardingFlow({
   googleCalendarNotice = null,
   fitbitNotice = null,
   fitbitNoticeSignupUrl = null,
+  corosNotice = null,
 }: {
   account: AccountInfo;
   providers: Pick<
     ProviderStatus,
-    "intervals" | "garmin" | "fitbit" | "googleTasks" | "googleCalendar"
+    "intervals" | "garmin" | "fitbit" | "coros" | "googleTasks" | "googleCalendar"
   >;
   googleConfigured?: boolean;
   fitbitConfigured?: boolean;
@@ -673,6 +691,7 @@ export function OnboardingFlow({
   fitbitNotice?: FitbitNotice | null;
   /** Link to Google Health when the notice explains an unlinked account. */
   fitbitNoticeSignupUrl?: string | null;
+  corosNotice?: CorosNotice | null;
 }) {
   const { preferences, setPreference } = usePreferences();
   const todayKey = useTodayKey();
@@ -707,6 +726,14 @@ export function OnboardingFlow({
     if (providers.fitbit && !providers.intervals && !providers.garmin) {
       return "fitbit";
     }
+    if (
+      providers.coros &&
+      !providers.intervals &&
+      !providers.garmin &&
+      !providers.fitbit
+    ) {
+      return "coros";
+    }
     return "intervals";
   });
   const [connectedNow, setConnectedNow] = useState<
@@ -717,10 +744,11 @@ export function OnboardingFlow({
     intervals: providers.intervals || Boolean(connectedNow.intervals),
     garmin: providers.garmin || Boolean(connectedNow.garmin),
     fitbit: providers.fitbit,
+    coros: providers.coros,
   };
   const unitSystem = useUnitSystem(connected.intervals);
   const hasWearable =
-    connected.intervals || connected.garmin || connected.fitbit;
+    connected.intervals || connected.garmin || connected.fitbit || connected.coros;
   const wearables = WEARABLES.filter(
     (wearable) => wearable.id !== "fitbit" || showFitbit,
   );
@@ -757,7 +785,7 @@ export function OnboardingFlow({
     ? "/coach"
     : connected.intervals
       ? "/calendar"
-      : connected.garmin || connected.fitbit
+      : connected.garmin || connected.fitbit || connected.coros
         ? "/fitness"
         : "/calendar";
 
@@ -779,6 +807,7 @@ export function OnboardingFlow({
     ...(connected.intervals ? ["intervals.icu"] : []),
     ...(connected.garmin ? ["Garmin Connect"] : []),
     ...(connected.fitbit ? ["Fitbit"] : []),
+    ...(connected.coros ? ["COROS"] : []),
   ];
   const wearableSummary =
     listNames(connectedWearableNames) || "Not connected yet";
@@ -1010,10 +1039,13 @@ export function OnboardingFlow({
   const profileSummary = trainingProfileSummary(profile);
   const peerAgeBand = isPeerAgeBand(profile?.ageBand) ? profile.ageBand : null;
   const peerGender = isPeerGender(profile?.gender) ? profile.gender : null;
+  const peerHeightBand = peerHeightBandForCm(profile?.heightCm);
   const canJoinPeers = peerAgeBand !== null && peerGender !== null;
   const peerJoinCaption =
     canJoinPeers && peerAgeBand && peerGender
-      ? `Group: ${PEER_AGE_BAND_LABELS[peerAgeBand]} · ${PEER_GENDER_LABELS[peerGender]}`
+      ? `Group: ${PEER_AGE_BAND_LABELS[peerAgeBand]} · ${PEER_GENDER_LABELS[peerGender]}${
+          peerHeightBand ? ` · ${PEER_HEIGHT_BAND_LABELS[peerHeightBand]}` : ""
+        }`
       : peerAgeBand && profile?.gender === "prefer-not-to-say"
         ? "Peer comparison needs a gender group other than Prefer not to say."
         : "Go back to add an age group and gender first.";
@@ -1627,9 +1659,30 @@ export function OnboardingFlow({
                   )}
                 >
                   Join to add your best times to anonymous group averages by
-                  age group and gender. Other athletes never see your name,
-                  activities, or individual times.
+                  age group, gender, and height group. Other athletes never see
+                  your name, activities, or individual times.
                 </p>
+                <div className={cn(formColumnClass, "mt-5")}>
+                  <label
+                    htmlFor="onboarding-height"
+                    className="mb-1.5 block text-sm font-medium text-on-surface"
+                  >
+                    Height <span className="font-normal text-muted">(optional)</span>
+                  </label>
+                  <HeightField
+                    id="onboarding-height"
+                    valueCm={profile?.heightCm ?? null}
+                    onChange={(heightCm) => {
+                      saveProfile({ heightCm });
+                      setStepError(null);
+                    }}
+                  />
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                    {peerHeightBand
+                      ? `Height group: ${PEER_HEIGHT_BAND_LABELS[peerHeightBand]}${canJoinPeers ? ` · ${peerAgeBand ? PEER_AGE_BAND_LABELS[peerAgeBand] : ""}${peerGender ? ` · ${PEER_GENDER_LABELS[peerGender]}` : ""}` : ""}`
+                      : "Sets your height group for peer comparison. You can change it in Settings."}
+                  </p>
+                </div>
                 <div
                   role="radiogroup"
                   aria-label="Peer comparison"
@@ -1715,6 +1768,14 @@ export function OnboardingFlow({
                 <StepHeading headingRef={headingRef}>
                   Connect your wearable
                 </StepHeading>
+                {corosNotice ? (
+                  <InlineAlert
+                    tone={corosNotice.tone}
+                    className={cn(formColumnClass, "mt-6")}
+                  >
+                    <span>{corosNotice.message}</span>
+                  </InlineAlert>
+                ) : null}
                 {fitbitNotice ? (
                   <InlineAlert
                     tone={fitbitNotice.tone}
@@ -1783,6 +1844,32 @@ export function OnboardingFlow({
                       <p className="text-sm font-semibold text-on-surface">
                         {activeWearableMeta.name} is connected.
                       </p>
+                    </div>
+                  ) : activeWearable === "coros" ? (
+                    <div className="rounded-2xl border border-outline bg-surface-muted/40 px-4 pb-5 pt-5 sm:px-5">
+                      <p className="text-sm leading-5 text-muted">
+                        Sign in with COROS to pull activities, sleep, and daily
+                        health into zone2.fyi, and to send workouts to your
+                        COROS watch.
+                      </p>
+                      {/* OAuth start is a server redirect, so it needs a full page load. */}
+                      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                      <a
+                        href="/api/coros/oauth/start?returnTo=/onboarding"
+                        className={buttonClassName({ className: "mt-4" })}
+                      >
+                        <Link2
+                          aria-hidden="true"
+                          className="size-4"
+                          strokeWidth={1.9}
+                        />
+                        Connect COROS
+                        <ArrowRight
+                          aria-hidden="true"
+                          className="size-4"
+                          strokeWidth={1.9}
+                        />
+                      </a>
                     </div>
                   ) : activeWearable === "fitbit" ? (
                     <div className="rounded-2xl border border-outline bg-surface-muted/40 px-4 pb-5 pt-5 sm:px-5">

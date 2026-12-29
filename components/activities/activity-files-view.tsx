@@ -513,7 +513,7 @@ export function ActivityFilesView() {
           </h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
             {overview?.message ??
-              "Activity file storage is not set up on this deployment."}
+              "Something's not right. Try again in a moment."}
           </p>
           {unavailabilityCta(reason)}
         </section>

@@ -16,6 +16,8 @@ import {
 
 /** Where gear, rules, and manual choices live in this browser. */
 export const GEAR_STORAGE_KEY = "mytempo:gear:v2";
+/** Same-tab event dispatched when saved gear changes. */
+export const GEAR_CHANGE_EVENT = "mytempo:gear-changed";
 /** Old shoe-only storage, migrated into gear on first read. */
 export const LEGACY_SHOES_STORAGE_KEY = "mytempo:shoes:v1";
 

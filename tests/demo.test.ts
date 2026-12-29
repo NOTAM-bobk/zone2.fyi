@@ -91,6 +91,7 @@ describe("demo session", () => {
       intervals: true,
       garmin: true,
       fitbit: false,
+      coros: false,
       strava: false,
       garminMcp: false,
 

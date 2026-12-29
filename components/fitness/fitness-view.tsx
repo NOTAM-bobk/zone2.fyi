@@ -119,6 +119,10 @@ import {
   prSeasonStart,
   type PrSeasonId,
 } from "@/lib/fitness-prs";
+import {
+  RACE_RECENT_WINDOW_DAYS,
+  raceProjectionDefaults,
+} from "@/lib/race-projection";
 import { HEALTH_LOOKBACK_DAYS } from "@/lib/health";
 import { buildLifetimeTotals } from "@/lib/lifetime";
 import {
@@ -344,12 +348,14 @@ export function FitnessView({
   intervalsConnected = true,
   garminConnected = false,
   fitbitConnected = false,
+  corosConnected = false,
   filesOnly = false,
   demo = false,
 }: {
   intervalsConnected?: boolean;
   garminConnected?: boolean;
   fitbitConnected?: boolean;
+  corosConnected?: boolean;
   /** No wearable connection: fitness and form come from uploaded files. */
   filesOnly?: boolean;
   /** Demo sessions show sample peers; real sessions never send data. */
@@ -358,10 +364,12 @@ export function FitnessView({
   const today = useTodayKey();
   const unitSystem = useUnitSystem();
   const { preferences } = usePreferences();
-  // Fitbit records no training load, so a Fitbit-only session opens on the
-  // wellness charts, which Fitbit data fills right away.
+  // Fitbit and COROS record no training load in this app, so a session with
+  // only those connections opens on the wellness charts, which their data
+  // fills right away.
+  const wellnessOnly = fitbitConnected || corosConnected;
   const [tab, setTab] = useState<FitnessTabId>(() =>
-    !intervalsConnected && !garminConnected && fitbitConnected
+    !intervalsConnected && !garminConnected && wellnessOnly
       ? "wellness"
       : "fitness",
   );
@@ -410,6 +418,10 @@ export function FitnessView({
   const showActivityQueries =
     !filesOnly && (tab === "fitness" || tab === "volume");
   const showVolumeQueries = !filesOnly && tab === "volume";
+  // Race time projection on the Fitness tab needs the athlete's best
+  // sessions, which come from the all-time activity list.
+  const showProjectionQueries =
+    !filesOnly && tab === "fitness" && intervalsConnected;
   const wellnessQuery = useWellnessRange(trainingFetchRange, !filesOnly);
   const activitiesQuery = useFitnessActivities(
     activityFetchRange,
@@ -418,7 +430,7 @@ export function FitnessView({
   const zonesQuery = useActivityZones(activityFetchRange, showVolumeQueries);
   const lifetimeActivitiesQuery = useFitnessActivities(
     allTimeRange,
-    showVolumeQueries,
+    showVolumeQueries || showProjectionQueries,
   );
   const lifetimeWellnessQuery = useWellnessRange(allTimeRange, showVolumeQueries);
   // Keep the athlete's peer comparison rows in step with their answers and
@@ -656,6 +668,30 @@ export function FitnessView({
       ),
     [lifetimeActivitiesQuery.data, prSeason, today],
   );
+  // Best sessions for the race time projection: recent first, all time as a
+  // fallback. Both ignore the PR season picker above.
+  const projectionAllTimeRecords = useMemo(
+    () =>
+      buildPersonalRecords(
+        lifetimeActivitiesQuery.data ?? [],
+        today ? { to: today } : {},
+      ),
+    [lifetimeActivitiesQuery.data, today],
+  );
+  const projectionRecentRecords = useMemo(
+    () =>
+      buildPersonalRecords(
+        lifetimeActivitiesQuery.data ?? [],
+        today
+          ? { from: addDays(today, -(RACE_RECENT_WINDOW_DAYS - 1)), to: today }
+          : {},
+      ),
+    [lifetimeActivitiesQuery.data, today],
+  );
+  const projectionDefaults = useMemo(
+    () => raceProjectionDefaults(preferences.trainingProfile),
+    [preferences.trainingProfile],
+  );
   const tips = useMemo(
     () => (snapshot ? buildAdaptiveTips(snapshot) : []),
     [snapshot],
@@ -833,7 +869,9 @@ export function FitnessView({
                         ? "Finish Garmin activities with training load to see fitness and form."
                         : fitbitConnected && !intervalsConnected
                           ? "Fitbit does not record training load, so fitness and form are not shown. Your workouts are on the Volume tab, and sleep, heart rate, and steps are on the Wellness tab."
-                          : "Finish activities with training load, or sync wellness data in intervals.icu, to see fitness and form."
+                          : corosConnected && !intervalsConnected
+                            ? "COROS training load is not imported yet, so fitness and form are not shown. Your workouts are on the Volume tab, and sleep, heart rate, and steps are on the Wellness tab."
+                            : "Finish activities with training load, or sync wellness data in intervals.icu, to see fitness and form."
                   }
                 >
                   {filesOnly ? (
@@ -858,7 +896,7 @@ export function FitnessView({
                       Open intervals.icu
                       <ArrowUpRight aria-hidden="true" className="size-4" />
                     </a>
-                  ) : fitbitConnected ? (
+                  ) : wellnessOnly ? (
                     <button
                       type="button"
                       onClick={() => setTab("wellness")}
@@ -1058,6 +1096,13 @@ export function FitnessView({
                     error={eventsQuery.isError ? eventsQuery.error : null}
                     onRetry={() => void eventsQuery.refetch()}
                     isRetrying={eventsQuery.isFetching}
+                    recentRecords={projectionRecentRecords}
+                    allTimeRecords={projectionAllTimeRecords}
+                    recordsPending={lifetimeActivitiesQuery.isPending}
+                    recordsError={lifetimeActivitiesQuery.isError}
+                    unitSystem={unitSystem}
+                    defaultSport={projectionDefaults.sport}
+                    defaultDistanceId={projectionDefaults.distanceId}
                   />
                 </Reveal>
               ) : null}
@@ -1726,6 +1771,8 @@ export function FitnessView({
                     body={
                       fitbitConnected && !intervalsConnected
                         ? "Sync your Fitbit with the Google Health app to see sleep, HRV, resting heart rate, and steps here."
+                        : corosConnected && !intervalsConnected
+                          ? "Sync your COROS watch with the COROS app to see sleep, HRV, resting heart rate, and steps here."
                         : intervalsConnected
                           ? "Sync sleep, HRV, resting heart rate, or steps from intervals.icu to see wellness trends."
                           : "Connect a wearable that syncs sleep, HRV, resting heart rate, or steps to see wellness trends."

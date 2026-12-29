@@ -1775,3 +1775,20 @@
     border-left: 1px solid #000 !important;
   }
 }
+
+/* Trustpilot Review Collector: the widget draws its own white pill inside a
+   cross-origin iframe. Blend the iframe so the pill reads as transparent on
+   the Settings surface, and scale it down to match the Instagram row. On
+   light surfaces multiply blends the white fill away; in dark mode invert
+   turns the white fill black and screen blends it into the surface while the
+   text and logo stay light. */
+.trustpilot-widget iframe {
+  transform: scale(0.8);
+  transform-origin: left top;
+  mix-blend-mode: multiply;
+}
+
+[data-theme="dark"] .trustpilot-widget iframe {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}

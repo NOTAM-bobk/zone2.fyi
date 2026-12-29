@@ -272,7 +272,7 @@ export function ActivitySourcePicker({
         ) : !filesAvailable ? (
           <p className={NOTE_CLASS}>
             {filesUnavailableMessage ??
-              "Your activity file library is not available on this deployment."}
+              "Your activity file library isn't available right now."}
           </p>
         ) : filesPending ? (
           <p role="status" className={cn(NOTE_CLASS, "flex items-center gap-2")}>

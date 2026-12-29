@@ -736,10 +736,11 @@ describe("community plan storage", () => {
       updatedAt: "2026-12-12T08:00:00.000Z",
       structure: STRUCTURE,
     };
-    const copy = await copyCommunityPlan({
+    const { plan: copy, copyCount } = await copyCommunityPlan({
       accountId: ACCOUNT_ID,
       source,
     });
+    expect(copyCount).toBe(35);
     expect(copy.source).toEqual({
       planId: COMMUNITY_ID,
       title: "Spring 10K build",
@@ -757,6 +758,153 @@ describe("community plan storage", () => {
     expect(increment?.body).toEqual({ copy_count: 35 });
     expect(increment?.url.searchParams.get("id")).toBe(`eq.${COMMUNITY_ID}`);
     expect(increment?.url.searchParams.get("status")).toBe("eq.published");
+  });
+
+  const copySource: CommunityPlanDetail = {
+    id: COMMUNITY_ID,
+    title: "Spring 10K build",
+    description: "A steady build.",
+    sport: "run",
+    goalType: "10k",
+    weeks: 2,
+    sessionsPerWeek: 2,
+    level: "beginner",
+    tags: ["10K"],
+    authorName: "Maya R.",
+    copyCount: 34,
+    publishedAt: "2026-12-12T08:00:00.000Z",
+    updatedAt: "2026-12-12T08:00:00.000Z",
+    structure: STRUCTURE,
+  };
+
+  function copyFetch(handler: (call: FetchCall) => Response | Promise<Response>) {
+    return installFetch((call) => {
+      if (
+        tableOf(call.url) === "mytempo_training_plans" &&
+        call.method === "POST"
+      ) {
+        return json(
+          [
+            privateRow({
+              id: COPY_ID,
+              source_plan_id: COMMUNITY_ID,
+              source_title: "Spring 10K build",
+              source_author: "Maya R.",
+            }),
+          ],
+          201,
+        );
+      }
+      return handler(call);
+    });
+  }
+
+  it("uses the atomic copy counter function when it is installed", async () => {
+    const { calls } = copyFetch(({ url, method, body }) => {
+      if (
+        tableOf(url) === "mytempo_increment_community_plan_copy" &&
+        method === "POST"
+      ) {
+        expect(body).toEqual({ target_id: COMMUNITY_ID });
+        return json(37);
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+    const result = await copyCommunityPlan({
+      accountId: ACCOUNT_ID,
+      source: copySource,
+    });
+    expect(result.copyCount).toBe(37);
+    expect(result.plan.id).toBe(COPY_ID);
+    // No fallback read or PATCH when the atomic counter answered.
+    expect(
+      calls.some((call) => tableOf(call.url) === "mytempo_community_plans"),
+    ).toBe(false);
+  });
+
+  it("reads a counter returned as text and ignores unreadable answers", async () => {
+    copyFetch(({ url, method }) => {
+      if (tableOf(url) === "mytempo_increment_community_plan_copy") {
+        expect(method).toBe("POST");
+        return json("38");
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+    const asText = await copyCommunityPlan({
+      accountId: ACCOUNT_ID,
+      source: copySource,
+    });
+    expect(asText.copyCount).toBe(38);
+
+    const { calls } = copyFetch(({ url, method }) => {
+      if (tableOf(url) === "mytempo_increment_community_plan_copy") {
+        return json({ unexpected: true });
+      }
+      if (tableOf(url) === "mytempo_community_plans" && method === "GET") {
+        return json([communityRow({ copy_count: 50 })]);
+      }
+      if (tableOf(url) === "mytempo_community_plans" && method === "PATCH") {
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+    const fallback = await copyCommunityPlan({
+      accountId: ACCOUNT_ID,
+      source: copySource,
+    });
+    expect(fallback.copyCount).toBe(51);
+    const patch = calls.find((call) => call.method === "PATCH");
+    expect(patch?.body).toEqual({ copy_count: 51 });
+  });
+
+  it("falls back to a fresh PATCH when the counter function is missing", async () => {
+    const { calls } = copyFetch(({ url, method }) => {
+      if (tableOf(url) === "mytempo_increment_community_plan_copy") {
+        return json({ message: "Could not find the function" }, 404);
+      }
+      if (tableOf(url) === "mytempo_community_plans" && method === "GET") {
+        expect(url.searchParams.get("status")).toBe("eq.published");
+        return json([communityRow({ copy_count: 40 })]);
+      }
+      if (tableOf(url) === "mytempo_community_plans" && method === "PATCH") {
+        return new Response(null, { status: 204 });
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+    const result = await copyCommunityPlan({
+      accountId: ACCOUNT_ID,
+      source: copySource,
+    });
+    // The fresh server count wins over the count from the page load.
+    expect(result.copyCount).toBe(41);
+    const patch = calls.find((call) => call.method === "PATCH");
+    expect(patch?.body).toEqual({ copy_count: 41 });
+    expect(patch?.url.searchParams.get("id")).toBe(`eq.${COMMUNITY_ID}`);
+    expect(patch?.url.searchParams.get("status")).toBe("eq.published");
+  });
+
+  it("keeps the saved copy when the counter cannot be updated", async () => {
+    const { calls } = copyFetch(({ url, method }) => {
+      if (tableOf(url) === "mytempo_increment_community_plan_copy") {
+        return json({ message: "Could not find the function" }, 404);
+      }
+      if (tableOf(url) === "mytempo_community_plans" && method === "GET") {
+        return json({ message: "boom" }, 500);
+      }
+      if (tableOf(url) === "mytempo_community_plans" && method === "PATCH") {
+        return json({ message: "boom" }, 500);
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+    const result = await copyCommunityPlan({
+      accountId: ACCOUNT_ID,
+      source: copySource,
+    });
+    // The copy exists and the page shows the next number from its own count.
+    expect(result.plan.id).toBe(COPY_ID);
+    expect(result.copyCount).toBe(35);
+    const patch = calls.find((call) => call.method === "PATCH");
+    expect(patch?.body).toEqual({ copy_count: 35 });
   });
 });
 
@@ -1270,6 +1418,7 @@ describe("community plans API routes", () => {
     );
     expect(response.status).toBe(200);
     const payload = await response.json();
+    expect(payload.copyCount).toBe(35);
     expect(payload.plan).toMatchObject({
       id: COPY_ID,
       title: "Spring 10K build",
@@ -1338,6 +1487,49 @@ describe("community plans API routes", () => {
     expect(
       editCalls.calls.some(
         (call) => tableOf(call.url) === "mytempo_community_plans",
+      ),
+    ).toBe(false);
+  });
+
+  it("returns the atomic counter value from the copy route", async () => {
+    await signIn(ACCOUNT);
+    const { calls } = installFetch(({ url, method }) => {
+      if (tableOf(url) === "mytempo_community_plans" && method === "GET") {
+        return json([communityRow()]);
+      }
+      if (tableOf(url) === "mytempo_increment_community_plan_copy") {
+        return json(41);
+      }
+      if (tableOf(url) === "mytempo_training_plans" && method === "POST") {
+        return json(
+          [
+            privateRow({
+              id: COPY_ID,
+              source_plan_id: COMMUNITY_ID,
+              source_title: "Spring 10K build",
+              source_author: "Maya R.",
+            }),
+          ],
+          201,
+        );
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
+    const response = await copyCommunityPlanRoute(
+      makeRequest(`/api/community/plans/${COMMUNITY_ID}/copy`, {
+        method: "POST",
+      }),
+      context(COMMUNITY_ID),
+    );
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.copyCount).toBe(41);
+    expect(payload.plan.id).toBe(COPY_ID);
+    expect(
+      calls.some(
+        (call) =>
+          tableOf(call.url) === "mytempo_community_plans" &&
+          call.method === "PATCH",
       ),
     ).toBe(false);
   });

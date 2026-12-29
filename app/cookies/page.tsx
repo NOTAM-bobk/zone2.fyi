@@ -115,6 +115,15 @@ export default function CookiesPage() {
           holds the pending Google sign-in state for the Fitbit connection
           through the Google Health API.
         </p>
+        <p>
+          Starting a COROS connection sets the same kind of cookie, named{" "}
+          <code className="font-mono text-[0.9em]">splitline_coros_oauth</code>.
+          It uses the same encryption and flags, expires after 10 minutes, and
+          is scoped to{" "}
+          <code className="font-mono text-[0.9em]">/api/coros/oauth</code>. It
+          holds the pending COROS MCP sign-in state, PKCE verifier, registered
+          client ID, and the discovered token endpoints.
+        </p>
       </LegalSection>
 
       <LegalSection title="Analytics cookies">
@@ -139,10 +148,11 @@ export default function CookiesPage() {
           mode, and the Offline snapshot switch. The local storage copy also
           includes Progress, Athlete Brain notes, automation rules, AI chat
           history, saved activities, imported .ics calendar dates, custom
-          metrics for activity files, the device workout library, and gear
-          lists. When you are signed in to a zone2 account, settings, Progress,
-          Athlete Brain, and automation rules also save to the backend so they
-          follow your account. The local copy contains no API keys or session
+          metrics for activity files, the workout library, gear lists, custom
+          stream zones, dashboard layout, activity layout, and route overrides.
+          When you are signed in to a zone2 account, settings, Progress,
+          Athlete Brain, automation rules, and those saved training lists also
+          save to the backend so they follow your account. The local copy contains no API keys or session
           tokens. Signing out clears the synced local sections, and clearing
           site data removes the rest.
         </p>

@@ -175,18 +175,15 @@ function truncateText(value: string, maxLength: number): string {
 function stravaWebhookHint(reason: string | null): string {
   switch (reason) {
     case "no_verify_token":
-      return "New Strava uploads will not run right away yet. Add STRAVA_WEBHOOK_VERIFY_TOKEN (8 or more characters) to your hosting settings, save a rule, then reload.";
     case "other_subscription":
-      return "New Strava uploads will not run right away because another host holds this Strava app's push subscription. Remove it in your Strava API app, then save a rule.";
     case "no_https_callback":
     case "strava_not_configured":
-      return "New Strava uploads need this app on a public HTTPS host with Strava keys set.";
     case "not_subscribed":
     case "list_failed":
     case "create_failed":
-      return "Strava has not accepted the push subscription yet. It tries again when you save a rule, then new uploads run right away.";
+      return "Something's not right. New Strava uploads may run later than usual.";
     default:
-      return "New Strava uploads will not run right away yet. Check your hosting settings, then save a rule.";
+      return "Something's not right. New Strava uploads may run later than usual.";
   }
 }
 
@@ -757,7 +754,7 @@ export function AutomationView({
               type="button"
               disabled
               aria-disabled="true"
-              title="Strava is not set up on this server yet"
+              title="Strava isn't available right now"
               className={buttonClassName({
                 variant: "outline",
                 size: "md",
@@ -767,7 +764,7 @@ export function AutomationView({
               <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
               Connect with Strava
               <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-[0.65rem] font-medium text-muted">
-                Setup needed
+                Unavailable
               </span>
             </button>
           )}
@@ -797,8 +794,8 @@ export function AutomationView({
       {!stravaConnected && !stravaConfigured ? (
         <InlineAlert tone="info">
           <span>
-            Strava is not set up on this server yet. Ask the owner to finish
-            the setup, then reload this page.
+            Strava isn&apos;t available right now. Something&apos;s not right.
+            Try again in a moment.
           </span>
         </InlineAlert>
       ) : null}

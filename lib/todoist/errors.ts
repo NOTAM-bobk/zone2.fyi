@@ -58,7 +58,7 @@ export function todoistConnectFailure(
   return {
     status: 500,
     code: "internal_error",
-    message: "Something went wrong on the server. Try again.",
+    message: "Something's not right. Try again.",
   };
 }
 
@@ -102,6 +102,6 @@ export function todoistProxyFailure(error: unknown): {
   return {
     status: 500,
     code: "internal_error",
-    message: "Something went wrong on the server. Try again.",
+    message: "Something's not right. Try again.",
   };
 }

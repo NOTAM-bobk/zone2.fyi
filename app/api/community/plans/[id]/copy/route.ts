@@ -40,7 +40,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       new CommunityPlanStoreError(
         503,
         "community_plans_not_configured",
-        "Community plans need shared storage on this deployment.",
+        "Something's not right. Try again.",
       ),
     );
   }
@@ -61,11 +61,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
     if (lookup.status === "unavailable") {
       return jsonError(503, "community_plans_not_ready", lookup.message);
     }
-    const plan = await copyCommunityPlan({
+    const { plan, copyCount } = await copyCommunityPlan({
       accountId: session.account.id,
       source: lookup.plan,
     });
-    return noStoreJson({ ok: true, plan });
+    return noStoreJson({ ok: true, plan, copyCount });
   } catch (error) {
     return communityPlanErrorResponse(error);
   }

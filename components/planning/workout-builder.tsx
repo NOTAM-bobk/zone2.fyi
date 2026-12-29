@@ -84,7 +84,7 @@ import { cn } from "@/lib/utils";
  * Single structured workout for intervals.icu or Garmin Connect: name, warm
  * up, main set, cool down, with a live preview beside the form.
  */
-type PlanTarget = "calendar" | "garmin";
+type PlanTarget = "calendar" | "garmin" | "coros";
 type BuildMode = "timeline" | "form" | "text";
 
 type BuiltPreview =
@@ -111,6 +111,7 @@ const BUILD_MODE_OPTIONS: readonly SegmentedOption<BuildMode>[] = [
 const TARGET_DESTINATION_OPTIONS: readonly SegmentedOption<PlanTarget>[] = [
   { value: "calendar", label: "intervals.icu calendar" },
   { value: "garmin", label: "Garmin Connect" },
+  { value: "coros", label: "COROS" },
 ];
 
 const INTERVAL_MODE_OPTIONS: readonly SegmentedOption<WorkoutIntervalMode>[] = [
@@ -377,15 +378,23 @@ export function WorkoutBuilder({
 
   const canUseCalendar = providers.intervals;
   const canUseGarmin = providers.garminMcp;
+  const canUseCoros = providers.coros;
   const defaultTarget: PlanTarget | null = canUseCalendar
     ? "calendar"
     : canUseGarmin
       ? "garmin"
-      : null;
+      : canUseCoros
+        ? "coros"
+        : null;
   const availableTargets: PlanTarget[] = [
     ...(canUseCalendar ? (["calendar"] as const) : []),
     ...(canUseGarmin ? (["garmin"] as const) : []),
+    ...(canUseCoros ? (["coros"] as const) : []),
   ];
+
+  const targetOptions = TARGET_DESTINATION_OPTIONS.filter((option) =>
+    availableTargets.includes(option.value),
+  );
 
   const [targetPreference, setTargetPreference] = useState<PlanTarget | null>(
     null,
@@ -843,7 +852,7 @@ export function WorkoutBuilder({
     setIsBusy(true);
     try {
       const data = await apiJson<{ ok: true; message: string }>(
-        "/api/garmin-mcp/workouts",
+        target === "coros" ? "/api/coros/workouts" : "/api/garmin-mcp/workouts",
         {
           method: "POST",
           body: JSON.stringify(built.plan),
@@ -864,7 +873,9 @@ export function WorkoutBuilder({
       ? "Workouts on your calendar need a date."
       : target === "garmin"
         ? "Leave empty to save it in Garmin Connect without a date."
-        : "Optional. Add a date so the workout lands on that day when imported.";
+        : target === "coros"
+          ? "Leave empty to save it in your COROS workout library, or add a date (up to 90 days ahead) to schedule it on your COROS calendar."
+          : "Optional. Add a date so the workout lands on that day when imported.";
 
   let repeatHint: string | undefined;
   if (target === "calendar" && preview.ok && form.repeatDays.length > 0) {
@@ -943,7 +954,7 @@ export function WorkoutBuilder({
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
                 {libraryMode
                   ? "Build one structured workout, then save it to your workout library. Pick it later when you plan an activity for an athlete."
-                  : "Build one structured workout on a timeline, then export it or send it to intervals.icu or Garmin Connect."}
+                  : "Build one structured workout on a timeline, then export it or send it to intervals.icu, Garmin Connect, or COROS."}
               </p>
             </div>
             <MascotBadge
@@ -962,8 +973,8 @@ export function WorkoutBuilder({
                   </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-muted">
                     Download the .zwo file or copy the steps now. Connect
-                    intervals.icu or Garmin MCP in Settings to send workouts
-                    directly.
+                    intervals.icu, Garmin MCP, or COROS in Settings to send
+                    workouts directly.
                   </p>
                 </div>
                 <Link
@@ -1018,14 +1029,16 @@ export function WorkoutBuilder({
                     <p className="mt-0.5 text-xs leading-relaxed text-muted">
                       {target === "calendar"
                         ? "Saves a planned workout to intervals.icu. It needs a date."
-                        : "Creates the workout in Garmin Connect through your Garmin MCP server."}
+                        : target === "coros"
+                          ? "Creates the workout in COROS. Add a date to schedule it on your COROS calendar; it syncs to your watch with the COROS app."
+                          : "Creates the workout in Garmin Connect through your Garmin MCP server."}
                     </p>
                   </div>
                   <SegmentedControl
                     name="planTarget"
                     labelledBy="plan-target-label"
                     value={target}
-                    options={TARGET_DESTINATION_OPTIONS}
+                    options={targetOptions}
                     onChange={setTargetPreference}
                     disabled={isBusy}
                     className="shrink-0"
@@ -2134,8 +2147,8 @@ export function WorkoutBuilder({
                             Z5.
                           </p>
                           <p className="mt-1.5">
-                            Export .zwo, copy steps, or send to your calendar
-                            or Garmin from any text. Saving to a workout
+                            Export .zwo, copy steps, or send to your calendar,
+                            Garmin, or COROS from any text. Saving to a workout
                             library works when the text has one warm-up, one
                             repeat set, and one cool-down.
                           </p>
@@ -2167,12 +2180,18 @@ export function WorkoutBuilder({
                               ? form.repeatDays.length > 0
                                 ? "Saving workouts..."
                                 : "Saving workout..."
-                              : "Creating workout..."
+                              : target === "coros"
+                                ? "Sending to COROS..."
+                                : "Creating workout..."
                             : target === "calendar"
                               ? form.repeatDays.length > 0
                                 ? "Add workouts to calendar"
                                 : "Add to calendar"
-                              : "Create workout"}
+                              : target === "coros"
+                                ? form.scheduleDate.trim()
+                                  ? "Schedule in COROS"
+                                  : "Save to COROS"
+                                : "Create workout"}
                       </Button>
                     ) : (
                       <p className="text-xs leading-relaxed text-muted">

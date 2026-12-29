@@ -23,10 +23,9 @@ export class ActivityStorageError extends Error {
   }
 }
 
-const NOT_CONFIGURED_MESSAGE =
-  "Activity file storage is not set up on this deployment. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then redeploy.";
+const NOT_CONFIGURED_MESSAGE = "Something's not right. Try again.";
 const UNREACHABLE_MESSAGE =
-  "File storage could not be reached. Check the connection and try again.";
+  "Something's not right. Try again.";
 
 type StorageConfig = { url: string; key: string };
 

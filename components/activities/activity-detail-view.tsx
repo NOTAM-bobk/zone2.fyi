@@ -39,6 +39,7 @@ import { ActivityVisibilityMenu } from "@/components/activities/activity-visibil
 import { ActivityIntervals } from "@/components/activities/activity-intervals";
 import { ActivityOverlayPanel } from "@/components/activities/activity-overlay-panel";
 import { ActivityGearCard } from "@/components/activities/activity-gear-card";
+import { ActivityGearMenu } from "@/components/activities/activity-gear-menu";
 import { ActivitySplits } from "@/components/activities/activity-splits";
 import { ActivityWeatherCard } from "@/components/activities/activity-weather-card";
 import { ActivityWeatherAnalysis } from "@/components/activities/activity-weather-analysis";
@@ -77,7 +78,22 @@ import { useActivityLayout } from "@/hooks/use-activity-layout";
 import { useStreamOverrides } from "@/hooks/use-stream-overrides";
 import { useTodayKey } from "@/hooks/use-today-key";
 import { useUnitSystem } from "@/hooks/use-unit-system";
-import { ApiClientError } from "@/lib/api-client";
+import { ApiClientError, apiJson } from "@/lib/api-client";
+import {
+  ACTIVITY_STAT_EDIT_LIMITS,
+  sameStatEdits,
+  type ActivityStatEdits,
+  type ActivityStatKey,
+} from "@/lib/activity-stat-edits";
+import { toShareItem } from "@/hooks/use-coach-activity-share";
+import { parseDurationInput } from "@/lib/tools";
+import {
+  displayDistanceToMeters,
+  distanceUnitLabel,
+  METERS_PER_FOOT,
+  metersToDisplayDistance,
+  type UnitSystem,
+} from "@/lib/units";
 import { computeAerobicDecoupling } from "@/lib/activity-analytics";
 import {
   applyStatLayout,
@@ -257,6 +273,109 @@ function parseEffortInteger(
   return { ok: true, value: parsed };
 }
 
+type StatEditField = {
+  key: ActivityStatKey;
+  label: string;
+  kind: "distance" | "duration" | "elevation" | "number";
+  unit?: string;
+};
+
+/** Stats the athlete can correct while editing, in display order. */
+const STAT_EDIT_FIELDS: readonly StatEditField[] = [
+  { key: "distanceMeters", label: "Distance", kind: "distance" },
+  { key: "movingTimeSeconds", label: "Moving time", kind: "duration" },
+  { key: "elapsedTimeSeconds", label: "Elapsed time", kind: "duration" },
+  { key: "averageHeartRate", label: "Avg HR", kind: "number", unit: "bpm" },
+  { key: "maxHeartRate", label: "Max HR", kind: "number", unit: "bpm" },
+  { key: "elevationGainMeters", label: "Elevation", kind: "elevation" },
+  { key: "averageWatts", label: "Avg power", kind: "number", unit: "W" },
+  { key: "averageCadence", label: "Cadence", kind: "number" },
+  { key: "calories", label: "Calories", kind: "number", unit: "kcal" },
+  { key: "trainingLoad", label: "Load", kind: "number" },
+];
+
+type StatDrafts = Record<ActivityStatKey, string>;
+
+function clockFromSeconds(total: number): string {
+  const seconds = Math.round(total);
+  const h = Math.floor(seconds / 3_600);
+  const m = Math.floor((seconds % 3_600) / 60);
+  const s = seconds % 60;
+  return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function statToDraft(
+  field: StatEditField,
+  value: number | null | undefined,
+  unitSystem: UnitSystem,
+): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return "";
+  }
+  switch (field.kind) {
+    case "distance":
+      return String(
+        Number(metersToDisplayDistance(value, unitSystem).toFixed(2)),
+      );
+    case "duration":
+      return clockFromSeconds(value);
+    case "elevation":
+      return String(
+        Math.round(unitSystem === "imperial" ? value / METERS_PER_FOOT : value),
+      );
+    default:
+      return String(Math.round(value));
+  }
+}
+
+function draftToStat(
+  field: StatEditField,
+  text: string,
+  unitSystem: UnitSystem,
+): { ok: true; value: number } | { ok: false; error: string } {
+  const trimmed = text.trim().replace(",", ".");
+  if (field.kind === "duration") {
+    const seconds = parseDurationInput(trimmed);
+    return seconds === null
+      ? { ok: false, error: `${field.label} needs a time like 1:05:30.` }
+      : { ok: true, value: Math.round(seconds) };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return { ok: false, error: `${field.label} needs a number.` };
+  }
+  let value = parsed;
+  if (field.kind === "distance") {
+    value = displayDistanceToMeters(parsed, unitSystem);
+  } else if (field.kind === "elevation") {
+    value = unitSystem === "imperial" ? parsed * METERS_PER_FOOT : parsed;
+  }
+  if (value > ACTIVITY_STAT_EDIT_LIMITS[field.key]) {
+    return { ok: false, error: `${field.label} is too large.` };
+  }
+  return {
+    ok: true,
+    value: field.kind === "distance" ? Math.round(value * 10) / 10 : Math.round(value),
+  };
+}
+
+function statDraftsFromDetail(
+  detail: ActivityDetail,
+  unitSystem: UnitSystem,
+): StatDrafts {
+  const out = {} as StatDrafts;
+  for (const field of STAT_EDIT_FIELDS) {
+    out[field.key] = statToDraft(
+      field,
+      (detail as unknown as Record<string, number | null | undefined>)[
+        field.key
+      ],
+      unitSystem,
+    );
+  }
+  return out;
+}
+
 type ActivityEditDrafts = {
   name: string;
   description: string;
@@ -264,6 +383,15 @@ type ActivityEditDrafts = {
   feel: string;
   carbsUsed: string;
   carbsIngested: string;
+  /** Stat inputs, in display units. */
+  stats: StatDrafts;
+  /** Stat inputs as they were when editing started. */
+  statsBaseline: StatDrafts;
+  /** Stat edits saved before this edit session. */
+  statEditsBase: ActivityStatEdits | null;
+  /** True once any stat input changed, so a reverted stat still saves. */
+  statsTouched: boolean;
+  unitSystem: UnitSystem;
 };
 
 type ActivityEditPayload = {
@@ -273,6 +401,7 @@ type ActivityEditPayload = {
   feel: number | null;
   carbsUsedGrams: number | null;
   carbsIngestedGrams: number | null;
+  stats?: ActivityStatEdits;
 };
 
 type EditSaveState = "idle" | "saving" | "saved" | "error";
@@ -286,8 +415,17 @@ const EDITABLE_EFFORT_LABELS = new Set(["RPE", "Feel", "CHO", "CHO in"]);
 const INLINE_EDIT_CONTROL_CLASS =
   "rounded-none border-0 border-b border-outline-strong bg-transparent px-0 pb-0.5 text-sm font-semibold text-on-surface outline-none transition-colors duration-150 focus:border-primary";
 
-function draftsFromDetail(detail: ActivityDetail): ActivityEditDrafts {
+function draftsFromDetail(
+  detail: ActivityDetail,
+  unitSystem: UnitSystem,
+): ActivityEditDrafts {
+  const stats = statDraftsFromDetail(detail, unitSystem);
   return {
+    stats,
+    statsBaseline: stats,
+    statEditsBase: detail.statEdits ?? null,
+    statsTouched: false,
+    unitSystem,
     name: detail.name,
     description: detail.description ?? "",
     rpe: detail.rpe !== null ? String(Math.round(detail.rpe)) : "",
@@ -326,6 +464,22 @@ function buildEditPayload(
     ACTIVITY_EFFORT_MAX_GRAMS,
   );
   if (!carbsIngested.ok) return carbsIngested;
+  // Start from the saved stat edits and apply only the inputs changed here.
+  // An emptied input goes back to the recorded value.
+  const stats: ActivityStatEdits = { ...(drafts.statEditsBase ?? {}) };
+  for (const field of STAT_EDIT_FIELDS) {
+    const text = drafts.stats[field.key];
+    if (text === drafts.statsBaseline[field.key]) continue;
+    if (!text.trim()) {
+      delete stats[field.key];
+      continue;
+    }
+    const parsed = draftToStat(field, text, drafts.unitSystem);
+    if (!parsed.ok) return parsed;
+    stats[field.key] = parsed.value;
+  }
+  const sendStats =
+    drafts.statsTouched || !sameStatEdits(stats, drafts.statEditsBase);
   return {
     ok: true,
     payload: {
@@ -335,6 +489,7 @@ function buildEditPayload(
       feel: feel.value,
       carbsUsedGrams: carbsUsed.value,
       carbsIngestedGrams: carbsIngested.value,
+      ...(sendStats ? { stats } : {}),
     },
   };
 }
@@ -415,8 +570,12 @@ function SectionError({
     error instanceof ApiClientError &&
     (error.status === 401 ||
       error.code === "reauth_required" ||
-      error.code === "fitbit_reauth_required");
-  const isFitbit = error instanceof ApiClientError && error.code === "fitbit_reauth_required";
+      error.code === "fitbit_reauth_required" ||
+      error.code === "coros_reauth_required");
+  const isWearableReconnect =
+    error instanceof ApiClientError &&
+    (error.code === "fitbit_reauth_required" ||
+      error.code === "coros_reauth_required");
   return (
     <div
       role="alert"
@@ -427,10 +586,10 @@ function SectionError({
       </span>
       {needsReconnect ? (
         <Link
-          href={isFitbit ? "/settings#connections-heading" : "/"}
+          href={isWearableReconnect ? "/settings#connections-heading" : "/"}
           className="inline-flex items-center gap-2 rounded-lg border border-current/30 px-4 py-2 text-xs font-semibold transition-colors hover:bg-error-container/50"
         >
-          {isFitbit ? "Open Settings" : "Reconnect"}
+          {isWearableReconnect ? "Open Settings" : "Reconnect"}
         </Link>
       ) : (
         <button
@@ -1000,6 +1159,29 @@ export function ActivityDetailView({
     }
   }
 
+  /**
+   * After a stat edit, send the updated summary to the coach so their
+   * calendar and athlete view show the same numbers. The server skips it when
+   * the athlete has no coach or keeps this activity private.
+   */
+  async function shareEditedStatsWithCoach() {
+    if (readOnly) return;
+    if (visibilityQuery.data?.visibility === "self") return;
+    try {
+      const fresh = await detailQuery.refetch();
+      const activity = fresh.data;
+      if (!activity || activity.limited) return;
+      const item = toShareItem(activity);
+      if (!item) return;
+      await apiJson("/api/coach/activities", {
+        method: "POST",
+        body: JSON.stringify({ activities: [item] }),
+      });
+    } catch {
+      // Coach sharing is best-effort; the calendar share retries later.
+    }
+  }
+
   async function performEditSave(
     payload: ActivityEditPayload,
     serialized: string,
@@ -1008,6 +1190,7 @@ export function ActivityDetailView({
     try {
       await updateActivity.mutateAsync(payload);
       lastSavedRef.current = serialized;
+      if (payload.stats !== undefined) void shareEditedStatsWithCoach();
       setEditError(null);
       setSaveState("saved");
       return true;
@@ -1091,6 +1274,15 @@ export function ActivityDetailView({
     scheduleEditSave(next, immediate);
   }
 
+  function updateStatDraft(key: ActivityStatKey, value: string) {
+    const current = draftsRef.current;
+    if (!current) return;
+    updateEditDrafts({
+      stats: { ...current.stats, [key]: value },
+      statsTouched: true,
+    });
+  }
+
   function flushPendingEdit(): Promise<boolean> {
     cancelScheduledEditSave();
     const current = draftsRef.current;
@@ -1106,7 +1298,7 @@ export function ActivityDetailView({
   function startEdit(target: "name" | "description" = "name") {
     if (!detail) return;
     editFocusRef.current = target;
-    const next = draftsFromDetail(detail);
+    const next = draftsFromDetail(detail, unitSystem);
     const baseline = buildEditPayload(next);
     draftsRef.current = next;
     lastSavedRef.current = baseline.ok ? JSON.stringify(baseline.payload) : "";
@@ -1372,7 +1564,7 @@ export function ActivityDetailView({
       aria-pressed={notesOpen}
       aria-controls="activity-notes-panel"
       className={buttonClassName({
-        variant: notesOpen ? "tonal" : "ghost",
+        variant: notesOpen ? "tonal" : "outline",
         size: "sm",
       })}
     >
@@ -1410,6 +1602,10 @@ export function ActivityDetailView({
                 readOnly={readOnly}
               />
             ) : null}
+            {!detail.limited ? (
+              <ActivityGearMenu activity={detail} readOnly={readOnly} />
+            ) : null}
+            {notesButton}
             {!detail.limited ? (
               <button
                 type="button"
@@ -1463,7 +1659,6 @@ export function ActivityDetailView({
                     : "Copy link"}
               </span>
             </button>
-            {detail.limited ? notesButton : null}
           </div>
         </div>
 
@@ -1838,48 +2033,92 @@ export function ActivityDetailView({
               </div>
             ) : null}
 
+            {drafts && !detail.limited ? (
+              <fieldset className="mt-4">
+                <legend className="text-xs font-medium text-muted">
+                  Stats
+                  <span className="ml-2 font-normal text-faint">
+                    Clear a field to use the recorded value.
+                  </span>
+                </legend>
+                <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
+                  {STAT_EDIT_FIELDS.map((field) => {
+                    const unit =
+                      field.kind === "distance"
+                        ? distanceUnitLabel(unitSystem)
+                        : field.kind === "elevation"
+                          ? unitSystem === "imperial"
+                            ? "ft"
+                            : "m"
+                          : field.kind === "duration"
+                            ? "h:mm:ss"
+                            : field.unit;
+                    const edited = detail.statEdits?.[field.key] !== undefined;
+                    return (
+                      <label key={field.key} className="flex min-w-0 flex-col gap-1">
+                        <span className="flex items-center gap-1 text-xs text-muted">
+                          {field.label}
+                          {edited ? (
+                            <span className="text-[0.65rem] text-primary">
+                              edited
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="flex items-baseline gap-1">
+                          <input
+                            type="text"
+                            inputMode={
+                              field.kind === "duration" ? "text" : "decimal"
+                            }
+                            value={drafts.stats[field.key]}
+                            onChange={(event) =>
+                              updateStatDraft(field.key, event.target.value)
+                            }
+                            onBlur={() => void flushPendingEdit()}
+                            placeholder="—"
+                            aria-label={`${field.label}${unit ? ` (${unit})` : ""}`}
+                            className={cn(
+                              INLINE_EDIT_CONTROL_CLASS,
+                              "tnum w-full min-w-0",
+                            )}
+                          />
+                          {unit ? (
+                            <span className="shrink-0 text-xs text-muted">
+                              {unit}
+                            </span>
+                          ) : null}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ) : null}
+
             {plannedComparison ? (
               <section
                 aria-label="Planned vs actual"
-                className="mt-6 rounded-xl border border-outline bg-surface-muted/40 p-4"
+                className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-outline bg-surface-muted/40 px-3 py-2"
               >
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="inline-flex items-center gap-2 text-xs font-medium text-muted">
-                    <Target aria-hidden="true" className="size-4 shrink-0" />
-                    Planned vs actual
-                  </span>
-                  <span className="text-sm font-semibold text-on-surface">
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted">
+                  <Target aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="truncate font-medium text-on-surface">
                     {plannedComparison.eventName}
                   </span>
-                  {plannedComparison.source === "manual" ? (
-                    <>
-                      <span className="rounded-md border border-outline bg-surface px-2 py-0.5 text-xs font-medium leading-none text-muted">
-                        Linked by you
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleUnlinkEvent}
-                        aria-label={`Unlink this activity from ${plannedComparison.eventName}`}
-                        className="ml-auto inline-flex h-10 items-center gap-2 rounded-lg border border-outline-strong bg-surface px-4 text-xs font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:h-9"
-                      >
-                        <Unlink aria-hidden="true" className="size-4" />
-                        Unlink
-                      </button>
-                    </>
-                  ) : null}
-                </div>
+                </span>
                 {plannedComparison.rows.length > 0 ? (
-                  <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
+                  <dl className="flex flex-wrap gap-x-4 gap-y-1">
                     {plannedComparison.rows.map((row) => (
-                      <div key={row.label} className="min-w-0">
-                        <dt className="text-xs font-medium text-muted">
-                          {row.label}
-                        </dt>
-                        <dd className="tnum mt-1 text-sm text-on-surface">
+                      <div
+                        key={row.label}
+                        className="tnum flex items-baseline gap-1 text-xs"
+                      >
+                        <dt className="text-muted">{row.label}</dt>
+                        <dd className="text-on-surface">
                           <span className="font-semibold">{row.actual}</span>
                           <span className="text-muted"> / {row.planned}</span>
                           {row.percent !== null ? (
-                            <span className="ml-2 text-xs text-muted">
+                            <span className="ml-1 text-muted">
                               {row.percent}%
                             </span>
                           ) : null}
@@ -1888,10 +2127,19 @@ export function ActivityDetailView({
                     ))}
                   </dl>
                 ) : (
-                  <p className="mt-2 text-xs text-muted">
-                    This event has no time, distance, or load target.
-                  </p>
+                  <span className="text-xs text-muted">No targets.</span>
                 )}
+                {plannedComparison.source === "manual" ? (
+                  <button
+                    type="button"
+                    onClick={handleUnlinkEvent}
+                    aria-label={`Unlink this activity from ${plannedComparison.eventName}`}
+                    title="Unlink"
+                    className="ml-auto grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <Unlink aria-hidden="true" className="size-3.5" />
+                  </button>
+                ) : null}
               </section>
             ) : null}
 
@@ -1959,27 +2207,18 @@ export function ActivityDetailView({
         ) : null}
       </header>
 
-      <div
-        className={cn(
-          "grid gap-6",
-          notesOpen &&
-            "xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_25rem] xl:items-start",
-        )}
-      >
-        {notesOpen ? (
-          <aside
-            id="activity-notes-panel"
-            className="order-first min-w-0 xl:order-last xl:sticky xl:top-6"
-          >
-            <ActivityNotesPanel
-              activityId={activityId}
-              activityName={detail.name}
-              activityDate={detail.startDateLocal ?? detail.startDate ?? ""}
-              readOnly={readOnly}
-              onClose={() => setNotesOpen(false)}
-            />
-          </aside>
-        ) : null}
+      {notesOpen ? (
+        <ActivityNotesPanel
+          id="activity-notes-panel"
+          activityId={activityId}
+          activityName={detail.name}
+          activityDate={detail.startDateLocal ?? detail.startDate ?? ""}
+          readOnly={readOnly}
+          onClose={() => setNotesOpen(false)}
+        />
+      ) : null}
+
+      <div className="grid gap-6">
 
         <div className="min-w-0 space-y-6">
           {detail.limited ? (
@@ -2018,7 +2257,6 @@ export function ActivityDetailView({
                     setActiveTab(id);
                   }}
                 />
-                <div className="shrink-0 pb-2">{notesButton}</div>
               </div>
 
               <div

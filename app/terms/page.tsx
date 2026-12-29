@@ -154,7 +154,8 @@ export default function TermsPage() {
           browser, the synced local copy, saved activities and other
           device-only lists, and any saved offline snapshot from this device.
           Your zone2 account and the data saved to the backend (settings,
-          Progress, Athlete Brain, Automation, added calendar event copies,
+          Progress, Athlete Brain, Automation, gear, saved workouts, other
+          synced training data, added calendar event copies,
           activity notes, saved connection keys, coaching links and plans,
           Zone2 Group messages, and uploaded activity files) stay in the
           database until you delete the related item, remove the connection, or

@@ -33,8 +33,7 @@ type RouteContext = {
 
 const NO_ACCOUNT_MESSAGE =
   "Visibility needs a zone2 account. Sign in to choose who can see this activity.";
-const NOT_READY_MESSAGE =
-  "Activity visibility is not set up on this deployment yet. Run supabase/migrations/20270101000000_activity_visibility.sql, then try again.";
+const NOT_READY_MESSAGE = "Something's not right. Try again.";
 
 /**
  * GET /api/activities/[id]/visibility

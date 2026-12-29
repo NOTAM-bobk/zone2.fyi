@@ -7,6 +7,7 @@ import { addDays } from "@/lib/date-keys";
 import { buildDemoGearState } from "@/lib/demo/gear";
 import {
   DEFAULT_GEAR_STATE,
+  GEAR_CHANGE_EVENT,
   GEAR_STORAGE_KEY,
   LEGACY_SHOES_STORAGE_KEY,
   addGearToState,
@@ -75,10 +76,16 @@ function subscribe(listener: () => void): () => void {
     cachedKey = undefined;
     notify();
   };
+  const onLocalChange = () => {
+    cachedKey = undefined;
+    notify();
+  };
   window.addEventListener("storage", onStorage);
+  window.addEventListener(GEAR_CHANGE_EVENT, onLocalChange);
   return () => {
     listeners.delete(listener);
     window.removeEventListener("storage", onStorage);
+    window.removeEventListener(GEAR_CHANGE_EVENT, onLocalChange);
   };
 }
 
@@ -94,6 +101,7 @@ function writeState(next: GearState): void {
   } catch {
     storageUnavailable = true;
   }
+  window.dispatchEvent(new Event(GEAR_CHANGE_EVENT));
   notify();
 }
 

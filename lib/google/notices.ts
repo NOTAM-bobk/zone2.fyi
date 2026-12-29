@@ -3,8 +3,7 @@ export type GoogleNotice = { tone: "success" | "error"; message: string };
 const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
   denied: "Google sign-in was cancelled. No Google connection was saved.",
   state: "The Google sign-in expired or did not match this browser. Try again.",
-  config:
-    "Google connections are not set up on this server yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, and register /api/google/oauth/callback as a redirect URI.",
+  config: "Something's not right. Try again.",
   scope:
     "Google did not grant the permission this connection needs. Connect again and allow all permissions.",
   token: "Google did not return a lasting sign-in. Connect again and allow access.",

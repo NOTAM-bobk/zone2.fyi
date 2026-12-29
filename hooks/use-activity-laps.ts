@@ -2,6 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import {
+  ACTIVITY_LAPS_CHANGE_EVENT,
   ACTIVITY_LAPS_STORAGE_KEY,
   acceptDetectedSegment,
   addCustomLap,
@@ -52,10 +53,16 @@ function subscribe(listener: () => void): () => void {
     cachedRaw = undefined;
     for (const item of [...listeners]) item();
   };
+  const onLocalChange = () => {
+    cachedRaw = undefined;
+    for (const item of [...listeners]) item();
+  };
   window.addEventListener("storage", onStorage);
+  window.addEventListener(ACTIVITY_LAPS_CHANGE_EVENT, onLocalChange);
   return () => {
     listeners.delete(listener);
     window.removeEventListener("storage", onStorage);
+    window.removeEventListener(ACTIVITY_LAPS_CHANGE_EVENT, onLocalChange);
   };
 }
 
@@ -69,6 +76,7 @@ function write(next: Record<string, ActivityLapsState>): void {
   } catch {
     storageUnavailable = true;
   }
+  window.dispatchEvent(new Event(ACTIVITY_LAPS_CHANGE_EVENT));
   notify();
 }
 

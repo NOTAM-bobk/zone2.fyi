@@ -132,9 +132,12 @@ export function getNavUnavailableReason(
     case "calendar":
     case "activities":
     case "dashboard":
-      return providers.intervals || providers.garmin || providers.fitbit
+      return providers.intervals ||
+        providers.garmin ||
+        providers.fitbit ||
+        providers.coros
         ? null
-        : "Unavailable until intervals.icu, Garmin, or Fitbit is connected.";
+        : "Unavailable until intervals.icu, Garmin, Fitbit, or COROS is connected.";
     case "fitness":
     case "fatigue":
       // Accounts without a wearable can use Fitness & wellness from their
@@ -142,9 +145,10 @@ export function getNavUnavailableReason(
       return providers.intervals ||
         providers.garmin ||
         providers.fitbit ||
+        providers.coros ||
         hasAccount
         ? null
-        : "Unavailable until intervals.icu, Garmin, or Fitbit is connected.";
+        : "Unavailable until intervals.icu, Garmin, Fitbit, or COROS is connected.";
     case "weather":
     case "tools":
       // Calculators and curves from uploaded activity files work with no

@@ -2,7 +2,17 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import Link from "next/link";
-import { getDayItems, type DayItem } from "@/components/calendar/calendar-items";
+import {
+  getDayItems,
+  type DayItem,
+} from "@/components/calendar/calendar-items";
+import {
+  ActivityCardStatGrid,
+  activityPlanAriaText,
+  PlanPercentPill,
+  useActivityPlanPercent,
+  useCalendarCardDisplay,
+} from "@/components/calendar/calendar-card-display";
 import { DayMetricsCell } from "@/components/calendar/day-metrics";
 import {
   DraggableEventItem,
@@ -53,6 +63,9 @@ const WEEKDAY_NAMES = [
 /** Items shown in a month cell on wide screens; phones show compact chips. */
 const DESKTOP_VISIBLE_ITEMS = 4;
 const MOBILE_VISIBLE_ITEMS = 2;
+/** With larger day cards on, each day fits more sessions. */
+const LARGE_DESKTOP_VISIBLE_ITEMS = 7;
+const LARGE_MOBILE_VISIBLE_ITEMS = 4;
 
 type SportStyle = CSSProperties & { "--sport": string };
 
@@ -88,7 +101,9 @@ function MonthActivityBar({
   const metaText = limited
     ? "Limited data"
     : [time, duration, distance].filter(Boolean).join(", ");
-  const ariaLabel = `${activity.name}${metaText ? `, ${metaText}` : ""}. Open activity insights`;
+  const { largeActivityCards } = useCalendarCardDisplay();
+  const plan = useActivityPlanPercent(activity);
+  const ariaLabel = `${activity.name}${metaText ? `, ${metaText}` : ""}${activityPlanAriaText(plan)}. Open activity insights`;
   const shortMeta = limited ? "Limited" : duration;
 
   return (
@@ -116,11 +131,38 @@ function MonthActivityBar({
               : "bg-[color:var(--sport)]",
           )}
         />
-        <span className="min-w-0 flex-1 px-2 py-1.5">
-          <span className="block truncate text-[0.76rem] font-semibold leading-tight text-on-surface">
-            {activity.name}
+        <span
+          className={cn(
+            "min-w-0 flex-1 px-2 py-1.5",
+            largeActivityCards && "py-2",
+          )}
+        >
+          <span
+            className={cn(
+              "flex min-w-0 items-center gap-1.5",
+              largeActivityCards && "flex-wrap gap-y-1",
+            )}
+          >
+            <span
+              className={cn(
+                "block min-w-0 flex-1 truncate font-semibold leading-tight text-on-surface",
+                largeActivityCards && "basis-full",
+                largeActivityCards ? "text-[0.84rem]" : "text-[0.76rem]",
+              )}
+            >
+              {activity.name}
+            </span>
+            {plan ? (
+              <PlanPercentPill
+                percent={plan.percent}
+                state={plan.state}
+                short
+              />
+            ) : null}
           </span>
-          {shortMeta ? (
+          {largeActivityCards && !limited ? (
+            <ActivityCardStatGrid activity={activity} unitSystem={unitSystem} />
+          ) : shortMeta ? (
             <span className="tnum mt-0.5 block truncate text-[0.66rem] font-medium leading-tight text-muted">
               {shortMeta}
             </span>
@@ -177,6 +219,8 @@ function MonthEventBar({
   const color =
     isNote || isExternal ? "var(--sport-other)" : SPORT_COLORS[group];
   const dot = isNote || isExternal ? null : STATE_DOT[state];
+  const showPercent =
+    useCalendarCardDisplay().showCompliancePercent && !isNote && !isExternal;
   // A note already shows its own name in the title. Do not repeat "Note"
   // underneath it, or the cell reads "Note / Note".
   const shortMeta = isNote
@@ -185,7 +229,10 @@ function MonthEventBar({
       ? (time ?? "Imported")
       : isExternal
         ? externalLabel
-        : [time ?? "All day", event.fromCoach ? `Coach ${event.fromCoach.name}` : null]
+        : [
+            time ?? "All day",
+            event.fromCoach ? `Coach ${event.fromCoach.name}` : null,
+          ]
             .filter(Boolean)
             .join(" · ");
 
@@ -208,7 +255,9 @@ function MonthEventBar({
             <span className="block min-w-0 flex-1 truncate text-[0.76rem] font-medium leading-tight text-on-surface">
               {event.name}
             </span>
-            {dot ? (
+            {showPercent && percent !== null && state !== "upcoming" ? (
+              <PlanPercentPill percent={percent} state={state} short />
+            ) : dot ? (
               <span className={cn("size-1.5 shrink-0 rounded-full", dot)} />
             ) : null}
           </span>
@@ -245,17 +294,30 @@ function MonthDayCell({
   onSelectDay: (day: DateKey) => void;
 }) {
   const { setNodeRef, isOver } = useDayDropTarget(day);
+  const { largeDayCards, showCompliancePercent, complianceByDate } =
+    useCalendarCardDisplay();
+  const dayPercent = showCompliancePercent
+    ? (complianceByDate.get(day) ?? null)
+    : null;
   const activityCount = items.filter((item) => item.kind === "activity").length;
   const eventCount = items.length - activityCount;
   const countLabel =
     items.length === 0
       ? "no sessions"
       : `${activityCount} completed, ${eventCount} planned`;
-  const ariaLabel = `Open day insights for ${formatDayLong(day)}, ${countLabel}`;
+  const ariaLabel = `Open day insights for ${formatDayLong(day)}, ${countLabel}${
+    dayPercent !== null ? `, ${dayPercent} percent of plan` : ""
+  }`;
   const open = () => onSelectDay(day);
-  const shown = items.slice(0, DESKTOP_VISIBLE_ITEMS);
+  const shown = items.slice(
+    0,
+    largeDayCards ? LARGE_DESKTOP_VISIBLE_ITEMS : DESKTOP_VISIBLE_ITEMS,
+  );
   const hiddenDesktop = items.length - shown.length;
-  const mobileItems = items.slice(0, MOBILE_VISIBLE_ITEMS);
+  const mobileItems = items.slice(
+    0,
+    largeDayCards ? LARGE_MOBILE_VISIBLE_ITEMS : MOBILE_VISIBLE_ITEMS,
+  );
   const hiddenMobile = items.length - mobileItems.length;
 
   return (
@@ -264,7 +326,10 @@ function MonthDayCell({
       data-calendar-day={day}
       aria-label={formatDayLong(day)}
       className={cn(
-        "relative flex min-h-16 min-w-0 flex-col rounded-[7px] border transition-colors sm:min-h-[12.5rem] sm:rounded-lg",
+        "relative flex min-w-0 flex-col rounded-[7px] border transition-colors sm:rounded-lg",
+        largeDayCards
+          ? "min-h-28 sm:min-h-[18rem]"
+          : "min-h-16 sm:min-h-[12.5rem]",
         inMonth
           ? isWeekend
             ? "border-outline bg-surface-muted/70"
@@ -305,12 +370,25 @@ function MonthDayCell({
             +{hiddenMobile}
           </span>
         ) : null}
-        {isToday ? (
-          <span
-            aria-hidden="true"
-            className="hidden text-[0.68rem] font-medium text-primary sm:inline"
-          >
-            Today
+        {isToday || dayPercent !== null ? (
+          <span className="hidden items-center gap-1.5 sm:inline-flex">
+            {isToday ? (
+              <span
+                aria-hidden="true"
+                className="text-[0.68rem] font-medium text-primary"
+              >
+                Today
+              </span>
+            ) : null}
+            {dayPercent !== null ? (
+              <span
+                aria-hidden="true"
+                title={`${dayPercent}% of the plan done this day`}
+                className="tnum text-[0.68rem] font-semibold text-muted"
+              >
+                {dayPercent}%
+              </span>
+            ) : null}
           </span>
         ) : null}
       </div>
@@ -559,44 +637,44 @@ export function MonthView({
       ) : null}
 
       <div className="calendar-scroll-blur flex min-h-0 flex-1 flex-col">
-      <div
-        ref={scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-1.5 sm:px-2 sm:pb-2"
-      >
-        <PullRefreshIndicator phase={pull.phase} distance={pull.distance} />
-        <div className="flex min-h-full flex-col gap-[3px] sm:gap-1.5">
-          {weeks.map((week) => (
-            <div
-              key={week[0]}
-              className="grid grid-cols-7 gap-[3px] sm:flex-1 sm:gap-1.5"
-            >
-              {week.map((day) => {
-                const items = getDayItems(
-                  activitiesByDate.get(day) ?? [],
-                  eventsByDate.get(day) ?? [],
-                );
-                const weekdayNumber = new Date(
-                  `${day}T00:00:00Z`,
-                ).getUTCDay();
-                return (
-                  <MonthDayCell
-                    key={day}
-                    day={day}
-                    inMonth={day.slice(0, 7) === anchorMonth}
-                    isWeekend={weekdayNumber === 0 || weekdayNumber === 6}
-                    isToday={day === todayKey}
-                    items={items}
-                    metrics={metricsByDate.get(day) ?? null}
-                    complianceByEvent={complianceByEvent}
-                    unitSystem={unitSystem}
-                    onSelectDay={onSelectDay}
-                  />
-                );
-              })}
-            </div>
-          ))}
+        <div
+          ref={scrollRef}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-1.5 sm:px-2 sm:pb-2"
+        >
+          <PullRefreshIndicator phase={pull.phase} distance={pull.distance} />
+          <div className="flex min-h-full flex-col gap-[3px] sm:gap-1.5">
+            {weeks.map((week) => (
+              <div
+                key={week[0]}
+                className="grid grid-cols-7 gap-[3px] sm:flex-1 sm:gap-1.5"
+              >
+                {week.map((day) => {
+                  const items = getDayItems(
+                    activitiesByDate.get(day) ?? [],
+                    eventsByDate.get(day) ?? [],
+                  );
+                  const weekdayNumber = new Date(
+                    `${day}T00:00:00Z`,
+                  ).getUTCDay();
+                  return (
+                    <MonthDayCell
+                      key={day}
+                      day={day}
+                      inMonth={day.slice(0, 7) === anchorMonth}
+                      isWeekend={weekdayNumber === 0 || weekdayNumber === 6}
+                      isToday={day === todayKey}
+                      items={items}
+                      metrics={metricsByDate.get(day) ?? null}
+                      complianceByEvent={complianceByEvent}
+                      unitSystem={unitSystem}
+                      onSelectDay={onSelectDay}
+                    />
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
       </div>
     </div>
   );

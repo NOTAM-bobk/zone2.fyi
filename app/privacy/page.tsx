@@ -98,9 +98,13 @@ export default function PrivacyPage() {
       <LegalSection title="Data saved to your account">
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            <strong>Settings, progress, Athlete Brain, and automation.</strong>{" "}
-            When backend sync is on, these four sections save to the Supabase
-            table{" "}
+            <strong>Settings, progress, and saved training data.</strong>{" "}
+            When backend sync is on, settings (including custom heart-rate
+            zones), progress, Athlete Brain, automation rules, custom metric
+            formulas, gear lists, saved workouts, custom stream zones, saved
+            activities, dashboard layout, route overrides, the annual plan
+            draft, event-activity links, custom laps, activity layout, and an
+            imported .ics calendar save to the Supabase table{" "}
             <code className="font-mono text-[0.9em]">mytempo_account_data</code>{" "}
             as JSON. The app keeps a working copy in your browser&apos;s local
             storage. Signing out clears the synced local copy from this device
@@ -249,20 +253,22 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Peer comparison.</strong> Joining is optional; onboarding
-            and Settings ask for an age group and gender, and you join only
-            when you turn on peer comparison. When joined, your best times at
-            standard run, ride, and swim distances, your age group, and your
-            gender are stored with your account ID in{" "}
+            and Settings ask for an age group, gender, and optionally your
+            height, and you join only when you turn on peer comparison. When
+            joined, your best times at standard run, ride, and swim distances,
+            your age group, your gender, and your height band (when you enter a
+            height) are stored with your account ID in{" "}
             <code className="font-mono text-[0.9em]">
               mytempo_peer_bests
             </code>
-            . Your age group and gender come from your saved settings. Fitness
-            → Volume shows only group numbers for groups of five or more
-            athletes: the group size and the group median. It does not rank you
-            against the group. Names, activities, account IDs, and individual
-            times of other athletes are never shown or sent to the browser. Turning peer comparison off, clearing your age group or
-            gender, or resetting settings removes your rows; deleting your
-            account removes them too.
+            . Your age group, gender, and height band come from your saved
+            settings. Fitness → Volume shows only group numbers for groups of
+            five or more athletes: the group size and the group median. It does
+            not rank you against the group. Names, activities, account IDs, and
+            individual times of other athletes are never shown or sent to the
+            browser. Turning peer comparison off, clearing your age group,
+            gender, or height, or resetting settings removes your rows;
+            deleting your account removes them too.
           </li>
           <li>
             <strong>Community plans and private training plans.</strong> Your
@@ -323,13 +329,16 @@ export default function PrivacyPage() {
             separate access and refresh tokens and connection time plus the
             chosen Google calendar ID, task list ID, and sync time zone, for
             Fitbit through Google Health the access and refresh tokens,
-            connection time, and Google Health user IDs, and your Todoist API
-            token. It also marks a read-only demo session. It
+            connection time, and Google Health user IDs, for COROS the access
+            and refresh tokens, connection time, client ID, MCP URL, token and
+            revocation endpoints, resource, and granted scope, and your Todoist
+            API token. It also marks a read-only demo session. It
             expires after 30 days or when you sign out.
           </li>
           <li>
-            Connection keys (intervals.icu, Garmin, Fitbit, Strava, Google
-            Tasks and Google Calendar, Garmin MCP, Todoist, and AI settings)
+            Connection keys (intervals.icu, Garmin, Fitbit, COROS, Strava,
+            Google Tasks and Google Calendar, Garmin MCP, Todoist, and AI
+            settings)
             are saved to
             your zone2 account by default, encrypted with AES-256-GCM, in{" "}
             <code className="font-mono text-[0.9em]">
@@ -356,22 +365,26 @@ export default function PrivacyPage() {
             , and{" "}
             <code className="font-mono text-[0.9em]">
               splitline_fitbit_oauth
+            </code>
+            , and{" "}
+            <code className="font-mono text-[0.9em]">
+              splitline_coros_oauth
             </code>{" "}
-            hold pending Garmin MCP, Strava, Google, and Fitbit browser sign-in
-            state for up to 10 minutes. They are scoped to the matching sign-in
+            hold pending Garmin MCP, Strava, Google, Fitbit, and COROS browser
+            sign-in state for up to 10 minutes. They are scoped to the matching sign-in
             routes. Gmail sign-in keeps its pending OAuth state in a
             short-lived Better Auth cookie in the same way.
           </li>
           <li>
-            Display preferences, Progress history, Athlete Brain notes,
+            Display preferences, progress history, Athlete Brain notes,
             automation rules, AI chat history, saved activities, imported
-            .ics calendar dates, custom metrics for activity files, the device
+            .ics calendar dates, custom metrics for activity files, the
             workout library, gear lists, custom stream zones, CSV stream
             edits, activity summary layouts and custom panels, route overrides,
             and imported Strava archive rows are kept in your browser&apos;s
             local storage. Signing out removes the local copy of synced account
-            sections, Progress, Athlete Brain, and automation rules from this
-            device; device-only tool data stays until you clear it.
+            sections from this device; device-only tool data stays until you
+            clear it.
           </li>
           <li>
             If you turn on Offline snapshot in Settings, a read-only copy of
@@ -424,7 +437,11 @@ export default function PrivacyPage() {
           Google tokens to Google to read tasks and calendar events and to
           sync planned training. When Fitbit is connected, it sends your
           Google OAuth token to the Google Health API (health.googleapis.com)
-          to read workouts, heart rate, sleep, steps, and weight. It sends
+          to read workouts, heart rate, sleep, steps, and weight. When COROS is
+          connected, it sends your COROS access token to the COROS MCP server
+          (mcp.coros.com or the regional mcpus, mcpeu, or mcpcn host) to read
+          activities, laps, sleep, HRV, and daily health, and to save or
+          schedule workouts you send from the workout builder. It sends
           your Todoist API token to Todoist to read tasks with due dates. The
           raw keys and tokens stay on the server.
           Account pages and sync routes read and write the Supabase tables
@@ -502,14 +519,27 @@ export default function PrivacyPage() {
           first.
         </p>
         <p>
+          If you connect COROS, sign-in happens on COROS and zone2.fyi never
+          sees your COROS password. zone2.fyi registers itself as a public
+          OAuth client with PKCE and asks for openid, mcp.tools, and
+          offline_access. COROS tokens are stored in your encrypted session
+          cookie and, by default, your account connection store, and refresh
+          automatically; COROS rotates the refresh token on each refresh. COROS
+          data is requested live through the COROS MCP server and is not copied
+          to your zone2 account. Workouts you send to COROS are created in your
+          COROS workout library or scheduled on your COROS calendar. Removing
+          COROS deletes the saved tokens and revokes the refresh token when
+          COROS offers a revocation endpoint.
+        </p>
+        <p>
           If you connect Todoist, zone2.fyi sends your Todoist API token to
           Todoist to read the tasks that have a due date and show them on the
           calendar. Todoist tasks are read-only in zone2.fyi. Your token is
           stored in your encrypted session cookie and, by default, your
           account connection store; removing the connection deletes the
-          stored token. COROS, WHOOP, and Apple Health are shown as coming
-          soon. They are not connected yet, and this page will describe each
-          one before it launches.
+          stored token. WHOOP and Apple Health are shown as coming soon. They
+          are not connected yet, and this page will describe each one before
+          it launches.
         </p>
       </LegalSection>
 

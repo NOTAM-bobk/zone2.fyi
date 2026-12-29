@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { CommunityPlansLibrary } from "@/components/community/community-plans-library";
-import {
-  CommunityShell,
-  type CommunityViewer,
-} from "@/components/community/community-shell";
+import { CommunityFrame } from "@/components/community/community-frame";
+import type { CommunityViewer } from "@/components/community/community-shell";
 import { readSessionFromCookies } from "@/lib/session-server";
 
 export const dynamic = "force-dynamic";
@@ -22,8 +20,8 @@ export default async function CommunityPlansPage() {
     accountName: session?.account?.displayName ?? null,
   };
   return (
-    <CommunityShell viewer={viewer}>
+    <CommunityFrame viewer={viewer}>
       <CommunityPlansLibrary />
-    </CommunityShell>
+    </CommunityFrame>
   );
 }

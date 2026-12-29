@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
       new CommunityPlanStoreError(
         503,
         "community_plans_not_configured",
-        "Community plans need shared storage on this deployment.",
+        "Something's not right. Try again.",
       ),
     );
   }

@@ -198,7 +198,7 @@ describe("runWebSearch", () => {
         env: {},
         fetchImpl: unauthorized as unknown as typeof fetch,
       }),
-    ).rejects.toThrow(/not set up/);
+    ).rejects.toThrow(/isn't available/);
     await expect(
       runWebSearch("x", {
         env,

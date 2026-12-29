@@ -1,4 +1,8 @@
 import {
+  parseActivityStatEdits,
+  type ActivityStatEdits,
+} from "@/lib/activity-stat-edits";
+import {
   DISPLAY_NAME_MAX,
   normalizePublicId,
   PUBLIC_ID_PATTERN,
@@ -40,11 +44,9 @@ export class AccountStoreError extends Error {
   }
 }
 
-const NOT_CONFIGURED_MESSAGE =
-  "Accounts and backend sync need Supabase storage on this deployment. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then run the accounts database migration.";
+const NOT_CONFIGURED_MESSAGE = "Something's not right. Try again.";
 
-const NOT_READY_MESSAGE =
-  "Account storage is not ready. Run the accounts database migration, then try again.";
+const NOT_READY_MESSAGE = "Something's not right. Try again.";
 
 type StoreConfig = { url: string; key: string };
 
@@ -108,7 +110,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new AccountStoreError(
       502,
       "account_store_unreachable",
-      "Account storage could not be reached. Try again.",
+      "Something's not right. Try again.",
     );
   } finally {
     clearTimeout(timer);
@@ -126,7 +128,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
       throw new AccountStoreError(
         503,
         "account_store_not_ready",
-        "Account storage rejected the server key. Check the database settings.",
+        "Something's not right. Try again.",
       );
     }
     if (response.status === 409) {
@@ -139,7 +141,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new AccountStoreError(
       502,
       "account_store_error",
-      "Account storage returned an error. Try again.",
+      "Something's not right. Try again.",
     );
   }
   if (!text) return null as T;
@@ -149,7 +151,7 @@ async function rest<T>(path: string, options: RestOptions = {}): Promise<T> {
     throw new AccountStoreError(
       502,
       "account_store_error",
-      "Account storage returned an unreadable answer. Try again.",
+      "Something's not right. Try again.",
     );
   }
 }
@@ -503,7 +505,18 @@ export type AccountDataSection =
   | "progress"
   | "brain"
   | "automation"
-  | "customMetrics";
+  | "customMetrics"
+  | "gear"
+  | "workoutLibrary"
+  | "streamZones"
+  | "savedActivities"
+  | "dashboard"
+  | "routeOverrides"
+  | "annualPlan"
+  | "eventLinks"
+  | "customLaps"
+  | "activityLayout"
+  | "importedCalendar";
 
 /** Column name for each synced section in mytempo_account_data. */
 const ACCOUNT_DATA_COLUMNS: Record<AccountDataSection, string> = {
@@ -512,7 +525,52 @@ const ACCOUNT_DATA_COLUMNS: Record<AccountDataSection, string> = {
   brain: "brain",
   automation: "automation",
   customMetrics: "custom_metrics",
+  gear: "gear",
+  workoutLibrary: "workout_library",
+  streamZones: "stream_zones",
+  savedActivities: "saved_activities",
+  dashboard: "dashboard",
+  routeOverrides: "route_overrides",
+  annualPlan: "annual_plan",
+  eventLinks: "event_links",
+  customLaps: "custom_laps",
+  activityLayout: "activity_layout",
+  importedCalendar: "imported_calendar",
 };
+
+const DATA_SELECT_COLUMNS = Object.values(ACCOUNT_DATA_COLUMNS).join(",");
+const ACTIVITY_METRICS_SELECT_COLUMNS =
+  "settings,progress,brain,automation,custom_metrics";
+const BASE_SELECT_COLUMNS = "settings,progress,brain,automation";
+const DATA_SELECT_VARIANTS = [
+  `${DATA_SELECT_COLUMNS},section_updated_at,updated_at`,
+  `${DATA_SELECT_COLUMNS},updated_at`,
+  `${ACTIVITY_METRICS_SELECT_COLUMNS},updated_at`,
+  `${BASE_SELECT_COLUMNS},updated_at`,
+];
+
+/** When each section last changed on the server, keyed by section. */
+export type AccountSectionTimes = Partial<
+  Record<AccountDataSection, string>
+>;
+
+/** True when a section has a saved value (null means cleared or unset). */
+function parseSectionTimes(value: unknown): AccountSectionTimes {
+  const times: AccountSectionTimes = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return times;
+  }
+  const record = value as Record<string, unknown>;
+  for (const section of Object.keys(
+    ACCOUNT_DATA_COLUMNS,
+  ) as AccountDataSection[]) {
+    const time = record[section];
+    if (typeof time === "string" && time.length > 0 && time.length <= 64) {
+      times[section] = time;
+    }
+  }
+  return times;
+}
 
 type AccountDataRow = {
   settings?: unknown;
@@ -520,6 +578,18 @@ type AccountDataRow = {
   brain?: unknown;
   automation?: unknown;
   custom_metrics?: unknown;
+  gear?: unknown;
+  workout_library?: unknown;
+  stream_zones?: unknown;
+  saved_activities?: unknown;
+  dashboard?: unknown;
+  route_overrides?: unknown;
+  annual_plan?: unknown;
+  event_links?: unknown;
+  custom_laps?: unknown;
+  activity_layout?: unknown;
+  imported_calendar?: unknown;
+  section_updated_at?: unknown;
   updated_at?: unknown;
 };
 
@@ -529,48 +599,85 @@ export type StoredAccountData = {
   brain: unknown | null;
   automation: unknown | null;
   customMetrics: unknown | null;
+  gear: unknown | null;
+  workoutLibrary: unknown | null;
+  streamZones: unknown | null;
+  savedActivities: unknown | null;
+  dashboard: unknown | null;
+  routeOverrides: unknown | null;
+  annualPlan: unknown | null;
+  eventLinks: unknown | null;
+  customLaps: unknown | null;
+  activityLayout: unknown | null;
+  importedCalendar: unknown | null;
+  sectionUpdatedAt: AccountSectionTimes;
   updatedAt: string | null;
 };
 
 export async function getAccountData(
   accountId: string,
 ): Promise<StoredAccountData | null> {
-  let rows: AccountDataRow[];
-  try {
-    rows = await rest<AccountDataRow[]>("mytempo_account_data", {
-      query: {
-        select: "settings,progress,brain,automation,custom_metrics,updated_at",
-        account_id: `eq.${accountId}`,
-        limit: "1",
-      },
-    });
-  } catch (error) {
-    // Deployments that have not run the activity metrics migration yet keep
-    // loading the original four sections instead of failing the whole sync.
-    if (
-      !(error instanceof AccountStoreError) ||
-      error.code !== "account_store_not_ready"
-    ) {
-      throw error;
+  let rows: AccountDataRow[] | null = null;
+  let lastError: unknown = null;
+  for (const select of DATA_SELECT_VARIANTS) {
+    try {
+      rows = await rest<AccountDataRow[]>("mytempo_account_data", {
+        query: {
+          select,
+          account_id: `eq.${accountId}`,
+          limit: "1",
+        },
+      });
+      lastError = null;
+      break;
+    } catch (error) {
+      // Deployments that have not run the newer migrations yet keep loading
+      // the sections whose columns exist instead of failing the whole sync.
+      if (
+        !(error instanceof AccountStoreError) ||
+        error.code !== "account_store_not_ready"
+      ) {
+        throw error;
+      }
+      lastError = error;
     }
-    rows = await rest<AccountDataRow[]>("mytempo_account_data", {
-      query: {
-        select: "settings,progress,brain,automation,updated_at",
-        account_id: `eq.${accountId}`,
-        limit: "1",
-      },
-    });
   }
+  if (rows === null) throw lastError;
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row) return null;
-  return {
+  const updatedAt = typeof row.updated_at === "string" ? row.updated_at : null;
+  const values: Record<AccountDataSection, unknown | null> = {
     settings: row.settings ?? null,
     progress: row.progress ?? null,
     brain: row.brain ?? null,
     automation: row.automation ?? null,
     customMetrics: row.custom_metrics ?? null,
-    updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
+    gear: row.gear ?? null,
+    workoutLibrary: row.workout_library ?? null,
+    streamZones: row.stream_zones ?? null,
+    savedActivities: row.saved_activities ?? null,
+    dashboard: row.dashboard ?? null,
+    routeOverrides: row.route_overrides ?? null,
+    annualPlan: row.annual_plan ?? null,
+    eventLinks: row.event_links ?? null,
+    customLaps: row.custom_laps ?? null,
+    activityLayout: row.activity_layout ?? null,
+    importedCalendar: row.imported_calendar ?? null,
   };
+  const storedTimes = parseSectionTimes(row.section_updated_at);
+  const sectionUpdatedAt: AccountSectionTimes = {};
+  for (const section of Object.keys(
+    ACCOUNT_DATA_COLUMNS,
+  ) as AccountDataSection[]) {
+    const time = storedTimes[section];
+    if (time) {
+      sectionUpdatedAt[section] = time;
+    } else if (values[section] !== null && updatedAt) {
+      // Rows saved before per-section times existed use the row time.
+      sectionUpdatedAt[section] = updatedAt;
+    }
+  }
+  return { ...values, sectionUpdatedAt, updatedAt };
 }
 
 /**
@@ -579,34 +686,74 @@ export async function getAccountData(
  */
 export async function ensureAccountData(
   accountId: string,
-  data: {
-    settings: unknown;
-    progress: unknown;
-    brain: unknown;
-    automation: unknown;
-    customMetrics: unknown;
-  },
+  data: Record<AccountDataSection, unknown>,
 ): Promise<void> {
+  const body: Record<string, unknown> = { account_id: accountId };
+  for (const section of Object.keys(ACCOUNT_DATA_COLUMNS) as AccountDataSection[]) {
+    body[ACCOUNT_DATA_COLUMNS[section]] = data[section] ?? null;
+  }
   await rest<null>("mytempo_account_data", {
     method: "POST",
     query: { on_conflict: "account_id" },
     prefer: "resolution=ignore-duplicates,return=minimal",
-    body: {
-      account_id: accountId,
-      settings: data.settings,
-      progress: data.progress,
-      brain: data.brain,
-      automation: data.automation,
-      custom_metrics: data.customMetrics,
-    },
+    body,
   });
 }
 
+export type SaveAccountSectionResult =
+  | { ok: true; updatedAt: string }
+  | { ok: false; conflict: true; updatedAt: string | null };
+
+/**
+ * Save one section and stamp its own change time. When the caller sends
+ * `baseUpdatedAt` (the server time its edit was based on), a newer server
+ * time for that section returns a conflict so the browser can merge instead
+ * of overwriting another device's later change. Databases without the
+ * section_updated_at migration keep saving without the check.
+ */
 export async function saveAccountDataSection(
   accountId: string,
   section: AccountDataSection,
   value: unknown,
-): Promise<void> {
+  options: { baseUpdatedAt?: string | null } = {},
+): Promise<SaveAccountSectionResult> {
+  const column = ACCOUNT_DATA_COLUMNS[section];
+  const now = new Date().toISOString();
+  let sectionTimes: AccountSectionTimes | null = null;
+  try {
+    const rows = await rest<Record<string, unknown>[]>("mytempo_account_data", {
+      query: {
+        select: `section_updated_at,${column},updated_at`,
+        account_id: `eq.${accountId}`,
+        limit: "1",
+      },
+    });
+    const row = Array.isArray(rows) ? rows[0] : null;
+    sectionTimes = row ? parseSectionTimes(row.section_updated_at) : {};
+    const rowUpdatedAt =
+      typeof row?.updated_at === "string" ? row.updated_at : null;
+    const currentValue = row ? (row[column] ?? null) : null;
+    const storedTime = sectionTimes[section] ?? null;
+    const currentTime =
+      storedTime ??
+      (currentValue !== null && rowUpdatedAt ? rowUpdatedAt : null);
+    if (options.baseUpdatedAt !== undefined) {
+      const base = options.baseUpdatedAt ?? null;
+      if (base !== currentTime) {
+        return { ok: false, conflict: true, updatedAt: currentTime };
+      }
+    }
+    sectionTimes[section] = now;
+  } catch (error) {
+    if (
+      !(error instanceof AccountStoreError) ||
+      error.code !== "account_store_not_ready"
+    ) {
+      throw error;
+    }
+    sectionTimes = null;
+  }
+
   // No row comes back: the saved section is already in the browser, so the
   // response only needs a status.
   await rest<null>("mytempo_account_data", {
@@ -615,10 +762,12 @@ export async function saveAccountDataSection(
     prefer: "resolution=merge-duplicates,return=minimal",
     body: {
       account_id: accountId,
-      [ACCOUNT_DATA_COLUMNS[section]]: value,
-      updated_at: new Date().toISOString(),
+      [column]: value,
+      ...(sectionTimes !== null ? { section_updated_at: sectionTimes } : {}),
+      updated_at: now,
     },
   });
+  return { ok: true, updatedAt: now };
 }
 
 /**
@@ -935,6 +1084,72 @@ export async function getActivityMeta(
     carbsUsedGrams,
     carbsIngestedGrams,
   };
+}
+
+/**
+ * Save hand-edited stats for one activity, replacing earlier edits. An empty
+ * object clears them so the provider values show again.
+ */
+export async function saveActivityStatEdits(input: {
+  accountId: string;
+  activityId: string;
+  edits: ActivityStatEdits;
+}): Promise<void> {
+  const edits = parseActivityStatEdits(input.edits);
+  await rest<null>("mytempo_activity_notes", {
+    method: "POST",
+    query: { on_conflict: "account_id,activity_id" },
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: {
+      account_id: input.accountId,
+      activity_id: input.activityId,
+      stat_edits: edits,
+      updated_at: new Date().toISOString(),
+    },
+  });
+}
+
+/** Hand-edited stats for one activity, or null when there are none. */
+export async function getActivityStatEdits(
+  accountId: string,
+  activityId: string,
+): Promise<ActivityStatEdits | null> {
+  const rows = await rest<{ stat_edits?: unknown }[]>("mytempo_activity_notes", {
+    query: {
+      select: "stat_edits",
+      account_id: `eq.${accountId}`,
+      activity_id: `eq.${activityId}`,
+      limit: "1",
+    },
+  });
+  return parseActivityStatEdits(Array.isArray(rows) ? rows[0]?.stat_edits : null);
+}
+
+/**
+ * Every activity with hand-edited stats on this account, keyed by activity id.
+ * Few activities have edits, so one small read covers a whole list.
+ */
+export async function listActivityStatEdits(
+  accountId: string,
+): Promise<Map<string, ActivityStatEdits>> {
+  const rows = await rest<{ activity_id?: unknown; stat_edits?: unknown }[]>(
+    "mytempo_activity_notes",
+    {
+      query: {
+        select: "activity_id,stat_edits",
+        account_id: `eq.${accountId}`,
+        stat_edits: "not.is.null",
+        limit: "1000",
+      },
+    },
+  );
+  const out = new Map<string, ActivityStatEdits>();
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const id = asString(row.activity_id, 80);
+    const edits = parseActivityStatEdits(row.stat_edits);
+    if (id && edits) out.set(id, edits);
+  }
+  return out;
 }
 
 /* -------------------------------------------------------------------------- */

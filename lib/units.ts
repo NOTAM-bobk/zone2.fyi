@@ -217,6 +217,48 @@ export function formatSpeed(
   return `${kmh.toFixed(1)} km/h`;
 }
 
+/** Centimetres into whole feet and inches, or null when unusable. */
+export function centimetersToFeetInches(
+  centimeters: number | null | undefined,
+): { feet: number; inches: number } | null {
+  const value = usableNumber(centimeters);
+  if (value === null || value <= 0) return null;
+  const totalInches = Math.round(value / 2.54);
+  const feet = Math.floor(totalInches / 12);
+  return { feet, inches: totalInches - feet * 12 };
+}
+
+/** Feet and inches into centimetres, or null when out of range. */
+export function feetInchesToCentimeters(
+  feet: number,
+  inches: number,
+): number | null {
+  if (
+    !Number.isFinite(feet) ||
+    !Number.isFinite(inches) ||
+    feet < 0 ||
+    inches < 0 ||
+    inches >= 12
+  ) {
+    return null;
+  }
+  return (feet * 12 + inches) * 2.54;
+}
+
+/** Height in the athlete's units: "178 cm" or "5'10\"". */
+export function formatHeight(
+  centimeters: number | null | undefined,
+  system: UnitSystem,
+): string {
+  const value = usableNumber(centimeters);
+  if (value === null || value <= 0) return "—";
+  if (system === "imperial") {
+    const parts = centimetersToFeetInches(value);
+    return parts ? `${parts.feet}'${parts.inches}"` : "—";
+  }
+  return `${trimOneDecimal(value)} cm`;
+}
+
 export function formatWeight(
   kilograms: number | null | undefined,
   system: UnitSystem,

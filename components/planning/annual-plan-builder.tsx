@@ -33,6 +33,7 @@ import {
   ANNUAL_EVENT_LIMIT,
   ANNUAL_EVENT_SPORTS,
   ANNUAL_MOVE_LIMIT,
+  ANNUAL_PLAN_CHANGE_EVENT,
   ANNUAL_PLAN_STORAGE_KEY,
   ANNUAL_WEEK_ORDER,
   EVENT_PRIORITIES,
@@ -584,7 +585,8 @@ function AnnualPlanLoading() {
 /**
  * Annual training plan builder: goal events with priorities, generated weekly
  * targets (time, distance, load), multi-sport sessions, and a drag-and-drop
- * week board. The draft and moves stay on this device.
+ * week board. The draft and moves save to the browser and the signed-in
+ * account.
  */
 export function AnnualPlanBuilder({
   canAddToCalendar,
@@ -619,18 +621,53 @@ function AnnualPlanBuilderInner({
   );
   const [formError, setFormError] = useState<string | null>(null);
   const { form, generatedInput, plan, moves } = workspace;
+  const lastPlanRawRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!generatedInput) return;
+    const raw = serializeAnnualPlanDraft({ input: generatedInput, moves });
+    lastPlanRawRef.current = raw;
     try {
-      window.localStorage.setItem(
-        ANNUAL_PLAN_STORAGE_KEY,
-        serializeAnnualPlanDraft({ input: generatedInput, moves }),
-      );
+      window.localStorage.setItem(ANNUAL_PLAN_STORAGE_KEY, raw);
     } catch {
       // Storage is unavailable (private mode or full). The plan still works.
     }
+    window.dispatchEvent(new Event(ANNUAL_PLAN_CHANGE_EVENT));
   }, [generatedInput, moves]);
+
+  // Pick up a draft synced from the account on another device.
+  useEffect(() => {
+    const applyStored = () => {
+      let raw: string | null = null;
+      try {
+        raw = window.localStorage.getItem(ANNUAL_PLAN_STORAGE_KEY);
+      } catch {
+        return;
+      }
+      if (raw === null || raw === lastPlanRawRef.current) return;
+      lastPlanRawRef.current = raw;
+      const stored = parseAnnualPlanDraft(raw);
+      if (!stored) return;
+      const built = buildAnnualPlan(stored.input);
+      if (!built.ok) return;
+      setWorkspace({
+        form: formFromInput(stored.input, unitSystem),
+        generatedInput: stored.input,
+        plan: built.plan,
+        moves: stored.moves,
+      });
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== ANNUAL_PLAN_STORAGE_KEY) return;
+      applyStored();
+    };
+    window.addEventListener(ANNUAL_PLAN_CHANGE_EVENT, applyStored);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(ANNUAL_PLAN_CHANGE_EVENT, applyStored);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [unitSystem]);
 
   const movedPlan = useMemo(
     () => (plan ? applyAnnualPlanMoves(plan, moves) : null),
@@ -1102,7 +1139,7 @@ function AnnualPlanBuilderInner({
               <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-muted">
                 Drag a session to another day, or use Move on a card. Dropping
                 on a planned day swaps the sessions. Weekly targets follow the
-                moves. The draft and moves are saved on this device.
+                moves. The draft and moves save to your account.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">

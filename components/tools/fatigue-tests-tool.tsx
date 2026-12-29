@@ -15,7 +15,7 @@ export function FatigueTestsTool({ filesOnly = false }: { filesOnly?: boolean })
       <EmptyStage
         label="Not connected yet"
         title="Connect a wearable to run fatigue tests"
-        body="Fatigue tests compare steady efforts over time from your activity history. Connect intervals.icu, Garmin Connect, or Fitbit in Settings to fill this tool."
+        body="Fatigue tests compare steady efforts over time from your activity history. Connect intervals.icu, Garmin Connect, Fitbit, or COROS in Settings to fill this tool."
       >
         <Link href="/settings#connections-heading" className={buttonClassName()}>
           Open Settings

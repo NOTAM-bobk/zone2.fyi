@@ -104,10 +104,10 @@ function toRows(data: PutBody): PeerBestRow[] {
  * Save the signed-in athlete's best times, replacing the previous set. This
  * is how an athlete joins peer comparison or refreshes their times.
  *
- * The age group and gender come from the athlete's saved Settings, never from
- * the request body, and their opt-in must be on. Times must fit the standard
- * distance and keep the seasons in order. Activity names, dates, and streams
- * are never sent.
+ * The age group, gender, and height band come from the athlete's saved
+ * Settings, never from the request body, and their opt-in must be on. Times
+ * must fit the standard distance and keep the seasons in order. Activity
+ * names, dates, and streams are never sent.
  */
 export async function PUT(request: NextRequest) {
   if (!isSameOriginRequest(request)) {
@@ -163,6 +163,7 @@ export async function PUT(request: NextRequest) {
       accountId: session.account.id,
       ageBand: group.ageBand,
       gender: group.gender,
+      heightBand: group.heightBand,
       bests: rows,
     });
     return noStoreJson({ ok: true, saved });

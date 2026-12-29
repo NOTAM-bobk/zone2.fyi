@@ -6,6 +6,7 @@ import {
 } from "@/lib/account/route-helpers";
 import { getActivityMeta, saveActivityMeta } from "@/lib/account/supabase";
 import { isValidActivityId } from "@/lib/activity-id";
+import { hasCorosAccount } from "@/lib/coros/session";
 import { hasFitbitAccount } from "@/lib/fitbit/session";
 import { jsonError } from "@/lib/http";
 import { intervalsWrite } from "@/lib/intervals/server";
@@ -109,13 +110,16 @@ export async function POST(request: NextRequest) {
   }
 
   const account = session.account;
-  const hasAccountProvider = Boolean(session.garminApiKey) || hasFitbitAccount(session);
+  const hasAccountProvider =
+    Boolean(session.garminApiKey) ||
+    hasFitbitAccount(session) ||
+    hasCorosAccount(session);
   if (account && hasAccountProvider) {
     if (patch.name === undefined) {
       return jsonError(
         400,
         "validation_error",
-        "Garmin and Fitbit activities cannot get a commute flag. Rename them instead.",
+        "Garmin, Fitbit, and COROS activities cannot get a commute flag. Rename them instead.",
       );
     }
     for (const activityId of activityIds) {
@@ -141,6 +145,6 @@ export async function POST(request: NextRequest) {
   return jsonError(
     409,
     "provider_not_connected",
-    "Connect intervals.icu, Garmin, or Fitbit to rename activities or flag commutes.",
+    "Connect intervals.icu, Garmin, Fitbit, or COROS to rename activities or flag commutes.",
   );
 }

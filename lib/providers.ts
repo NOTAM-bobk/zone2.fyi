@@ -5,6 +5,7 @@ export type ProviderId =
   | "intervals"
   | "garmin"
   | "fitbit"
+  | "coros"
   | "strava"
   | "garminMcp"
   | "todoist"
@@ -32,6 +33,13 @@ type SessionProviders = {
   fitbitAccessToken?: string;
   fitbitRefreshToken?: string;
   fitbitConnectedAt?: number;
+  corosAccessToken?: string;
+  corosRefreshToken?: string;
+  corosExpiresAt?: number;
+  corosConnectedAt?: number;
+  corosClientId?: string;
+  corosMcpUrl?: string;
+  corosTokenEndpoint?: string;
   aiApiKey?: string;
   demo?: boolean;
 };
@@ -49,6 +57,17 @@ export function providersFromSession(
         session?.fitbitAccessToken &&
           session?.fitbitRefreshToken &&
           session?.fitbitConnectedAt,
+      ),
+    coros:
+      !demo &&
+      Boolean(
+        session?.corosAccessToken &&
+          session?.corosRefreshToken &&
+          session?.corosExpiresAt &&
+          session?.corosConnectedAt &&
+          session?.corosClientId &&
+          session?.corosMcpUrl &&
+          session?.corosTokenEndpoint,
       ),
     strava:
       !demo &&
@@ -86,6 +105,7 @@ export function sessionHomePath(
   if (providers.intervals) return "/calendar";
   if (providers.garmin) return "/fitness";
   if (providers.fitbit) return "/fitness";
+  if (providers.coros) return "/fitness";
   if (providers.strava) return "/automation";
   // An account with no wearable yet lands on its calendar, where planned
   // sessions from coaches can show and Settings opens as a popup.

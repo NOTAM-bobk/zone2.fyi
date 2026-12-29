@@ -255,7 +255,7 @@ export function AppShell({
       ? "/calendar"
       : providers.garmin
         ? "/fitness"
-        : providers.fitbit
+        : providers.fitbit || providers.coros
           ? "/fitness"
           : providers.strava
             ? "/automation"
@@ -408,7 +408,12 @@ export function AppShell({
       <TopProgressBar />
       <SettingsLauncher />
       <NotificationWatcher
-        enabled={providers.intervals || providers.garmin || providers.fitbit}
+        enabled={
+          providers.intervals ||
+          providers.garmin ||
+          providers.fitbit ||
+          providers.coros
+        }
       />
       {providers.intervals && !demo ? (
         <PlannedAutomationWatcher

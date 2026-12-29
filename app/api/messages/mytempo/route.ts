@@ -49,8 +49,7 @@ import type { SessionPayload } from "@/lib/session";
 import { toPublicAthlete } from "@/lib/intervals/sanitize";
 import { intervalsGet } from "@/lib/intervals/server";
 
-const NOT_CONFIGURED_MESSAGE =
-  "Zone2 Group needs shared chat storage. Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to this deployment, then run the chat database migration.";
+const NOT_CONFIGURED_MESSAGE = "Something's not right. Try again.";
 
 /**
  * Resolve the signed-in member's Zone2 identity and display name. The signed

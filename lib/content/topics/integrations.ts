@@ -285,7 +285,7 @@ export const INTEGRATION_PAGES: readonly TopicPage[] = [
       {
         question: "Can I use zone2.fyi with a COROS or Wahoo device?",
         answer:
-          "Yes, by uploading FIT files or by syncing the device to intervals.icu. A direct COROS connection is on the way.",
+          "Yes. Connect COROS directly in Settings to pull activities, sleep, and daily health and to send structured workouts to your COROS calendar and watch, upload a FIT file, or sync the device to intervals.icu.",
       },
       {
         question: "Do I need intervals.icu or Garmin to use zone2.fyi?",

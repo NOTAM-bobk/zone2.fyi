@@ -82,7 +82,7 @@ export async function runGoogleBackgroundSync(options: {
     throw new GoogleSyncStoreError(
       503,
       "google_sync_not_configured",
-      "Google sync history storage is not configured on this deployment.",
+      "Something's not right. Try again.",
     );
   }
   const nowMs = options.nowMs ?? Date.now();

@@ -459,7 +459,7 @@ export function DashboardView({
             </h1>
             <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
               Build your own view of training load, zones, profiles, recovery,
-              and races. Charts save on this device.
+              and races. Charts save to your account.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

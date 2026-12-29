@@ -17,9 +17,6 @@ import {
 import type { ProviderStatus } from "@/lib/providers";
 import type { WorkoutLibraryEntry } from "@/lib/workout-library";
 
-const COACHING_MIGRATION =
-  "supabase/migrations/20261224000000_zone2_coaching.sql";
-
 type CoachLibraryMode = "workout" | "library";
 
 const MODES: readonly {
@@ -191,32 +188,11 @@ export function CoachWorkoutLibrary({
           <div className="rounded-2xl border border-dashed border-outline bg-surface-muted/40 p-5 sm:p-6">
           <MascotBadge pose="plan" size={52} />
           <h2 className="display-title mt-3 text-xl text-on-surface">
-            Workout library storage is not set up yet
+            Workout library isn&apos;t available right now
           </h2>
           <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
-            Saved coach workouts need the same server storage as athletes and
-            planned activities. Add it once, then build and save workouts here.
+            Something&apos;s not right. Try again in a moment.
           </p>
-          <ol className="mt-4 space-y-2 text-sm text-on-surface">
-            <li className="rounded-2xl surface-3d px-3.5 py-2.5">
-              1. Run{" "}
-              <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem]">
-                {COACHING_MIGRATION}
-              </code>{" "}
-              in the Supabase SQL editor.
-            </li>
-            <li className="rounded-2xl surface-3d px-3.5 py-2.5">
-              2. Set{" "}
-              <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem]">
-                SUPABASE_URL
-              </code>{" "}
-              and{" "}
-              <code className="rounded bg-surface-container px-1.5 py-0.5 font-mono text-[0.72rem]">
-                SUPABASE_SERVICE_ROLE_KEY
-              </code>{" "}
-              for this deployment, then reload this page.
-            </li>
-          </ol>
           </div>
         </>
       ) : (

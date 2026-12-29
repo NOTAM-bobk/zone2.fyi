@@ -40,6 +40,9 @@ describe("preferences", () => {
       calendarShowGoogleCalendar: true,
       googleCalendarOverlayIds: null,
       calendarInverted: false,
+      calendarLargeDayCards: false,
+      calendarLargeActivityCards: false,
+      calendarShowCompliancePercent: false,
       offlineSnapshot: false,
       betaFeatures: false,
       progressEnabled: false,
@@ -76,6 +79,9 @@ describe("preferences", () => {
       calendarShowTodoist: true,
       googleCalendarOverlayIds: ["team@example.com", "team@example.com"],
       calendarInverted: true,
+      calendarLargeDayCards: false,
+      calendarLargeActivityCards: false,
+      calendarShowCompliancePercent: false,
       offlineSnapshot: true,
       betaFeatures: true,
       progressEnabled: false,
@@ -111,6 +117,9 @@ describe("preferences", () => {
       calendarShowGoogleCalendar: true,
       googleCalendarOverlayIds: ["team@example.com"],
       calendarInverted: true,
+      calendarLargeDayCards: false,
+      calendarLargeActivityCards: false,
+      calendarShowCompliancePercent: false,
       offlineSnapshot: true,
       betaFeatures: true,
       progressEnabled: false,
@@ -157,6 +166,9 @@ describe("preferences", () => {
       calendarShowGoogleCalendar: true,
       googleCalendarOverlayIds: null,
       calendarInverted: false,
+      calendarLargeDayCards: false,
+      calendarLargeActivityCards: false,
+      calendarShowCompliancePercent: false,
       offlineSnapshot: false,
       betaFeatures: false,
       progressEnabled: false,
@@ -277,7 +289,7 @@ describe("preferences", () => {
         {
           intervals: false,
           garmin: false,
-          fitbit: false,
+          fitbit: false, coros: false,
           strava: false,
           garminMcp: false,
 
@@ -320,7 +332,7 @@ describe("preferences", () => {
     const providers = {
       intervals: false,
       garmin: false,
-      fitbit: false,
+      fitbit: false, coros: false,
       strava: false,
       garminMcp: false,
 
@@ -345,7 +357,7 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "fitness",
-        { intervals: false, garmin: true, fitbit: false, strava: false, garminMcp: false,
+        { intervals: false, garmin: true, fitbit: false, coros: false, strava: false, garminMcp: false,
  todoist: false, googleTasks: false, googleCalendar: false, ai: false },
         preferences,
       ),
@@ -359,7 +371,7 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "progress",
-        { intervals: true, garmin: false, fitbit: false, strava: false, garminMcp: false,
+        { intervals: true, garmin: false, fitbit: false, coros: false, strava: false, garminMcp: false,
  todoist: false, googleTasks: false, googleCalendar: false, ai: false },
         { progressEnabled: false },
       ),
@@ -367,7 +379,7 @@ describe("preferences", () => {
     expect(
       getNavUnavailableReason(
         "progress",
-        { intervals: true, garmin: false, fitbit: false, strava: false, garminMcp: false,
+        { intervals: true, garmin: false, fitbit: false, coros: false, strava: false, garminMcp: false,
  todoist: false, googleTasks: false, googleCalendar: false, ai: false },
         { progressEnabled: true },
       ),
