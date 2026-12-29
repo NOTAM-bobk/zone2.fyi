@@ -7,6 +7,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { FooterBadges } from "@/components/shared/footer-badges";
 import { Mascot } from "@/components/ui/mascot";
 import { SportTile } from "@/components/ui/sport-mark";
 import type { PublicSharedActivity } from "@/lib/activity-visibility";
@@ -274,13 +275,14 @@ export function SharedActivityView({
         </article>
       </div>
 
-      <footer className="text-center text-xs text-muted">
+      <footer className="flex flex-col items-center gap-3 text-center text-xs text-muted">
         <Link
           href="/"
           className="underline decoration-outline-strong underline-offset-4 transition-colors hover:text-on-surface"
         >
           Training dashboard on zone2.fyi
         </Link>
+        <FooterBadges />
       </footer>
     </main>
   );

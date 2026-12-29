@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DemoButton } from "./demo-button";
 import { LandingEffects } from "./landing-effects";
 import { RotatingBrand } from "./rotating-brand";
+import { FooterBadges } from "@/components/shared/footer-badges";
 import "./landing-zone2.css";
 
 const NAV_LINKS = [
@@ -801,6 +802,8 @@ export function LandingPage() {
               </div>
             </nav>
           </div>
+
+          <FooterBadges />
 
           <div className="footer-bottom">
             <p>&copy; 2026 zone2.fyi · train@zone2.fyi</p>

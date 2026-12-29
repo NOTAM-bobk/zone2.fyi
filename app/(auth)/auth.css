@@ -409,6 +409,10 @@
   text-align: center;
 }
 
+.auth-footer .footer-badges {
+  margin-top: 8px;
+}
+
 .auth-footer-links {
   display: flex;
   flex-wrap: wrap;

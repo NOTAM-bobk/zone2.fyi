@@ -21,6 +21,7 @@ import {
 import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/account/rules";
 import { authClient } from "@/lib/auth-client";
 import { AuthField } from "@/components/auth/auth-field";
+import { FooterBadges } from "@/components/shared/footer-badges";
 
 export type AuthMode = "login" | "signup";
 
@@ -480,6 +481,7 @@ export function AuthScreen({
           </li>
         </ul>
         <p>© 2026 zone2.fyi</p>
+        <FooterBadges />
       </footer>
     </div>
   );

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Users } from "lucide-react";
+import { FooterBadges } from "@/components/shared/footer-badges";
 import { Mascot } from "@/components/ui/mascot";
 
 export type CommunityViewer = {
@@ -72,14 +73,17 @@ export function CommunityShell({
 
       <div className="flex-1 py-6 sm:py-8">{children}</div>
 
-      <footer className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-        <Link
-          href="/"
-          className="underline decoration-outline-strong underline-offset-4 transition-colors hover:text-on-surface"
-        >
-          Training dashboard on zone2.fyi
-        </Link>
-        <span>Shared by athletes. Only published plan details are shown.</span>
+      <footer className="flex flex-col items-center gap-3 text-xs text-muted">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="underline decoration-outline-strong underline-offset-4 transition-colors hover:text-on-surface"
+          >
+            Training dashboard on zone2.fyi
+          </Link>
+          <span>Shared by athletes. Only published plan details are shown.</span>
+        </div>
+        <FooterBadges />
       </footer>
     </main>
   );

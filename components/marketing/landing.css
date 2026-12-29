@@ -2101,6 +2101,10 @@ a.lp-key-link:hover .lp-key-link-label {
   text-decoration-color: var(--lp-hairline-strong);
 }
 
+.lp-footer > .lp-container > .footer-badges {
+  margin: 0 0 24px;
+}
+
 .lp-footer-bottom {
   display: flex;
   flex-wrap: wrap;

@@ -1104,6 +1104,14 @@
   color: var(--on-primary);
 }
 
+.lp .footer .footer-badges {
+  margin-top: 32px;
+}
+
+.lp .footer .footer-badges + .footer-bottom {
+  margin-top: 28px;
+}
+
 .lp .footer-bottom {
   display: flex;
   flex-wrap: wrap;

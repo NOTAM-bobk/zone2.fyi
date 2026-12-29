@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { OwnerDetails } from "@/components/marketing/owner-details";
+import { FooterBadges } from "@/components/shared/footer-badges";
 
 const FOOTER_COLUMNS = [
   {
@@ -107,6 +108,8 @@ export function ContentFooter() {
             ))}
           </nav>
         </div>
+
+        <FooterBadges />
 
         <div className="lp-footer-bottom">
           <p>© 2026 zone2.fyi</p>
