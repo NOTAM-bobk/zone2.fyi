@@ -27,6 +27,7 @@ import {
 import { safeAuthNextPath } from "@/lib/auth/next-path";
 import { requestOrigin } from "@/lib/public-api/http";
 import {
+  consumeOAuthCode,
   rotateOAuthToken,
   type StoredOAuthClient,
 } from "@/lib/public-api/store";
@@ -301,18 +302,26 @@ describe("public API redirect origin", () => {
   });
 });
 
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
 describe("OAuth token rotation storage", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
 
-  it("saves narrowed scopes together with rotated token hashes", async () => {
+  it("rotates a token only while the old refresh hash still matches", async () => {
     vi.stubEnv("SUPABASE_URL", "http://db.example.test");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key");
     const calls: {
       url: string;
       method: string;
+      prefer: string | null;
       body: Record<string, unknown> | null;
     }[] = [];
     vi.stubGlobal(
@@ -321,16 +330,17 @@ describe("OAuth token rotation storage", () => {
         calls.push({
           url: String(input),
           method: init?.method ?? "GET",
+          prefer: new Headers(init?.headers).get("prefer"),
           body:
             typeof init?.body === "string"
               ? (JSON.parse(init.body) as Record<string, unknown>)
               : null,
         });
-        return new Response(null, { status: 204 });
+        return jsonResponse([{ id: "token-id" }]);
       }),
     );
 
-    await rotateOAuthToken("token-id", {
+    const rotated = await rotateOAuthToken("token-id", "old-refresh-hash", {
       scopes: ["profile:read"],
       accessTokenHash: "a".repeat(64),
       refreshTokenHash: "b".repeat(64),
@@ -338,15 +348,65 @@ describe("OAuth token rotation storage", () => {
       refreshExpiresAt: "2027-01-26T12:00:00.000Z",
     });
 
+    expect(rotated).toBe(true);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.method).toBe("PATCH");
     expect(calls[0]?.url).toContain("/rest/v1/mytempo_oauth_tokens");
     expect(calls[0]?.url).toContain("id=eq.token-id");
+    expect(calls[0]?.url).toContain("refresh_token_hash=eq.old-refresh-hash");
     expect(calls[0]?.url).toContain("revoked_at=is.null");
+    expect(calls[0]?.prefer).toContain("return=representation");
     expect(calls[0]?.body).toMatchObject({
       scopes: "profile:read",
       access_token_hash: "a".repeat(64),
       refresh_token_hash: "b".repeat(64),
     });
+  });
+
+  it("reports a lost refresh race when no row changes", async () => {
+    vi.stubEnv("SUPABASE_URL", "http://db.example.test");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse([])),
+    );
+
+    const rotated = await rotateOAuthToken("token-id", "old-refresh-hash", {
+      scopes: ["profile:read"],
+      accessTokenHash: "a".repeat(64),
+      refreshTokenHash: "b".repeat(64),
+      accessExpiresAt: "2026-12-27T13:00:00.000Z",
+      refreshExpiresAt: "2027-01-26T12:00:00.000Z",
+    });
+    expect(rotated).toBe(false);
+  });
+
+  it("consumes an OAuth code atomically while it is unused", async () => {
+    vi.stubEnv("SUPABASE_URL", "http://db.example.test");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-test-key");
+    const calls: { url: string; method: string; prefer: string | null }[] = [];
+    let consumed = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push({
+          url: String(input),
+          method: init?.method ?? "GET",
+          prefer: new Headers(init?.headers).get("prefer"),
+        });
+        if (consumed) return jsonResponse([]);
+        consumed = true;
+        return jsonResponse([{ id: "code-id" }]);
+      }),
+    );
+
+    expect(await consumeOAuthCode("code-id")).toBe(true);
+    expect(await consumeOAuthCode("code-id")).toBe(false);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.method).toBe("PATCH");
+    expect(calls[0]?.url).toContain("/rest/v1/mytempo_oauth_codes");
+    expect(calls[0]?.url).toContain("id=eq.code-id");
+    expect(calls[0]?.url).toContain("used_at=is.null");
+    expect(calls[0]?.prefer).toContain("return=representation");
   });
 });

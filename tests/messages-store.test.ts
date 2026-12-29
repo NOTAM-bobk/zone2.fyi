@@ -379,11 +379,24 @@ describe("Mytempo chat store", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("adds a member with an upsert after checking the actor is a member", async () => {
+  it("adds a member with an upsert after checking the actor is the group creator", async () => {
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input));
-        if ((init?.method ?? "GET") === "GET") return json([{ athlete_id: ME }]);
+        const table = url.pathname.split("/").pop();
+        if ((init?.method ?? "GET") === "GET") {
+          expect(table).toBe("mytempo_chat_groups");
+          expect(url.searchParams.get("id")).toBe(`eq.${GROUP_ID}`);
+          return json([
+            {
+              id: GROUP_ID,
+              name: "Weekend crew",
+              created_by: ME,
+              created_at: "2026-12-18T10:00:00Z",
+            },
+          ]);
+        }
+        expect(table).toBe("mytempo_chat_members");
         expect(url.searchParams.get("on_conflict")).toBe("group_id,athlete_id");
         expect(new Headers(init?.headers).get("prefer")).toContain(
           "resolution=merge-duplicates",
@@ -406,6 +419,49 @@ describe("Mytempo chat store", () => {
     });
     expect(member).toEqual({ id: "i40021", name: "Maya Chen" });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects adding members as a non-creator and to the Community group", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/mytempo_chat_groups")) {
+        return json([
+          {
+            id: GROUP_ID,
+            name: "Weekend crew",
+            created_by: "i40021",
+            created_at: "2026-12-18T10:00:00Z",
+          },
+        ]);
+      }
+      throw new Error(`Unexpected request: ${String(input)}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      addMyTempoMember({
+        groupId: GROUP_ID,
+        actorId: ME,
+        member: { id: "i40021", name: "Maya Chen" },
+      }),
+    ).rejects.toMatchObject({
+      name: "MytempoForbiddenError",
+      message: "Only the group creator can change this group.",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    fetchMock.mockClear();
+    await expect(
+      addMyTempoMember({
+        groupId: COMMUNITY_GROUP_ID,
+        actorId: ME,
+        member: { id: "i40021", name: "Maya Chen" },
+      }),
+    ).rejects.toMatchObject({
+      name: "MytempoForbiddenError",
+      message: "The Zone2 Community group cannot be changed.",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("loads messages oldest first and rejects unsafe group ids before fetch", async () => {

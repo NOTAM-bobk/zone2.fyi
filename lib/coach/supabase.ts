@@ -757,7 +757,85 @@ export async function listCoachSharedActivityNotes(input: {
   return notes;
 }
 
-/** Save or update this coach's note on one athlete activity. */
+type SharedCoachActivity = { name: string; date: string };
+
+/**
+ * Confirm one activity is shared with the athlete's coaches and return its
+ * stored name and date. An activity is shared when it is not set to
+ * "Just me" and either its summary reached the coach calendar or the athlete
+ * saved a note visible to coaches. A missing visibility table counts as
+ * shared, like the rest of the coaching reads.
+ */
+async function sharedCoachActivity(
+  athleteAccountId: string,
+  activityId: string,
+): Promise<SharedCoachActivity | null> {
+  try {
+    const rows = await rest<{ visibility?: unknown }[]>(
+      "mytempo_activity_visibility",
+      {
+        query: {
+          select: "visibility",
+          account_id: `eq.${athleteAccountId}`,
+          activity_id: `eq.${activityId}`,
+          limit: "1",
+        },
+      },
+    );
+    if (Array.isArray(rows) && rows[0]?.visibility === "self") return null;
+  } catch {
+    // Missing visibility table: nothing is hidden as "Just me".
+  }
+
+  try {
+    const rows = await rest<{ activity_name?: unknown; day?: unknown }[]>(
+      "mytempo_coach_athlete_activities",
+      {
+        query: {
+          select: "activity_name,day",
+          account_id: `eq.${athleteAccountId}`,
+          activity_id: `eq.${activityId}`,
+          limit: "1",
+        },
+      },
+    );
+    const row = Array.isArray(rows) ? rows[0] : undefined;
+    if (row) {
+      return {
+        name: asString(row.activity_name, 160),
+        date: asString(row.day, 40),
+      };
+    }
+  } catch {
+    // Missing shared-activity table: fall back to shared activity notes.
+  }
+
+  try {
+    const rows = await rest<
+      { activity_name?: unknown; activity_date?: unknown }[]
+    >("mytempo_activity_notes", {
+      query: {
+        select: "activity_name,activity_date",
+        account_id: `eq.${athleteAccountId}`,
+        activity_id: `eq.${activityId}`,
+        visibility: "eq.coach",
+        limit: "1",
+      },
+    });
+    const row = Array.isArray(rows) ? rows[0] : undefined;
+    if (row) {
+      return {
+        name: asString(row.activity_name, 160),
+        date: asString(row.activity_date, 40),
+      };
+    }
+  } catch {
+    // Missing notes table: no shared note to check.
+  }
+  return null;
+}
+
+/** Save or update this coach's note on one shared athlete activity. */
 export async function saveCoachActivityNote(input: {
   coachAccountId: string;
   athletePublicId: string;
@@ -770,6 +848,14 @@ export async function saveCoachActivityNote(input: {
     coachAccountId: input.coachAccountId,
     athletePublicId: input.athletePublicId,
   });
+  const shared = await sharedCoachActivity(athlete.id, input.activityId);
+  if (!shared) {
+    throw new CoachStoreError(
+      403,
+      "forbidden",
+      "This activity is not shared with you, so you cannot add a note.",
+    );
+  }
   const note = input.note.trim().slice(0, 4_000);
   if (!note) {
     throw new CoachStoreError(400, "validation_error", "Write a note first.", "note");
@@ -787,8 +873,8 @@ export async function saveCoachActivityNote(input: {
       activity_id: input.activityId,
       coach_account_id: input.coachAccountId,
       note,
-      activity_name: input.activityName.trim().slice(0, 160),
-      activity_date: input.activityDate.trim().slice(0, 40),
+      activity_name: (shared.name || input.activityName.trim()).slice(0, 160),
+      activity_date: (shared.date || input.activityDate.trim()).slice(0, 40),
       updated_at: now,
       read_at: null,
     },

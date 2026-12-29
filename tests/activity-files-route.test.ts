@@ -93,6 +93,7 @@ function json(body: unknown, status = 200): Response {
 
 type FakeState = {
   bucketExists: boolean;
+  bucketPublic: boolean;
   objects: Map<string, Uint8Array>;
   files: Map<string, Record<string, unknown>>;
   daily: Record<string, unknown>[];
@@ -157,6 +158,7 @@ function compareListRows(
 function installFakeSupabase() {
   state = {
     bucketExists: false,
+    bucketPublic: false,
     objects: new Map(),
     files: new Map(),
     daily: [],
@@ -181,12 +183,20 @@ function installFakeSupabase() {
       /* ------------------------------ storage ---------------------------- */
       if (url.pathname === "/storage/v1/bucket" && method === "POST") {
         state.bucketExists = true;
+        state.bucketPublic = false;
         return json({ name: BUCKET });
       }
       if (url.pathname === `/storage/v1/bucket/${BUCKET}` && method === "GET") {
         return state.bucketExists
-          ? json({ id: BUCKET, name: BUCKET, public: false })
+          ? json({ id: BUCKET, name: BUCKET, public: state.bucketPublic })
           : json({ statusCode: "404", message: "Bucket not found" }, 404);
+      }
+      if (url.pathname === `/storage/v1/bucket/${BUCKET}` && method === "PUT") {
+        const body = (
+          typeof init?.body === "string" ? JSON.parse(init.body) : {}
+        ) as { public?: boolean };
+        state.bucketPublic = body.public === true;
+        return json({ id: BUCKET, name: BUCKET, public: state.bucketPublic });
       }
       if (
         url.pathname === `/storage/v1/object/list/${BUCKET}` &&
@@ -740,6 +750,19 @@ describe("activity file library routes", () => {
       ctx(fileId),
     );
     expect(goneStreams.status).toBe(404);
+  });
+
+  it("turns an existing public bucket private before storing files", async () => {
+    await signIn();
+    state.bucketExists = true;
+    state.bucketPublic = true;
+    const upload = await uploadFile(uploadRequest(fileForm(GPX, "private.gpx")));
+    expect(upload.status).toBe(202);
+    expect(state.bucketPublic).toBe(false);
+    expect(
+      state.calls.some((call) => call === `PUT /storage/v1/bucket/${BUCKET}`),
+    ).toBe(true);
+    await flushBackgroundJobs();
   });
 
   it("keeps each account's files private and returns newest first", async () => {

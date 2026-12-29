@@ -669,6 +669,25 @@ describe("Mytempo Group messaging routes", () => {
       error: { code: "reauth_required" },
     });
 
+    // An old app cookie that still carries an account does not grant access
+    // without a Better Auth session behind it.
+    const legacyAccountCookie = `${SESSION_COOKIE_NAME}=${await createSessionToken({
+      account: {
+        id: "11111111-1111-4111-8111-111111111111",
+        email: "sam@example.com",
+        publicId: "Z2-ME234567",
+        displayName: "Sam Lee",
+        namePublic: false,
+      },
+    })}`;
+    const legacy = await getMytempo(
+      makeRequest("/api/messages/mytempo", { cookie: legacyAccountCookie }),
+    );
+    expect(legacy.status).toBe(401);
+    expect(await legacy.json()).toMatchObject({
+      error: { code: "reauth_required" },
+    });
+
     const crossSite = await postMytempo(
       makeRequest("/api/messages/mytempo", {
         method: "POST",

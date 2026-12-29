@@ -36,8 +36,6 @@ const querySchema = z
     today: z
       .string()
       .refine((value) => isValidDateKey(value), "Send a valid date."),
-    /** The viewer's own best time, used only to rank it against the group. */
-    seconds: z.coerce.number().finite().min(1).max(172_800).optional(),
   })
   .strict()
   .refine(
@@ -52,14 +50,14 @@ const QUERY_KEYS = [
   "ageBand",
   "gender",
   "today",
-  "seconds",
 ] as const;
 
 /**
- * Group numbers for one age band, gender, sport, distance, and timeframe.
- * The answer holds only whether the group is large enough, the group size,
- * the group median, and how the viewer's own time ranks. Other athletes'
- * times and identities never leave the server.
+ * Fixed group numbers for one age band, gender, sport, distance, and
+ * timeframe: whether the group is large enough, the group size, and the group
+ * median. The answer does not depend on any viewer-supplied time, so the
+ * endpoint cannot be queried to recover other athletes' individual times.
+ * Identities and individual times never leave the server.
  */
 export async function GET(request: NextRequest) {
   const session = await readAccountSession();
@@ -101,7 +99,7 @@ export async function GET(request: NextRequest) {
       seasonKey: peerSeasonKey(parsed.data.season, parsed.data.today),
       seasonKeyFloor: peerSeasonKeyFloor(parsed.data.season, parsed.data.today),
     });
-    const summary = summarizePeerTimes(times, parsed.data.seconds ?? null);
+    const summary = summarizePeerTimes(times);
     return noStoreJson({ ok: true, summary });
   } catch (error) {
     return peerErrorResponse(error);

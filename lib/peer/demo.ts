@@ -56,18 +56,16 @@ export function demoPeerSummary({
   distanceId,
   ageBand,
   gender,
-  ownSeconds,
 }: {
   sport: PeerSport;
   distanceId: string;
   ageBand: PeerAgeBand;
   gender: PeerGender;
-  ownSeconds: number | null;
 }): PeerSummary {
   const fallback =
     sport === "ride" ? 2400 : sport === "swim" ? 420 : BASE_SECONDS["run-5k"]!;
   const base = BASE_SECONDS[distanceId] ?? fallback;
   const scale = base * AGE_FACTORS[ageBand] * GENDER_FACTORS[gender];
   const times = SPREAD.map((factor) => Math.round(scale * factor));
-  return summarizePeerTimes(times, ownSeconds, PEER_MIN_GROUP_SIZE);
+  return summarizePeerTimes(times, PEER_MIN_GROUP_SIZE);
 }

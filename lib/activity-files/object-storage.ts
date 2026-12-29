@@ -119,7 +119,39 @@ export async function ensureActivityBucket(): Promise<void> {
     { method: "GET", headers: authHeaders(config) },
   );
   if (lookup.ok) {
-    await lookup.body?.cancel().catch(() => undefined);
+    const info = (await lookup.json().catch(() => null)) as {
+      public?: unknown;
+    } | null;
+    if (info?.public === false) {
+      bucketReady = true;
+      bucketUrl = config.url;
+      return;
+    }
+    // An existing bucket must stay private. If someone made it public, turn
+    // public access off before any file is stored.
+    const updated = await storageFetch(
+      config,
+      `/storage/v1/bucket/${ACTIVITY_FILES_BUCKET}`,
+      {
+        method: "PUT",
+        headers: { ...authHeaders(config), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: ACTIVITY_FILES_BUCKET,
+          name: ACTIVITY_FILES_BUCKET,
+          public: false,
+          file_size_limit: BUCKET_FILE_SIZE_LIMIT,
+        }),
+      },
+    );
+    if (!updated.ok) {
+      await updated.body?.cancel().catch(() => undefined);
+      throw new ActivityStorageError(
+        502,
+        "storage_error",
+        `The ${ACTIVITY_FILES_BUCKET} bucket is not private and could not be secured. Make it a private bucket in Supabase Storage, then try again.`,
+      );
+    }
+    await updated.body?.cancel().catch(() => undefined);
     bucketReady = true;
     bucketUrl = config.url;
     return;

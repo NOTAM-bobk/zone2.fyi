@@ -12,6 +12,8 @@ import {
   peerDistancesForSport,
   peerSeasonKey,
   peerSeasonKeyFloor,
+  peerSeasonOrderError,
+  peerTimeLimit,
   summarizePeerTimes,
 } from "@/lib/peer/compare";
 import { demoPeerSummary } from "@/lib/peer/demo";
@@ -132,45 +134,59 @@ describe("peer comparison groups", () => {
   });
 
   it("summarizes a group only when it has enough athletes", () => {
-    const small = summarizePeerTimes([1200, 1300, 1400, 1500], 1250);
+    const small = summarizePeerTimes([1200, 1300, 1400, 1500]);
     expect(small).toEqual({
       enough: false,
       minGroupSize: PEER_MIN_GROUP_SIZE,
       count: null,
       medianSeconds: null,
-      fasterThanPercent: null,
     });
 
-    const odd = summarizePeerTimes([1200, 1300, 1400, 1500, 1600], 1250);
+    const odd = summarizePeerTimes([1200, 1300, 1400, 1500, 1600]);
     expect(odd).toEqual({
       enough: true,
       minGroupSize: 5,
       count: 5,
       medianSeconds: 1400,
-      // 1300, 1400, 1500, and 1600 are slower than 1250.
-      fasterThanPercent: 80,
     });
 
-    const even = summarizePeerTimes([1200, 1300, 1400, 1500, 1600, 1700], null);
+    const even = summarizePeerTimes([1200, 1300, 1400, 1500, 1600, 1700]);
     expect(even.enough).toBe(true);
     expect(even.count).toBe(6);
     expect(even.medianSeconds).toBe(1450);
-    expect(even.fasterThanPercent).toBeNull();
   });
 
-  it("ranks the fastest and slowest times at 100 and 0 percent", () => {
-    const times = [1200, 1300, 1400, 1500, 1600];
-    expect(summarizePeerTimes(times, 1100).fasterThanPercent).toBe(100);
-    expect(summarizePeerTimes(times, 1700).fasterThanPercent).toBe(0);
-    // Ties are not slower than the viewer.
-    expect(summarizePeerTimes(times, 1200).fasterThanPercent).toBe(80);
+  it("checks plausible times and keeps seasons in order", () => {
+    expect(peerTimeLimit("run-5k")).toEqual({
+      minSeconds: 700,
+      maxSeconds: 6000,
+    });
+    expect(peerTimeLimit("run-unknown")).toBeNull();
+    expect(
+      peerSeasonOrderError([
+        { sport: "run", distanceId: "run-5k", season: "all", timeSeconds: 1300 },
+        { sport: "run", distanceId: "run-5k", season: "year", timeSeconds: 1400 },
+        { sport: "run", distanceId: "run-5k", season: "90d", timeSeconds: 1500 },
+      ]),
+    ).toBeNull();
+    expect(
+      peerSeasonOrderError([
+        { sport: "run", distanceId: "run-5k", season: "all", timeSeconds: 1450 },
+        { sport: "run", distanceId: "run-5k", season: "year", timeSeconds: 1400 },
+      ]),
+    ).toContain("all-time");
+    expect(
+      peerSeasonOrderError([
+        { sport: "run", distanceId: "run-5k", season: "year", timeSeconds: 1600 },
+        { sport: "run", distanceId: "run-5k", season: "90d", timeSeconds: 1500 },
+      ]),
+    ).toContain("last 90 days");
     // Bad values are ignored, and a group that drops below five stays hidden.
     expect(
-      summarizePeerTimes([1200, 1300, 1400, 1500, 0, Number.NaN], 1250).enough,
+      summarizePeerTimes([1200, 1300, 1400, 1500, 0, Number.NaN]).enough,
     ).toBe(false);
     expect(
-      summarizePeerTimes([1200, 1300, 1400, 1500, 1600, 0, Number.NaN], 1250)
-        .count,
+      summarizePeerTimes([1200, 1300, 1400, 1500, 1600, 0, Number.NaN]).count,
     ).toBe(5);
   });
 
@@ -180,26 +196,22 @@ describe("peer comparison groups", () => {
       distanceId: "run-5k",
       ageBand: "40-49",
       gender: "woman",
-      ownSeconds: 1300,
     });
     const second = demoPeerSummary({
       sport: "run",
       distanceId: "run-5k",
       ageBand: "40-49",
       gender: "woman",
-      ownSeconds: 1300,
     });
     expect(first).toEqual(second);
     expect(first.enough).toBe(true);
     expect(first.count).toBe(16);
     expect(first.medianSeconds).not.toBeNull();
-    expect(first.fasterThanPercent).not.toBeNull();
     const older = demoPeerSummary({
       sport: "run",
       distanceId: "run-5k",
       ageBand: "70plus",
       gender: "woman",
-      ownSeconds: 1300,
     });
     expect(older.medianSeconds!).toBeGreaterThan(first.medianSeconds!);
     // An unknown distance still gives a usable sample group.
@@ -209,7 +221,6 @@ describe("peer comparison groups", () => {
         distanceId: "ride-unknown",
         ageBand: "30-39",
         gender: "man",
-        ownSeconds: null,
       }).count,
     ).toBe(16);
   });

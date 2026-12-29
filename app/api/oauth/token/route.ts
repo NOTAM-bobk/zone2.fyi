@@ -12,11 +12,11 @@ import {
 } from "@/lib/public-api/oauth";
 import { formatScopes, parseScopeList } from "@/lib/public-api/scopes";
 import {
+  consumeOAuthCode,
   createOAuthTokenRecord,
   findOAuthClient,
   findOAuthCodeByHash,
   findOAuthTokenByRefreshHash,
-  markOAuthCodeUsed,
   revokeOAuthTokensForClient,
   rotateOAuthToken,
 } from "@/lib/public-api/store";
@@ -149,7 +149,13 @@ export async function POST(request: NextRequest) {
           "The authorization code is not valid, was already used, or expired.",
         );
       }
-      await markOAuthCodeUsed(record.id);
+      if (!(await consumeOAuthCode(record.id))) {
+        return oauthError(
+          400,
+          "invalid_grant",
+          "The authorization code is not valid, was already used, or expired.",
+        );
+      }
       await revokeOAuthTokensForClient(record.accountId, client.clientId);
 
       const access = await generateOpaqueToken("z2a", 32);
@@ -175,9 +181,8 @@ export async function POST(request: NextRequest) {
       if (!refreshToken) {
         return oauthError(400, "invalid_request", "refresh_token is required.");
       }
-      const record = await findOAuthTokenByRefreshHash(
-        await sha256Hex(refreshToken),
-      );
+      const refreshHash = await sha256Hex(refreshToken);
+      const record = await findOAuthTokenByRefreshHash(refreshHash);
       if (
         !record ||
         record.revokedAt ||
@@ -209,13 +214,20 @@ export async function POST(request: NextRequest) {
 
       const access = await generateOpaqueToken("z2a", 32);
       const refresh = await generateOpaqueToken("z2r", 32);
-      await rotateOAuthToken(record.id, {
+      const rotated = await rotateOAuthToken(record.id, refreshHash, {
         scopes,
         accessTokenHash: access.hash,
         refreshTokenHash: refresh.hash,
         accessExpiresAt: new Date(now + ACCESS_TOKEN_TTL_SECONDS * 1_000).toISOString(),
         refreshExpiresAt: new Date(now + REFRESH_TOKEN_TTL_SECONDS * 1_000).toISOString(),
       });
+      if (!rotated) {
+        return oauthError(
+          400,
+          "invalid_grant",
+          "The refresh token is not valid, was revoked, or expired.",
+        );
+      }
       return tokenResponse({
         accessToken: access.token,
         refreshToken: refresh.token,

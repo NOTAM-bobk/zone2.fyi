@@ -190,23 +190,101 @@ export function buildPeerBests(
   return rows;
 }
 
+/**
+ * Plausible range for one best time, in seconds, by standard distance ID.
+ * Floors sit near world-record pace and ceilings near a slow walking pace,
+ * so a made-up value is rejected while every real result still fits.
+ */
+export const PEER_TIME_LIMITS: Record<
+  string,
+  { readonly minSeconds: number; readonly maxSeconds: number }
+> = {
+  "run-1k": { minSeconds: 130, maxSeconds: 1_200 },
+  "run-5k": { minSeconds: 700, maxSeconds: 6_000 },
+  "run-10k": { minSeconds: 1_500, maxSeconds: 12_000 },
+  "run-half": { minSeconds: 3_200, maxSeconds: 25_317 },
+  "run-marathon": { minSeconds: 6_500, maxSeconds: 50_634 },
+  "ride-10k": { minSeconds: 450, maxSeconds: 6_000 },
+  "ride-25k": { minSeconds: 1_250, maxSeconds: 15_000 },
+  "ride-40k": { minSeconds: 2_000, maxSeconds: 24_000 },
+  "ride-80k": { minSeconds: 4_000, maxSeconds: 48_000 },
+  "ride-100k": { minSeconds: 5_000, maxSeconds: 60_000 },
+  "swim-100m": { minSeconds: 44, maxSeconds: 900 },
+  "swim-400m": { minSeconds: 180, maxSeconds: 3_600 },
+  "swim-1500m": { minSeconds: 750, maxSeconds: 13_500 },
+};
+
+export function peerTimeLimit(
+  distanceId: string,
+): { readonly minSeconds: number; readonly maxSeconds: number } | null {
+  return PEER_TIME_LIMITS[distanceId] ?? null;
+}
+
+/**
+ * A longer timeframe includes every activity in a shorter one, so an
+ * all-time best cannot be slower than this year's, and this year's cannot be
+ * slower than the last 90 days. Returns a message for the first mismatch.
+ */
+export function peerSeasonOrderError(
+  bests: readonly {
+    sport: PeerSport;
+    distanceId: string;
+    season: PeerSeason;
+    timeSeconds: number;
+  }[],
+): string | null {
+  const byDistance = new Map<string, Partial<Record<PeerSeason, number>>>();
+  for (const best of bests) {
+    const key = `${best.sport}|${best.distanceId}`;
+    const seasons = byDistance.get(key) ?? {};
+    const current = seasons[best.season];
+    if (current === undefined || best.timeSeconds < current) {
+      seasons[best.season] = best.timeSeconds;
+    }
+    byDistance.set(key, seasons);
+  }
+  for (const seasons of byDistance.values()) {
+    if (
+      seasons.all !== undefined &&
+      seasons.year !== undefined &&
+      seasons.all > seasons.year
+    ) {
+      return "An all-time best cannot be slower than this year's best for the same distance.";
+    }
+    if (
+      seasons.year !== undefined &&
+      seasons["90d"] !== undefined &&
+      seasons.year > seasons["90d"]
+    ) {
+      return "This year's best cannot be slower than the last 90 days for the same distance.";
+    }
+    if (
+      seasons.all !== undefined &&
+      seasons["90d"] !== undefined &&
+      seasons.all > seasons["90d"]
+    ) {
+      return "An all-time best cannot be slower than the last 90 days for the same distance.";
+    }
+  }
+  return null;
+}
+
 export type PeerSummary = {
   enough: boolean;
   minGroupSize: number;
   /** Number of athletes in the group. Null until the group is large enough. */
   count: number | null;
   medianSeconds: number | null;
-  /** Share of the group with a slower best time, 0–100. Null without own time. */
-  fasterThanPercent: number | null;
 };
 
 /**
- * Turn a peer group's best times into the numbers the card shows. Groups
- * smaller than minGroupSize return no count, median, or rank at all.
+ * Turn a peer group's best times into the fixed group numbers the card
+ * shows: group size and median only. Groups smaller than minGroupSize return
+ * no count or median. No viewer-supplied value is used, so the answer cannot
+ * be queried to probe individual times.
  */
 export function summarizePeerTimes(
   times: readonly number[],
-  ownSeconds: number | null,
   minGroupSize: number = PEER_MIN_GROUP_SIZE,
 ): PeerSummary {
   const valid = times.filter((time) => Number.isFinite(time) && time > 0);
@@ -216,7 +294,6 @@ export function summarizePeerTimes(
       minGroupSize,
       count: null,
       medianSeconds: null,
-      fasterThanPercent: null,
     };
   }
   const sorted = [...valid].sort((a, b) => a - b);
@@ -225,20 +302,10 @@ export function summarizePeerTimes(
     sorted.length % 2 === 1
       ? sorted[middle]!
       : (sorted[middle - 1]! + sorted[middle]!) / 2;
-  let fasterThanPercent: number | null = null;
-  if (
-    ownSeconds !== null &&
-    Number.isFinite(ownSeconds) &&
-    ownSeconds > 0
-  ) {
-    const slower = sorted.filter((time) => time > ownSeconds).length;
-    fasterThanPercent = Math.round((slower / sorted.length) * 100);
-  }
   return {
     enough: true,
     minGroupSize,
     count: sorted.length,
     medianSeconds: Math.round(median),
-    fasterThanPercent,
   };
 }

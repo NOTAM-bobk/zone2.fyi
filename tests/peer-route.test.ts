@@ -26,6 +26,13 @@ const ACCOUNT = {
   displayName: "Sam Lee",
   namePublic: false,
 };
+const JOINED_SETTINGS = {
+  trainingProfile: {
+    ageBand: "40-49",
+    gender: "woman",
+    peerComparison: true,
+  },
+};
 
 function accountSession(
   overrides: Record<string, unknown> = {},
@@ -131,6 +138,16 @@ function comparePath(overrides: Record<string, string> = {}): string {
   return `/api/peer/compare?${params.toString()}`;
 }
 
+function withJoinedProfile(
+  call: FetchCall,
+  next: () => Response = () => new Response(null, { status: 204 }),
+): Response {
+  if (call.url.pathname === "/rest/v1/mytempo_account_data") {
+    return json([{ settings: JOINED_SETTINGS }]);
+  }
+  return next();
+}
+
 beforeEach(() => {
   vi.stubEnv("SUPABASE_URL", SUPABASE_URL);
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", SERVICE_KEY);
@@ -146,19 +163,17 @@ afterEach(() => {
 describe("PUT /api/peer/bests", () => {
   it("replaces the athlete's best times with one rounded row per distance and season", async () => {
     mockSession = accountSession();
-    const { calls } = installFetch(() => new Response(null, { status: 204 }));
+    const { calls } = installFetch((call) => withJoinedProfile(call));
     const response = await putPeerBests(
       makeRequest("/api/peer/bests", {
         method: "PUT",
         body: {
-          ageBand: "40-49",
-          gender: "woman",
           today: "2026-12-28",
           bests: [
             { sport: "run", distanceId: "run-5k", season: "all", timeSeconds: 1334.4 },
             // A slower duplicate for the same key is ignored.
             { sport: "run", distanceId: "run-5k", season: "all", timeSeconds: 1500 },
-            { sport: "run", distanceId: "run-5k", season: "year", timeSeconds: 1400 },
+            { sport: "run", distanceId: "run-5k", season: "year", timeSeconds: 1360 },
             { sport: "run", distanceId: "run-5k", season: "90d", timeSeconds: 1390 },
             { sport: "ride", distanceId: "ride-40k", season: "all", timeSeconds: 3900 },
           ],
@@ -169,9 +184,14 @@ describe("PUT /api/peer/bests", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({ ok: true, saved: 4 });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
 
-    const [remove, insert] = calls;
+    const [profile, remove, insert] = calls;
+    expect(profile!.method).toBe("GET");
+    expect(profile!.url.pathname).toBe("/rest/v1/mytempo_account_data");
+    expect(profile!.url.searchParams.get("select")).toBe("settings");
+    expect(profile!.url.searchParams.get("account_id")).toBe(`eq.${ACCOUNT_ID}`);
+
     expect(remove!.method).toBe("DELETE");
     expect(remove!.url.pathname).toBe("/rest/v1/mytempo_peer_bests");
     expect(remove!.url.searchParams.get("account_id")).toBe(`eq.${ACCOUNT_ID}`);
@@ -190,6 +210,7 @@ describe("PUT /api/peer/bests", () => {
       season: "all",
       season_key: "all",
       time_seconds: 1334,
+      // The group comes from the saved profile, never the request body.
       age_band: "40-49",
       gender: "woman",
     });
@@ -197,34 +218,64 @@ describe("PUT /api/peer/bests", () => {
     expect(rows.find((row) => row.season === "90d")?.season_key).toBe("2026-12-28");
   });
 
-  it("removes saved times when the best list is empty", async () => {
+  it("refuses to save when the saved profile has not joined peer comparison", async () => {
     mockSession = accountSession();
-    const { calls } = installFetch(() => new Response(null, { status: 204 }));
+    const { calls } = installFetch((call) =>
+      call.url.pathname === "/rest/v1/mytempo_account_data"
+        ? json([
+            {
+              settings: {
+                trainingProfile: {
+                  ageBand: "40-49",
+                  gender: "woman",
+                  peerComparison: false,
+                },
+              },
+            },
+          ])
+        : new Response(null, { status: 204 }),
+    );
     const response = await putPeerBests(
       makeRequest("/api/peer/bests", {
         method: "PUT",
         body: {
-          ageBand: "30-39",
-          gender: "man",
           today: "2026-12-28",
-          bests: [],
+          bests: [
+            { sport: "run", distanceId: "run-5k", season: "all", timeSeconds: 1400 },
+          ],
         },
+      }),
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      error: { code: "peer_not_joined" },
+    });
+    // Only the profile read ran; nothing was written.
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.method).toBe("GET");
+  });
+
+  it("removes saved times when the best list is empty", async () => {
+    mockSession = accountSession();
+    const { calls } = installFetch((call) => withJoinedProfile(call));
+    const response = await putPeerBests(
+      makeRequest("/api/peer/bests", {
+        method: "PUT",
+        body: { today: "2026-12-28", bests: [] },
       }),
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true, saved: 0 });
-    expect(calls.map((call) => call.method)).toEqual(["DELETE"]);
+    expect(calls.map((call) => call.method)).toEqual(["GET", "DELETE"]);
   });
 
-  it("rejects distances that are not standard and unknown body fields", async () => {
+  it("rejects non-standard distances, unknown fields, and group fields from the body", async () => {
     mockSession = accountSession();
-    const { calls } = installFetch(() => new Response(null, { status: 204 }));
+    const { calls } = installFetch((call) => withJoinedProfile(call));
     const badDistance = await putPeerBests(
       makeRequest("/api/peer/bests", {
         method: "PUT",
         body: {
-          ageBand: "30-39",
-          gender: "man",
           today: "2026-12-28",
           bests: [
             { sport: "run", distanceId: "run-2k", season: "all", timeSeconds: 400 },
@@ -241,8 +292,6 @@ describe("PUT /api/peer/bests", () => {
       makeRequest("/api/peer/bests", {
         method: "PUT",
         body: {
-          ageBand: "30-39",
-          gender: "man",
           today: "2026-12-28",
           bests: [],
           activityName: "Morning run",
@@ -252,26 +301,65 @@ describe("PUT /api/peer/bests", () => {
     expect(extraField.status).toBe(400);
     expect((await extraField.json()).error.code).toBe("validation_error");
 
-    const badGroup = await putPeerBests(
+    // The group is read from the saved profile, so a group in the body is rejected.
+    const groupInBody = await putPeerBests(
       makeRequest("/api/peer/bests", {
         method: "PUT",
         body: {
           ageBand: "30-39",
-          gender: "prefer-not-to-say",
+          gender: "man",
           today: "2026-12-28",
           bests: [],
         },
       }),
     );
-    expect(badGroup.status).toBe(400);
+    expect(groupInBody.status).toBe(400);
+    expect((await groupInBody.json()).error.code).toBe("validation_error");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("rejects implausible times and seasons that are out of order", async () => {
+    mockSession = accountSession();
+    const { calls } = installFetch((call) => withJoinedProfile(call));
+    const tooFast = await putPeerBests(
+      makeRequest("/api/peer/bests", {
+        method: "PUT",
+        body: {
+          today: "2026-12-28",
+          bests: [
+            { sport: "run", distanceId: "run-5k", season: "all", timeSeconds: 1 },
+          ],
+        },
+      }),
+    );
+    expect(tooFast.status).toBe(400);
+    expect(await tooFast.json()).toMatchObject({
+      error: {
+        code: "validation_error",
+        message: expect.stringContaining("outside the range"),
+      },
+    });
+
+    const outOfOrder = await putPeerBests(
+      makeRequest("/api/peer/bests", {
+        method: "PUT",
+        body: {
+          today: "2026-12-28",
+          bests: [
+            { sport: "run", distanceId: "run-5k", season: "all", timeSeconds: 1500 },
+            { sport: "run", distanceId: "run-5k", season: "year", timeSeconds: 1400 },
+          ],
+        },
+      }),
+    );
+    expect(outOfOrder.status).toBe(400);
+    expect((await outOfOrder.json()).error.message).toContain("all-time");
     expect(calls).toHaveLength(0);
   });
 
   it("requires a signed-in zone2 account and a same-origin request", async () => {
-    const { calls } = installFetch(() => new Response(null, { status: 204 }));
+    const { calls } = installFetch((call) => withJoinedProfile(call));
     const body = {
-      ageBand: "30-39",
-      gender: "man",
       today: "2026-12-28",
       bests: [],
     };
@@ -318,8 +406,6 @@ describe("PUT /api/peer/bests", () => {
       makeRequest("/api/peer/bests", {
         method: "PUT",
         body: {
-          ageBand: "30-39",
-          gender: "man",
           today: "2026-12-28",
           bests: [],
         },
@@ -341,8 +427,6 @@ describe("PUT /api/peer/bests", () => {
       makeRequest("/api/peer/bests", {
         method: "PUT",
         body: {
-          ageBand: "30-39",
-          gender: "man",
           today: "2026-12-28",
           bests: [],
         },
@@ -389,7 +473,7 @@ describe("DELETE /api/peer/bests", () => {
 });
 
 describe("GET /api/peer/compare", () => {
-  it("returns only group numbers for a group with five or more athletes", async () => {
+  it("returns only fixed group numbers for a group with five or more athletes", async () => {
     mockSession = accountSession();
     const { calls } = installFetch(() =>
       json([
@@ -400,9 +484,7 @@ describe("GET /api/peer/compare", () => {
         { time_seconds: 1600 },
       ]),
     );
-    const response = await getPeerCompare(
-      makeRequest(comparePath({ seconds: "1250" })),
-    );
+    const response = await getPeerCompare(makeRequest(comparePath()));
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     const text = await response.text();
@@ -413,11 +495,10 @@ describe("GET /api/peer/compare", () => {
         minGroupSize: 5,
         count: 5,
         medianSeconds: 1400,
-        // 1300, 1400, 1500, and 1600 are slower than 1250.
-        fasterThanPercent: 80,
       },
     });
-    // Individual peer times and account ids never leave the server.
+    // Individual peer times, account ids, and any rank oracle stay off the wire.
+    expect(text).not.toContain("fasterThanPercent");
     expect(text).not.toContain("1200");
     expect(text).not.toContain("account_id");
     expect(text).not.toContain(ACCOUNT_ID);
@@ -436,37 +517,7 @@ describe("GET /api/peer/compare", () => {
     expect(call.url.searchParams.get("limit")).toBe("5000");
   });
 
-  it("hides the count and numbers for a group smaller than five", async () => {
-    mockSession = accountSession();
-    installFetch(() =>
-      json([
-        { time_seconds: 1201 },
-        { time_seconds: 1302 },
-        { time_seconds: 1403 },
-        { time_seconds: 1504 },
-      ]),
-    );
-    const response = await getPeerCompare(
-      makeRequest(comparePath({ seconds: "1250" })),
-    );
-    expect(response.status).toBe(200);
-    const text = await response.text();
-    expect(JSON.parse(text)).toEqual({
-      ok: true,
-      summary: {
-        enough: false,
-        minGroupSize: 5,
-        count: null,
-        medianSeconds: null,
-        fasterThanPercent: null,
-      },
-    });
-    for (const time of ["1201", "1302", "1403", "1504"]) {
-      expect(text).not.toContain(time);
-    }
-  });
-
-  it("shows the median and count without a rank when the viewer has no time", async () => {
+  it("ignores an extra seconds query value so the answer cannot be probed", async () => {
     mockSession = accountSession();
     installFetch(() =>
       json([
@@ -477,15 +528,43 @@ describe("GET /api/peer/compare", () => {
         { time_seconds: 1600 },
       ]),
     );
-    const response = await getPeerCompare(makeRequest(comparePath()));
+    const response = await getPeerCompare(
+      makeRequest(comparePath({ seconds: "1250" })),
+    );
     expect(response.status).toBe(200);
     expect((await response.json()).summary).toEqual({
       enough: true,
       minGroupSize: 5,
       count: 5,
       medianSeconds: 1400,
-      fasterThanPercent: null,
     });
+  });
+
+  it("hides the count and numbers for a group smaller than five", async () => {
+    mockSession = accountSession();
+    installFetch(() =>
+      json([
+        { time_seconds: 1201 },
+        { time_seconds: 1302 },
+        { time_seconds: 1403 },
+        { time_seconds: 1504 },
+      ]),
+    );
+    const response = await getPeerCompare(makeRequest(comparePath()));
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(JSON.parse(text)).toEqual({
+      ok: true,
+      summary: {
+        enough: false,
+        minGroupSize: 5,
+        count: null,
+        medianSeconds: null,
+      },
+    });
+    for (const time of ["1201", "1302", "1403", "1504"]) {
+      expect(text).not.toContain(time);
+    }
   });
 
   it("applies exact season keys for this year and a seven-day floor for last 90 days", async () => {

@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import type { NextRequest } from "next/server";
 import { getAuth } from "@/lib/auth";
 import { accountInfoFromAuthUser } from "@/lib/auth/provision";
 import {
@@ -50,9 +51,9 @@ export function hasSessionCookieHeader(
   );
 }
 
-function toAccountSession(
-  authSession: NonNullable<Awaited<ReturnType<typeof readAuthSession>>>,
-): SessionPayload | null {
+type AuthSession = NonNullable<Awaited<ReturnType<typeof readAuthSession>>>;
+
+function toAccountSession(authSession: AuthSession): SessionPayload | null {
   const account = accountInfoFromAuthUser(authSession.user);
   if (!account) return null;
 
@@ -121,6 +122,49 @@ async function mergeAccountKeys(
   return next;
 }
 
+function hasProviderCredentials(session: SessionPayload): boolean {
+  return Boolean(
+    (session.apiKey && session.athleteId) ||
+      session.garminApiKey ||
+      session.garminMcpUrl ||
+      session.aiApiKey ||
+      session.todoistApiKey ||
+      session.googleTasksRefreshToken ||
+      session.googleCalendarRefreshToken ||
+      (session.fitbitAccessToken &&
+        session.fitbitRefreshToken &&
+        session.fitbitConnectedAt) ||
+      (session.stravaAccessToken &&
+        session.stravaRefreshToken &&
+        session.stravaAthleteId),
+  );
+}
+
+/**
+ * Combine the app cookie with the Better Auth session.
+ *
+ * - Demo sessions never combine with an account session.
+ * - Account details come only from Better Auth, so any leftover account in an
+ *   older app cookie is dropped. Without a Better Auth session, the cookie
+ *   keeps only provider keys.
+ */
+async function resolveSession(
+  appSession: SessionPayload | null,
+  authSession: AuthSession | null,
+): Promise<SessionPayload | null> {
+  if (appSession?.demo === true) return appSession;
+
+  const accountSession = authSession ? toAccountSession(authSession) : null;
+  if (appSession) {
+    const rest: SessionPayload = { ...appSession, account: undefined };
+    if (accountSession) {
+      return mergeAccountKeys(rest, accountSession);
+    }
+    return hasProviderCredentials(rest) ? rest : null;
+  }
+  return accountSession ? mergeAccountKeys(null, accountSession) : null;
+}
+
 /**
  * Resolve the signed-in session for server components, layouts, and routes.
  *
@@ -135,39 +179,29 @@ async function mergeAccountKeys(
 export async function readSessionFromCookies(): Promise<SessionPayload | null> {
   const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
   const appSession = token ? await readSessionToken(token) : null;
+  if (appSession?.demo === true) return appSession;
+  return resolveSession(appSession, await readAuthSession());
+}
 
-  // Demo sessions never combine with an account session.
+/**
+ * Resolve the session for a route handler from its own request. Uses the
+ * same rules as readSessionFromCookies: account access needs a valid Better
+ * Auth session, and an app cookie with a leftover account does not grant it.
+ */
+export async function readSessionFromRequest(
+  request: NextRequest,
+): Promise<SessionPayload | null> {
+  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const appSession = token ? await readSessionToken(token) : null;
   if (appSession?.demo === true) return appSession;
 
-  const authSession = await readAuthSession();
-  const accountSession = authSession ? toAccountSession(authSession) : null;
-
-  if (appSession) {
-    // Older cookies could carry an account profile. Account details now come
-    // only from Better Auth, so drop any leftover account from the app cookie.
-    const rest: SessionPayload = { ...appSession, account: undefined };
-    if (accountSession) {
-      return mergeAccountKeys(rest, accountSession);
-    }
-    const hasProviders = Boolean(
-      (rest.apiKey && rest.athleteId) ||
-        rest.garminApiKey ||
-        rest.garminMcpUrl ||
-        rest.aiApiKey ||
-        rest.todoistApiKey ||
-        rest.googleTasksRefreshToken ||
-        rest.googleCalendarRefreshToken ||
-        (rest.fitbitAccessToken &&
-          rest.fitbitRefreshToken &&
-          rest.fitbitConnectedAt) ||
-        (rest.stravaAccessToken &&
-          rest.stravaRefreshToken &&
-          rest.stravaAthleteId),
-    );
-    return hasProviders ? rest : null;
+  let authSession: AuthSession | null = null;
+  try {
+    authSession = await getAuth().api.getSession({ headers: request.headers });
+  } catch {
+    authSession = null;
   }
-
-  return accountSession ? mergeAccountKeys(null, accountSession) : null;
+  return resolveSession(appSession, authSession);
 }
 
 export async function requireSession(): Promise<SessionPayload> {

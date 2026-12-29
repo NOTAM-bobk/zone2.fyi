@@ -4,12 +4,15 @@ import {
   isAccountStoreConfigured,
   type RestOptions,
 } from "@/lib/account/supabase";
-import type {
-  PeerAgeBand,
-  PeerGender,
-  PeerSeason,
-  PeerSport,
+import {
+  isPeerAgeBand,
+  isPeerGender,
+  type PeerAgeBand,
+  type PeerGender,
+  type PeerSeason,
+  type PeerSport,
 } from "@/lib/peer/compare";
+import { trainingProfileSchema } from "@/lib/training-profile";
 
 /**
  * Server-only storage for peer comparison best times. Table rows have RLS on
@@ -65,6 +68,42 @@ function assertAccountId(accountId: string): void {
   if (!ACCOUNT_ID_PATTERN.test(accountId)) {
     throw new PeerStoreError(400, "validation_error", "Check the account and try again.");
   }
+}
+
+export type PeerProfileGroup = { ageBand: PeerAgeBand; gender: PeerGender };
+
+/**
+ * Peer group chosen in the athlete's saved Settings (synced account data).
+ * Best-time uploads use this group instead of trusting the request body, and
+ * this returns null until the athlete joined with a complete age group and
+ * gender.
+ */
+export async function loadPeerProfileGroup(
+  accountId: string,
+): Promise<PeerProfileGroup | null> {
+  assertAccountId(accountId);
+  const rows = await peerRest<{ settings?: unknown }[]>("mytempo_account_data", {
+    query: {
+      select: "settings",
+      account_id: `eq.${accountId}`,
+      limit: "1",
+    },
+  });
+  const settings = Array.isArray(rows) ? rows[0]?.settings : null;
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
+    return null;
+  }
+  const profile = trainingProfileSchema.safeParse(
+    (settings as Record<string, unknown>).trainingProfile,
+  );
+  if (!profile.success || profile.data.peerComparison !== true) return null;
+  if (
+    !isPeerAgeBand(profile.data.ageBand) ||
+    !isPeerGender(profile.data.gender)
+  ) {
+    return null;
+  }
+  return { ageBand: profile.data.ageBand, gender: profile.data.gender };
 }
 
 export type PeerBestRow = {

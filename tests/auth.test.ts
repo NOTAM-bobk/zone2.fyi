@@ -797,12 +797,13 @@ describe("Better Auth email and password over the Supabase REST adapter", () => 
     vi.stubEnv("GOOGLE_CLIENT_ID", "1234567890-abc123.apps.googleusercontent.com");
     vi.stubEnv("GOOGLE_CLIENT_SECRET", "GOCSPX-test-secret-value");
     const withGoogle = getAuth();
-    // Existing email accounts are unverified locally, so Gmail linking on a
-    // matching address must stay allowed for the trusted Google provider.
+    // Email/password accounts are unverified locally, so Gmail must never be
+    // linked to them implicitly: that would let an attacker who registered
+    // the address first keep password access.
     expect(withGoogle.options.account?.accountLinking).toMatchObject({
       enabled: true,
       trustedProviders: ["google"],
-      requireLocalEmailVerified: false,
+      requireLocalEmailVerified: true,
     });
     expect(withGoogle.options.onAPIError?.errorURL).toBe("/login");
 

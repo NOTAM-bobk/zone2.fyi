@@ -200,10 +200,11 @@ function createAuth() {
       accountLinking: {
         enabled: true,
         trustedProviders: ["google"],
-        // Google verifies email addresses, and zone2 accounts never mark
-        // email as verified (there is no verification mail). Allow a Gmail
-        // sign-in with the same address to link to an existing account.
-        requireLocalEmailVerified: false,
+        // Email/password sign-ups do not verify their email address, so an
+        // attacker could register a victim's Gmail address with a password
+        // first. Only link Google to a local account whose email is verified;
+        // otherwise Google sign-in for that address is refused.
+        requireLocalEmailVerified: true,
       },
     },
     verification: { modelName: "mytempo_auth_verifications" },

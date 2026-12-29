@@ -615,7 +615,14 @@ export async function addMyTempoMember(input: {
   member: { id: string; name: string };
 }): Promise<ChatMember> {
   const groupId = groupIdSchema.parse(input.groupId);
-  await requireMember(groupId, input.actorId);
+  if (isCommunityGroupId(groupId)) {
+    throw new MytempoForbiddenError(
+      "The Zone2 Community group cannot be changed.",
+    );
+  }
+  // Only the group creator can add people, so a member cannot pull any
+  // public account into a group without the creator's choice.
+  await requireGroupCreator(groupId, input.actorId);
   const member: ChatMember = {
     id: input.member.id,
     name: cleanDisplayName(input.member.name, `Athlete ${input.member.id}`),

@@ -256,11 +256,11 @@ export default function PrivacyPage() {
             <code className="font-mono text-[0.9em]">
               mytempo_peer_bests
             </code>
-            . Fitness → Volume shows only group numbers for groups of five or
-            more athletes: the group size, the group median, and the share of
-            athletes slower than you. Names, activities, account IDs, and
-            individual times of other athletes are never shown or sent to the
-            browser. Turning peer comparison off, clearing your age group or
+            . Your age group and gender come from your saved settings. Fitness
+            → Volume shows only group numbers for groups of five or more
+            athletes: the group size and the group median. It does not rank you
+            against the group. Names, activities, account IDs, and individual
+            times of other athletes are never shown or sent to the browser. Turning peer comparison off, clearing your age group or
             gender, or resetting settings removes your rows; deleting your
             account removes them too.
           </li>

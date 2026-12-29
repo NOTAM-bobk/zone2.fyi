@@ -874,11 +874,19 @@ export function MyTempoInbox({
                       <PaneActionButton
                         label="Add member"
                         onClick={() => setDialog("add-member")}
-                        disabled={readOnly}
+                        disabled={
+                          readOnly ||
+                          !selectedIsCreator ||
+                          selectedGroup.id === COMMUNITY_GROUP_ID
+                        }
                         title={
                           readOnly
                             ? "Demo mode is read-only. Create a zone2 account to add members."
-                            : "Add member"
+                            : selectedGroup.id === COMMUNITY_GROUP_ID
+                              ? "The Zone2 Community group cannot be changed."
+                              : selectedIsCreator
+                                ? "Add member"
+                                : "Only the group creator can add members."
                         }
                       >
                         <UserPlus

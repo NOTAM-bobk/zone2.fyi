@@ -20,8 +20,6 @@ export type PeerCompareParams = {
   gender: PeerGender;
   /** Local date from the browser, so timeframes follow the athlete's clock. */
   today: DateKey;
-  /** The athlete's own best time, or null when they have none yet. */
-  seconds: number | null;
 };
 
 export function peerCompareQueryKey(params: PeerCompareParams) {
@@ -33,11 +31,10 @@ export function peerCompareQueryKey(params: PeerCompareParams) {
     params.ageBand,
     params.gender,
     params.today,
-    params.seconds,
   ] as const;
 }
 
-/** Group median and rank for one peer group. Returns only group numbers. */
+/** Group size and median for one peer group. Returns only group numbers. */
 export function usePeerCompare(
   params: PeerCompareParams | null,
   enabled = true,
@@ -56,9 +53,6 @@ export function usePeerCompare(
         gender: params.gender,
         today: params.today,
       });
-      if (params.seconds !== null) {
-        query.set("seconds", String(Math.round(params.seconds)));
-      }
       const data = await apiJson<{ ok: true; summary: PeerSummary }>(
         `/api/peer/compare?${query.toString()}`,
       );

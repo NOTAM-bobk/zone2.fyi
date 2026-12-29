@@ -89,6 +89,19 @@ let mockSession: SessionPayload | null = null;
 
 vi.mock("@/lib/session-server", () => ({
   readSessionFromCookies: vi.fn(async () => mockSession),
+  // The real server resolves the account through Better Auth. These route
+  // tests mint the app cookie directly, so read it back here.
+  readSessionFromRequest: vi.fn(async (request: { headers: Headers }) => {
+    if (mockSession) return mockSession;
+    const cookie = request.headers.get("cookie") ?? "";
+    const token = cookie
+      .split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${SESSION_COOKIE_NAME}=`))
+      ?.slice(SESSION_COOKIE_NAME.length + 1);
+    if (!token) return null;
+    return readSessionToken(decodeURIComponent(token));
+  }),
   requireSession: vi.fn(async () => mockSession),
 }));
 

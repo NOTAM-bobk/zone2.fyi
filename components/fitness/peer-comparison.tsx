@@ -100,7 +100,6 @@ function PeerSummaryPanel({
     );
   }
 
-  const percent = summary.fasterThanPercent;
   return (
     <div className="grid gap-4 sm:grid-cols-3 sm:gap-6">
       <div className="min-w-0">
@@ -129,36 +128,18 @@ function PeerSummaryPanel({
           {formatPersonalRecordTime(summary.medianSeconds)}
         </p>
         <p className="mt-1 text-sm leading-snug text-muted">
-          {summary.count} {summary.count === 1 ? "athlete" : "athletes"} in
-          this group
+          Middle of the group&apos;s best times
         </p>
       </div>
       <div className="min-w-0 sm:border-l sm:border-outline sm:pl-6">
-        <p className="text-xs font-medium text-muted">Slower than you</p>
-        {percent !== null ? (
-          <>
-            <p className="figure mt-1 text-2xl font-semibold text-on-surface sm:text-3xl">
-              {percent}%
-            </p>
-            <div
-              aria-hidden="true"
-              className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-container"
-            >
-              <div
-                className="h-full rounded-full bg-primary"
-                style={{ width: `${percent}%` }}
-              />
-            </div>
-            <p className="mt-1 text-sm leading-snug text-muted">
-              of the group&apos;s best times
-            </p>
-          </>
-        ) : (
-          <p className="mt-1.5 text-sm leading-relaxed text-muted">
-            Log a {distanceLabel} or longer {PEER_SPORT_NOUNS[sport]} to see
-            your share.
-          </p>
-        )}
+        <p className="text-xs font-medium text-muted">In this group</p>
+        <p className="figure mt-1 text-2xl font-semibold text-on-surface sm:text-3xl">
+          {summary.count}
+        </p>
+        <p className="mt-1 text-sm leading-snug text-muted">
+          {summary.count === 1 ? "athlete" : "athletes"} with a best time in
+          this period
+        </p>
       </div>
     </div>
   );
@@ -233,7 +214,6 @@ export function PeerComparisonSection({
           ageBand,
           gender,
           today,
-          seconds: ownSeconds,
         }
       : null;
 
@@ -246,7 +226,6 @@ export function PeerComparisonSection({
           distanceId: chosenDistance.id,
           ageBand,
           gender,
-          ownSeconds,
         })
       : null
     : (query.data ?? null);

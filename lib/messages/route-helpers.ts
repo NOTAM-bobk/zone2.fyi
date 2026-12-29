@@ -14,10 +14,10 @@ import {
   proxyRateLimiter,
 } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
+import { readSessionFromRequest } from "@/lib/session-server";
 import {
   SESSION_COOKIE_NAME,
   clearSessionCookieOptions,
-  readSessionToken,
   type SessionPayload,
 } from "@/lib/session";
 
@@ -65,9 +65,9 @@ export async function authorizeMessageRequest(
 
   let session: SessionPayload | null;
   try {
-    session = await readSessionToken(
-      request.cookies.get(SESSION_COOKIE_NAME)?.value,
-    );
+    // Same session rules as pages: a Better Auth session owns the account,
+    // so an old account cookie cannot outlive sign-out or session revocation.
+    session = await readSessionFromRequest(request);
   } catch (error) {
     const failure = proxyFailure(error);
     return {

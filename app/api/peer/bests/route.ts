@@ -9,12 +9,12 @@ import {
 import { isValidDateKey } from "@/lib/date-keys";
 import { jsonError } from "@/lib/http";
 import {
-  PEER_AGE_BANDS,
-  PEER_GENDERS,
   PEER_SEASONS,
   PEER_SPORTS,
   isPeerDistanceId,
   peerSeasonKey,
+  peerSeasonOrderError,
+  peerTimeLimit,
 } from "@/lib/peer/compare";
 import { peerErrorResponse } from "@/lib/peer/http";
 import {
@@ -22,6 +22,7 @@ import {
   PeerStoreError,
   deletePeerBests,
   isPeerStoreConfigured,
+  loadPeerProfileGroup,
   replacePeerBests,
   type PeerBestRow,
 } from "@/lib/peer/store";
@@ -41,8 +42,6 @@ const peerBestSchema = z
 
 const putBodySchema = z
   .object({
-    ageBand: z.enum(PEER_AGE_BANDS),
-    gender: z.enum(PEER_GENDERS),
     today: z
       .string()
       .refine((value) => isValidDateKey(value), "Send a valid date."),
@@ -57,7 +56,19 @@ const putBodySchema = z
           path: ["bests", index, "distanceId"],
           message: "Choose a standard distance.",
         });
-        return;
+        continue;
+      }
+      const limit = peerTimeLimit(best.distanceId);
+      if (
+        limit &&
+        (best.timeSeconds < limit.minSeconds ||
+          best.timeSeconds > limit.maxSeconds)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["bests", index, "timeSeconds"],
+          message: "This best time is outside the range for a standard distance.",
+        });
       }
     }
   });
@@ -90,10 +101,13 @@ function toRows(data: PutBody): PeerBestRow[] {
 }
 
 /**
- * Save the signed-in athlete's best times and group, replacing the previous
- * set. This is how an athlete joins peer comparison or refreshes their times.
- * Only the best time per standard distance and season is stored; activity
- * names, dates, and streams are never sent.
+ * Save the signed-in athlete's best times, replacing the previous set. This
+ * is how an athlete joins peer comparison or refreshes their times.
+ *
+ * The age group and gender come from the athlete's saved Settings, never from
+ * the request body, and their opt-in must be on. Times must fit the standard
+ * distance and keep the seasons in order. Activity names, dates, and streams
+ * are never sent.
  */
 export async function PUT(request: NextRequest) {
   if (!isSameOriginRequest(request)) {
@@ -128,12 +142,28 @@ export async function PUT(request: NextRequest) {
     return jsonError(503, "peer_store_not_configured", PEER_NOT_CONFIGURED_MESSAGE);
   }
 
+  const rows = toRows(parsed.data);
+  const orderError = peerSeasonOrderError(rows);
+  if (orderError) {
+    return jsonError(400, "validation_error", orderError, {
+      field: "bests",
+    });
+  }
+
   try {
+    const group = await loadPeerProfileGroup(session.account.id);
+    if (!group) {
+      return jsonError(
+        403,
+        "peer_not_joined",
+        "Turn on Join peer comparison in Settings → Account → Peer comparison, then try again.",
+      );
+    }
     const saved = await replacePeerBests({
       accountId: session.account.id,
-      ageBand: parsed.data.ageBand,
-      gender: parsed.data.gender,
-      bests: toRows(parsed.data),
+      ageBand: group.ageBand,
+      gender: group.gender,
+      bests: rows,
     });
     return noStoreJson({ ok: true, saved });
   } catch (error) {

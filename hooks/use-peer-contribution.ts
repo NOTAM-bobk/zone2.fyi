@@ -44,6 +44,7 @@ export function usePeerContribution({
   today: DateKey | null;
 }) {
   const sync = useAccountSync();
+  const syncStatus = sync.status;
   const { preferences } = usePreferences();
   const profile = preferences.trainingProfile;
   const optedIn = profile?.peerComparison === true;
@@ -52,6 +53,9 @@ export function usePeerContribution({
 
   useEffect(() => {
     if (!enabled || !ready || !today || !sync.enabled) return;
+    // Wait for a settings save in progress: the server reads the group and
+    // opt-in from the saved Settings copy, not from this request.
+    if (syncStatus === "saving") return;
     let cancelled = false;
 
     if (optedIn && ageBand && gender) {
@@ -65,7 +69,7 @@ export function usePeerContribution({
       if (readPeerDigest() === digest) return;
       void apiJson<{ ok: true; saved: number }>("/api/peer/bests", {
         method: "PUT",
-        body: JSON.stringify({ ageBand, gender, today, bests }),
+        body: JSON.stringify({ today, bests }),
       })
         .then(() => {
           if (!cancelled) writePeerDigest(digest);
@@ -105,6 +109,7 @@ export function usePeerContribution({
     optedIn,
     ready,
     sync.enabled,
+    syncStatus,
     today,
   ]);
 }

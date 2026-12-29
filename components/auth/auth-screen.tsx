@@ -68,7 +68,7 @@ export function mapOAuthError(code: string | null | undefined): string | null {
     case "cancelled":
       return "Gmail sign-in was cancelled. Try again when you are ready.";
     case "account_not_linked":
-      return "An account with this email already exists, but Gmail could not be linked to it. Sign in with your email and password, then try Gmail again.";
+      return "An account with this email already exists. Sign in with your email and password instead.";
     case "state_mismatch":
     case "state_not_found":
     case "please_restart_the_process":

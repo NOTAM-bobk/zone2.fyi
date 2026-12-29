@@ -384,13 +384,22 @@ export async function findOAuthCodeByHash(
   };
 }
 
-export async function markOAuthCodeUsed(codeId: string): Promise<void> {
-  await accountStoreRest<null>("mytempo_oauth_codes", {
-    method: "PATCH",
-    query: { id: `eq.${codeId}` },
-    prefer: "return=minimal",
-    body: { used_at: new Date().toISOString() },
-  });
+/**
+ * Mark one unused code as used. The conditional update makes redemption
+ * atomic: when two requests race with the same code, only the request that
+ * changes the row gets true.
+ */
+export async function consumeOAuthCode(codeId: string): Promise<boolean> {
+  const rows = await accountStoreRest<{ id?: unknown }[]>(
+    "mytempo_oauth_codes",
+    {
+      method: "PATCH",
+      query: { select: "id", id: `eq.${codeId}`, used_at: "is.null" },
+      prefer: "return=representation",
+      body: { used_at: new Date().toISOString() },
+    },
+  );
+  return Array.isArray(rows) && rows.length > 0;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -495,8 +504,14 @@ export async function revokeOAuthTokenById(tokenId: string): Promise<void> {
   });
 }
 
+/**
+ * Rotate a token only while the presented refresh hash is still current and
+ * the token is not revoked. Returns false when another request already used
+ * the refresh token, so a replay cannot mint a second token pair.
+ */
 export async function rotateOAuthToken(
   tokenId: string,
+  previousRefreshTokenHash: string,
   next: {
     scopes: readonly ApiScope[];
     accessTokenHash: string;
@@ -504,20 +519,29 @@ export async function rotateOAuthToken(
     accessExpiresAt: string;
     refreshExpiresAt: string;
   },
-): Promise<void> {
-  await accountStoreRest<null>("mytempo_oauth_tokens", {
-    method: "PATCH",
-    query: { id: `eq.${tokenId}`, revoked_at: "is.null" },
-    prefer: "return=minimal",
-    body: {
-      scopes: formatScopes(next.scopes),
-      access_token_hash: next.accessTokenHash,
-      refresh_token_hash: next.refreshTokenHash,
-      access_expires_at: next.accessExpiresAt,
-      refresh_expires_at: next.refreshExpiresAt,
-      last_used_at: new Date().toISOString(),
+): Promise<boolean> {
+  const rows = await accountStoreRest<{ id?: unknown }[]>(
+    "mytempo_oauth_tokens",
+    {
+      method: "PATCH",
+      query: {
+        select: "id",
+        id: `eq.${tokenId}`,
+        refresh_token_hash: `eq.${previousRefreshTokenHash}`,
+        revoked_at: "is.null",
+      },
+      prefer: "return=representation",
+      body: {
+        scopes: formatScopes(next.scopes),
+        access_token_hash: next.accessTokenHash,
+        refresh_token_hash: next.refreshTokenHash,
+        access_expires_at: next.accessExpiresAt,
+        refresh_expires_at: next.refreshExpiresAt,
+        last_used_at: new Date().toISOString(),
+      },
     },
-  });
+  );
+  return Array.isArray(rows) && rows.length > 0;
 }
 
 export async function revokeOAuthConnectionForAccount(
