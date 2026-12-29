@@ -392,6 +392,10 @@ export function WorkoutBuilder({
     ...(canUseCoros ? (["coros"] as const) : []),
   ];
 
+  const targetOptions = TARGET_DESTINATION_OPTIONS.filter((option) =>
+    availableTargets.includes(option.value),
+  );
+
   const [targetPreference, setTargetPreference] = useState<PlanTarget | null>(
     null,
   );
@@ -1034,7 +1038,7 @@ export function WorkoutBuilder({
                     name="planTarget"
                     labelledBy="plan-target-label"
                     value={target}
-                    options={TARGET_DESTINATION_OPTIONS}
+                    options={targetOptions}
                     onChange={setTargetPreference}
                     disabled={isBusy}
                     className="shrink-0"
