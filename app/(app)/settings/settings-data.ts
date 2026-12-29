@@ -18,6 +18,8 @@ import { providersFromSession } from "@/lib/providers";
 import { requireSession } from "@/lib/session-server";
 import { isStravaConfigured } from "@/lib/strava/config";
 import { buildStravaNotice } from "@/lib/strava/notices";
+import { isWahooConfigured } from "@/lib/wahoo/config";
+import { buildWahooNotice } from "@/lib/wahoo/notices";
 import type { ComponentProps } from "react";
 import type { SettingsPanel } from "@/components/settings/settings-panel";
 
@@ -76,6 +78,7 @@ export type SettingsSearchParams = {
   googleCleanup?: string | string[];
   fitbit?: string | string[];
   coros?: string | string[];
+  wahoo?: string | string[];
   welcome?: string | string[];
 };
 
@@ -103,6 +106,7 @@ export async function loadSettingsPanelProps(
       providers.googleCalendar ||
       providers.fitbit ||
       providers.coros ||
+      providers.wahoo ||
       session.aiApiKey,
   );
   const fitbitNotice = buildFitbitNotice(params);
@@ -126,6 +130,8 @@ export async function loadSettingsPanelProps(
         ? FITBIT_HEALTH_SIGNUP_URL
         : null,
     corosNotice: buildCorosNotice(params),
+    wahooConfigured: isWahooConfigured(),
+    wahooNotice: buildWahooNotice(params),
     account: session.account ?? null,
     welcome,
     readOnly: Boolean(session.demo),

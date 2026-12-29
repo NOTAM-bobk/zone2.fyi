@@ -32,6 +32,8 @@ import {
   hasCorosAccount,
   setRefreshedCorosSession,
 } from "@/lib/coros/session";
+import { buildWahooProxyPayload } from "@/lib/wahoo/proxy";
+import { hasWahooAccount } from "@/lib/wahoo/session";
 import { buildFitbitProxyPayload } from "@/lib/fitbit/proxy";
 import {
   ensureFitbitTokens,
@@ -137,7 +139,13 @@ type RouteSession = SessionPayload & {
    */
   corosOnly?: boolean;
   /**
-   * Set when intervals.icu, Garmin, Fitbit, and COROS are not connected. Only curves
+   * Set when intervals.icu, Garmin, Fitbit, and COROS are not connected but
+   * Wahoo is. Reads are answered from webhook-imported Wahoo workout
+   * summaries and calendar events are kept in the account.
+   */
+  wahooOnly?: boolean;
+  /**
+   * Set when intervals.icu, Garmin, Fitbit, COROS, and Wahoo are not connected. Only curves
    * built from the account's uploaded activity files are answered.
    */
   filesOnly?: boolean;
@@ -217,6 +225,18 @@ async function authenticate(request: NextRequest): Promise<AuthResult> {
         apiKey: "",
         athleteId: "coros",
         corosOnly: true,
+      },
+    };
+  }
+
+  if ((!session.apiKey || !session.athleteId) && hasWahooAccount(session)) {
+    return {
+      ok: true,
+      session: {
+        ...session,
+        apiKey: "",
+        athleteId: "wahoo",
+        wahooOnly: true,
       },
     };
   }
@@ -739,6 +759,62 @@ async function corosRead(
   }
 }
 
+/** Wahoo-backed reads from workout summaries imported by the webhook. */
+async function wahooRead(
+  session: RouteSession,
+  target: NonNullable<ReturnType<typeof resolveProxyTarget>>,
+  path: string[],
+): Promise<NextResponse> {
+  const account = session.account;
+  if (!account) {
+    return jsonError(
+      409,
+      "account_required",
+      "Sign in to your zone2 account to see Wahoo activities.",
+    );
+  }
+  try {
+    const payload = await buildWahooProxyPayload(target, path, {
+      accountId: account.id,
+      accountName: account.displayName,
+      loadAccountEvents: () => listAccountEvents(account.id, 1_000),
+    });
+    if (!payload) {
+      return jsonError(404, "not_found", "Wahoo has no data for this item.");
+    }
+    if (target.resource === "activityDetail") {
+      await applyAccountActivityMeta(payload, account, path[1] ?? "");
+    }
+    const responsePayload = await applyStatEditsToPayload(
+      payload,
+      target.resource,
+      account,
+      path[1] ?? "",
+    );
+    const response = NextResponse.json(responsePayload);
+    response.headers.set(
+      "Cache-Control",
+      target.resource === "events"
+        ? "no-store"
+        : "private, max-age=60, stale-while-revalidate=300",
+    );
+    response.headers.set("Vary", "Cookie");
+    return response;
+  } catch (error) {
+    if (
+      error instanceof ActivityStoreError ||
+      error instanceof ActivityStorageError
+    ) {
+      return jsonError(error.status, error.code, error.message);
+    }
+    return jsonError(
+      502,
+      "storage_error",
+      "Your Wahoo activities could not be read. Try again.",
+    );
+  }
+}
+
 /** Calendar events for Garmin-only and Fitbit-only sessions live in the signed-in account. */
 async function handleAccountEventMutation(
   session: RouteSession,
@@ -877,6 +953,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
   if (session.corosOnly) {
     return corosRead(request, session, target, path);
+  }
+
+  if (session.wahooOnly) {
+    return wahooRead(session, target, path);
   }
 
   try {
@@ -1110,7 +1190,7 @@ async function handleEventMutation(
     }
   }
 
-  if (session.garminOnly || session.fitbitOnly || session.corosOnly) {
+  if (session.garminOnly || session.fitbitOnly || session.corosOnly || session.wahooOnly) {
     return handleAccountEventMutation(session, target, input);
   }
 
@@ -1324,12 +1404,12 @@ async function handleActivityUpdate(
     ...(carbsIngestedGrams !== undefined ? { carbsIngestedGrams } : {}),
   };
 
-  if (session.garminOnly || session.fitbitOnly || session.corosOnly) {
+  if (session.garminOnly || session.fitbitOnly || session.corosOnly || session.wahooOnly) {
     if (!session.account) {
       return jsonError(
         409,
         "account_required",
-        "Sign in to your zone2 account to edit Garmin, Fitbit, or COROS activities.",
+        "Sign in to your zone2 account to edit Garmin, Fitbit, COROS, or Wahoo activities.",
       );
     }
     try {
@@ -1421,7 +1501,7 @@ async function handleActivityUpload(
   if ("response" in authorized) return authorized.response;
   const { session } = authorized;
   if (session.demo) return demoReadOnlyResponse();
-  if (session.garminOnly || session.fitbitOnly || session.corosOnly) return garminUploadResponse();
+  if (session.garminOnly || session.fitbitOnly || session.corosOnly || session.wahooOnly) return garminUploadResponse();
 
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
   if (!contentType.startsWith("multipart/form-data")) {
@@ -1529,7 +1609,7 @@ async function handleManualActivity(
   if ("response" in authorized) return authorized.response;
   const { session } = authorized;
   if (session.demo) return demoReadOnlyResponse();
-  if (session.garminOnly || session.fitbitOnly || session.corosOnly) return garminUploadResponse();
+  if (session.garminOnly || session.fitbitOnly || session.corosOnly || session.wahooOnly) return garminUploadResponse();
 
   const parsedBody = await readJsonBody(request);
   if (!parsedBody.ok) return parsedBody.response;

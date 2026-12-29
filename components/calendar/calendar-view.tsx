@@ -1342,6 +1342,7 @@ export function CalendarView({
               }
               onEditTask={providers.googleTasks ? handleEditTask : undefined}
               taskBusyId={taskCompletingId}
+              wahooConnected={providers.wahoo}
             />
           ) : null}
 

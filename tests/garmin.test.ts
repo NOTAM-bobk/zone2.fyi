@@ -547,6 +547,7 @@ describe("Garmin session and validation support", () => {
       garmin: true,
       fitbit: false,
       coros: false,
+      wahoo: false,
       strava: false,
       garminMcp: false,
 
@@ -574,6 +575,7 @@ describe("Garmin session and validation support", () => {
       garmin: true,
       fitbit: false,
       coros: false,
+      wahoo: false,
       strava: false,
       garminMcp: false,
 
@@ -593,6 +595,7 @@ describe("Garmin session and validation support", () => {
       garmin: false,
       fitbit: false,
       coros: false,
+      wahoo: false,
       strava: false,
       garminMcp: false,
 

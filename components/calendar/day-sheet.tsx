@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { ComplianceBadge } from "@/components/calendar/compliance-badge";
 import { DayForecast } from "@/components/calendar/day-forecast";
+import { SendToWahooButton } from "@/components/calendar/send-to-wahoo-button";
 import { buttonClassName } from "@/components/ui/button";
 import { LimitedBadge } from "@/components/ui/limited-badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -309,6 +310,7 @@ function SheetEventCard({
   onCompleteTask,
   onEditTask,
   taskBusy = false,
+  wahooConnected = false,
 }: {
   event: CalendarEventSummary;
   unitSystem: UnitSystem;
@@ -321,6 +323,7 @@ function SheetEventCard({
   onCompleteTask?: () => void;
   onEditTask?: () => void;
   taskBusy?: boolean;
+  wahooConnected?: boolean;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const isNote = event.category === "NOTE";
@@ -587,6 +590,10 @@ function SheetEventCard({
           </button>
         </div>
       ) : null}
+
+      {wahooConnected && event.category === "WORKOUT" ? (
+        <SendToWahooButton event={event} />
+      ) : null}
     </article>
   );
 }
@@ -609,6 +616,7 @@ export function DaySheet({
   onCompleteTask,
   onEditTask,
   taskBusyId = null,
+  wahooConnected = false,
 }: {
   dateKey: string;
   activities: readonly ActivitySummary[];
@@ -630,6 +638,7 @@ export function DaySheet({
   onCompleteTask?: (event: CalendarEventSummary) => void;
   onEditTask?: (event: CalendarEventSummary) => void;
   taskBusyId?: string | null;
+  wahooConnected?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const unitSystem = useUnitSystem();
@@ -865,6 +874,7 @@ export function DaySheet({
                               : undefined
                           }
                           taskBusy={taskBusyId === event.id}
+                          wahooConnected={wahooConnected}
                         />
                       ))}
                     </div>

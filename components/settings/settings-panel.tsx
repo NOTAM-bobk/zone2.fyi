@@ -8,6 +8,7 @@ import {
   ArrowRight,
   ArrowUp,
   Bell,
+  Bike,
   CircleUserRound,
   LifeBuoy,
   Palette,
@@ -50,6 +51,7 @@ import { BillingSettings } from "@/components/settings/billing-settings";
 import { ConnectionKeySettings } from "@/components/settings/connection-key-settings";
 import { CorosConnectionSettings } from "@/components/settings/coros-connection-settings";
 import { FitbitConnectionSettings } from "@/components/settings/fitbit-connection-settings";
+import { WahooConnectionSettings } from "@/components/settings/wahoo-connection-settings";
 import { GearSettingsSection } from "@/components/settings/gear-settings";
 import {
   AddConnectionForm,
@@ -153,6 +155,13 @@ const CONNECTIONS: readonly ConnectionMeta[] = [
     iconClass: "bg-data-soft text-data",
   },
   {
+    id: "wahoo",
+    name: "Wahoo",
+    summary: "ELEMNT, KICKR, and workout sync",
+    icon: Bike,
+    iconClass: "bg-data-soft text-data",
+  },
+  {
     id: "strava",
     name: "Strava",
     summary: "Rename, describe, and tag activities",
@@ -201,7 +210,7 @@ type ConnectionGroup = { title: string; ids: readonly ProviderId[] };
 const CONNECTION_GROUPS: readonly ConnectionGroup[] = [
   {
     title: "Training data",
-    ids: ["intervals", "garmin", "fitbit", "coros", "strava"],
+    ids: ["intervals", "garmin", "fitbit", "coros", "wahoo", "strava"],
   },
   { title: "Calendar & tasks", ids: ["googleCalendar", "googleTasks", "todoist"] },
   { title: "AI", ids: ["ai", "garminMcp"] },
@@ -289,7 +298,7 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         label: "Connections",
         icon: Link2,
         keywords:
-          "intervals.icu garmin connect fitbit coros strava mcp todoist google tasks calendar ai coach key token upload add activity sources wearable storage",
+          "intervals.icu garmin connect fitbit coros wahoo elemnt kickr strava mcp todoist google tasks calendar ai coach key token upload add activity sources wearable storage",
       },
       {
         id: "api",
@@ -436,6 +445,8 @@ export function SettingsPanel({
   fitbitNotice = null,
   fitbitNoticeSignupUrl = null,
   corosNotice = null,
+  wahooConfigured = false,
+  wahooNotice = null,
   account = null,
   welcome = false,
   keyStorage = "account",
@@ -456,6 +467,8 @@ export function SettingsPanel({
   /** Link to Google Health when the notice explains an unlinked account. */
   fitbitNoticeSignupUrl?: string | null;
   corosNotice?: { tone: "success" | "error"; message: string } | null;
+  wahooConfigured?: boolean;
+  wahooNotice?: { tone: "success" | "error"; message: string } | null;
   account?: AccountInfo | null;
   welcome?: boolean;
   keyStorage?: "account" | "local";
@@ -484,7 +497,8 @@ export function SettingsPanel({
       googleTasksNotice ||
       googleCalendarNotice ||
       fitbitNotice ||
-      corosNotice,
+      corosNotice ||
+      wahooNotice,
   );
   const [section, setSection] = useState<SectionId>(
     hasNotice ? "connections" : "account",
@@ -567,19 +581,22 @@ export function SettingsPanel({
     providers.garmin ||
     providers.fitbit ||
     providers.coros ||
+    providers.wahoo ||
     providers.strava;
   const canRemoveGarmin =
     hasAccount ||
     providers.intervals ||
     providers.fitbit ||
     providers.coros ||
+    providers.wahoo ||
     providers.strava;
   const canRemoveStrava =
     hasAccount ||
     providers.intervals ||
     providers.garmin ||
     providers.fitbit ||
-    providers.coros;
+    providers.coros ||
+    providers.wahoo;
   const athletePending = providers.intervals && isPending;
   const accountGate = (
     <InlineAlert tone="info" className="mt-3">
@@ -788,6 +805,59 @@ export function SettingsPanel({
           intervalsConnected={providers.intervals}
           garminConnected={providers.garmin}
           fitbitConnected={providers.fitbit}
+          accountName={account?.displayName || null}
+        />
+      );
+    }
+
+    if (id === "wahoo") {
+      if (!providers.wahoo) {
+        return (
+          <>
+            <p className="max-w-xl text-sm leading-relaxed text-muted">
+              Connect your Wahoo account to import workout summaries into
+              Activities, and to send planned workouts to your ELEMNT or KICKR.
+            </p>
+            {!account ? (
+              accountGate
+            ) : wahooConfigured ? (
+              <>
+                {/* OAuth start is a server redirect, so it needs a full page load. */}
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                <a
+                  href="/api/wahoo/oauth/start?returnTo=/settings"
+                  className={buttonClassName({ className: "mt-4" })}
+                >
+                  <Link2 aria-hidden="true" className="size-4" strokeWidth={1.9} />
+                  Connect Wahoo
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-4"
+                    strokeWidth={1.9}
+                  />
+                </a>
+                <p className="mt-3 text-xs leading-relaxed text-muted">
+                  You sign in on Wahoo. zone2.fyi never sees your Wahoo
+                  password.
+                </p>
+              </>
+            ) : (
+              <InlineAlert tone="info" className="mt-4">
+                <span>
+                  Wahoo isn&apos;t available right now. Something&apos;s not
+                  right. Try again in a moment.
+                </span>
+              </InlineAlert>
+            )}
+          </>
+        );
+      }
+      return (
+        <WahooConnectionSettings
+          intervalsConnected={providers.intervals}
+          garminConnected={providers.garmin}
+          fitbitConnected={providers.fitbit}
+          corosConnected={providers.coros}
           accountName={account?.displayName || null}
         />
       );
@@ -1122,6 +1192,9 @@ export function SettingsPanel({
       ) : null}
       {corosNotice ? (
         <InlineAlert tone={corosNotice.tone}>{corosNotice.message}</InlineAlert>
+      ) : null}
+      {wahooNotice ? (
+        <InlineAlert tone={wahooNotice.tone}>{wahooNotice.message}</InlineAlert>
       ) : null}
       {fitbitNotice ? (
         <InlineAlert tone={fitbitNotice.tone}>

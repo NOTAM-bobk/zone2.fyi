@@ -137,6 +137,11 @@ function hasProviderCredentials(session: SessionPayload): boolean {
       (session.corosAccessToken &&
         session.corosRefreshToken &&
         session.corosConnectedAt) ||
+      (session.wahooAccessToken &&
+        session.wahooRefreshToken &&
+        session.wahooExpiresAt &&
+        session.wahooConnectedAt &&
+        session.wahooUserId) ||
       (session.stravaAccessToken &&
         session.stravaRefreshToken &&
         session.stravaAthleteId),
@@ -219,8 +224,9 @@ export type IntervalsSession = SessionPayload & {
 };
 
 /**
- * Session for pages that read training data from intervals.icu, Garmin, or
- * Fitbit (Calendar, Activities, Fitness, Tools). Returns null when none is set.
+ * Session for pages that read training data from intervals.icu, Garmin,
+ * Fitbit, COROS, or Wahoo (Calendar, Activities, Fitness, Tools). Returns null
+ * when none is set.
  */
 export async function readTrainingDataSession(): Promise<SessionPayload | null> {
   const session = await requireSession();
@@ -234,7 +240,12 @@ export async function readTrainingDataSession(): Promise<SessionPayload | null> 
     (session.corosAccessToken &&
       session.corosRefreshToken &&
       session.corosConnectedAt &&
-      session.corosMcpUrl)
+      session.corosMcpUrl) ||
+    (session.wahooAccessToken &&
+      session.wahooRefreshToken &&
+      session.wahooExpiresAt &&
+      session.wahooConnectedAt &&
+      session.wahooUserId)
   ) {
     return session;
   }

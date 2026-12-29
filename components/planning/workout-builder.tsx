@@ -79,12 +79,14 @@ import {
   type TimelineBlock,
 } from "@/lib/workout-timeline";
 import { cn } from "@/lib/utils";
+import { validateWahooScheduleDate } from "@/lib/wahoo/workout";
 
 /**
- * Single structured workout for intervals.icu or Garmin Connect: name, warm
- * up, main set, cool down, with a live preview beside the form.
+ * Single structured workout for intervals.icu, Garmin Connect, COROS, or
+ * Wahoo: name, warm up, main set, cool down, with a live preview beside the
+ * form.
  */
-type PlanTarget = "calendar" | "garmin" | "coros";
+type PlanTarget = "calendar" | "garmin" | "coros" | "wahoo";
 type BuildMode = "timeline" | "form" | "text";
 
 type BuiltPreview =
@@ -112,6 +114,7 @@ const TARGET_DESTINATION_OPTIONS: readonly SegmentedOption<PlanTarget>[] = [
   { value: "calendar", label: "intervals.icu calendar" },
   { value: "garmin", label: "Garmin Connect" },
   { value: "coros", label: "COROS" },
+  { value: "wahoo", label: "Wahoo" },
 ];
 
 const INTERVAL_MODE_OPTIONS: readonly SegmentedOption<WorkoutIntervalMode>[] = [
@@ -379,17 +382,21 @@ export function WorkoutBuilder({
   const canUseCalendar = providers.intervals;
   const canUseGarmin = providers.garminMcp;
   const canUseCoros = providers.coros;
+  const canUseWahoo = providers.wahoo;
   const defaultTarget: PlanTarget | null = canUseCalendar
     ? "calendar"
     : canUseGarmin
       ? "garmin"
       : canUseCoros
         ? "coros"
-        : null;
+        : canUseWahoo
+          ? "wahoo"
+          : null;
   const availableTargets: PlanTarget[] = [
     ...(canUseCalendar ? (["calendar"] as const) : []),
     ...(canUseGarmin ? (["garmin"] as const) : []),
     ...(canUseCoros ? (["coros"] as const) : []),
+    ...(canUseWahoo ? (["wahoo"] as const) : []),
   ];
 
   const targetOptions = TARGET_DESTINATION_OPTIONS.filter((option) =>
@@ -777,6 +784,20 @@ export function WorkoutBuilder({
       return;
     }
 
+    if (target === "wahoo") {
+      const date = built.plan.scheduleDate?.trim() ?? "";
+      const checkedDate = date ? validateWahooScheduleDate(date) : null;
+      if (!date || (checkedDate && !checkedDate.ok)) {
+        setErrors({
+          scheduleDate: date
+            ? (checkedDate && !checkedDate.ok ? checkedDate.message : "Choose a valid date.")
+            : "Choose a date to schedule this workout in Wahoo.",
+        });
+        focusField("scheduleDate");
+        return;
+      }
+    }
+
     if (target === "calendar") {
       const repeated = buildRepeatedWorkoutEventInputs(
         built.plan,
@@ -852,7 +873,11 @@ export function WorkoutBuilder({
     setIsBusy(true);
     try {
       const data = await apiJson<{ ok: true; message: string }>(
-        target === "coros" ? "/api/coros/workouts" : "/api/garmin-mcp/workouts",
+        target === "coros"
+          ? "/api/coros/workouts"
+          : target === "wahoo"
+            ? "/api/wahoo/workouts"
+            : "/api/garmin-mcp/workouts",
         {
           method: "POST",
           body: JSON.stringify(built.plan),
@@ -875,7 +900,9 @@ export function WorkoutBuilder({
         ? "Leave empty to save it in Garmin Connect without a date."
         : target === "coros"
           ? "Leave empty to save it in your COROS workout library, or add a date (up to 90 days ahead) to schedule it on your COROS calendar."
-          : "Optional. Add a date so the workout lands on that day when imported.";
+          : target === "wahoo"
+            ? "Required. Wahoo schedules the workout on this date (today through one year ahead); it syncs to ELEMNT and KICKR within 6 days of it."
+            : "Optional. Add a date so the workout lands on that day when imported.";
 
   let repeatHint: string | undefined;
   if (target === "calendar" && preview.ok && form.repeatDays.length > 0) {
@@ -954,7 +981,7 @@ export function WorkoutBuilder({
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
                 {libraryMode
                   ? "Build one structured workout, then save it to your workout library. Pick it later when you plan an activity for an athlete."
-                  : "Build one structured workout on a timeline, then export it or send it to intervals.icu, Garmin Connect, or COROS."}
+                  : "Build one structured workout on a timeline, then export it or send it to intervals.icu, Garmin Connect, COROS, or Wahoo."}
               </p>
             </div>
             <MascotBadge
@@ -973,8 +1000,8 @@ export function WorkoutBuilder({
                   </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-muted">
                     Download the .zwo file or copy the steps now. Connect
-                    intervals.icu, Garmin MCP, or COROS in Settings to send
-                    workouts directly.
+                    intervals.icu, Garmin MCP, COROS, or Wahoo in Settings to
+                    send workouts directly.
                   </p>
                 </div>
                 <Link
@@ -1031,7 +1058,9 @@ export function WorkoutBuilder({
                         ? "Saves a planned workout to intervals.icu. It needs a date."
                         : target === "coros"
                           ? "Creates the workout in COROS. Add a date to schedule it on your COROS calendar; it syncs to your watch with the COROS app."
-                          : "Creates the workout in Garmin Connect through your Garmin MCP server."}
+                          : target === "wahoo"
+                            ? "Uploads a Wahoo plan and schedules it as a workout on its date. It shows in the Wahoo app and on your ELEMNT or KICKR."
+                            : "Creates the workout in Garmin Connect through your Garmin MCP server."}
                     </p>
                   </div>
                   <SegmentedControl
@@ -1109,7 +1138,7 @@ export function WorkoutBuilder({
                           error={errors.scheduleDate}
                           errorId={errorId("scheduleDate")}
                           hint={scheduleHint}
-                          optional={target !== "calendar"}
+                          optional={target !== "calendar" && target !== "wahoo"}
                         >
                           <input
                             id="workout-scheduleDate"
@@ -2148,7 +2177,7 @@ export function WorkoutBuilder({
                           </p>
                           <p className="mt-1.5">
                             Export .zwo, copy steps, or send to your calendar,
-                            Garmin, or COROS from any text. Saving to a workout
+                            Garmin, COROS, or Wahoo from any text. Saving to a workout
                             library works when the text has one warm-up, one
                             repeat set, and one cool-down.
                           </p>
@@ -2182,7 +2211,9 @@ export function WorkoutBuilder({
                                 : "Saving workout..."
                               : target === "coros"
                                 ? "Sending to COROS..."
-                                : "Creating workout..."
+                                : target === "wahoo"
+                                  ? "Sending to Wahoo..."
+                                  : "Creating workout..."
                             : target === "calendar"
                               ? form.repeatDays.length > 0
                                 ? "Add workouts to calendar"
@@ -2191,7 +2222,9 @@ export function WorkoutBuilder({
                                 ? form.scheduleDate.trim()
                                   ? "Schedule in COROS"
                                   : "Save to COROS"
-                                : "Create workout"}
+                                : target === "wahoo"
+                                  ? "Send to Wahoo"
+                                  : "Create workout"}
                       </Button>
                     ) : (
                       <p className="text-xs leading-relaxed text-muted">

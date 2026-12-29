@@ -24,10 +24,12 @@ export function DataError({
     (error.status === 401 ||
       error.code === "reauth_required" ||
       error.code === "fitbit_reauth_required" ||
-      error.code === "coros_reauth_required");
+      error.code === "coros_reauth_required" ||
+      error.code === "wahoo_reauth_required");
   const isFitbit = error instanceof ApiClientError && error.code === "fitbit_reauth_required";
   const isCoros = error instanceof ApiClientError && error.code === "coros_reauth_required";
-  const isWearableReconnect = isFitbit || isCoros;
+  const isWahoo = error instanceof ApiClientError && error.code === "wahoo_reauth_required";
+  const isWearableReconnect = isFitbit || isCoros || isWahoo;
   const message =
     error instanceof ApiClientError
       ? error.message
@@ -52,7 +54,9 @@ export function DataError({
                 ? "Reconnect your COROS connection"
                 : isFitbit
                   ? "Reconnect your Fitbit connection"
-                  : "Reconnect your intervals.icu account"
+                  : isWahoo
+                    ? "Reconnect your Wahoo connection"
+                    : "Reconnect your intervals.icu account"
               : title}
           </h2>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">

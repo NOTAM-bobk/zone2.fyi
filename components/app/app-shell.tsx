@@ -257,7 +257,9 @@ export function AppShell({
         ? "/fitness"
         : providers.fitbit || providers.coros
           ? "/fitness"
-          : providers.strava
+          : providers.wahoo
+            ? "/activities"
+            : providers.strava
             ? "/automation"
             : account
               ? "/settings"
@@ -412,7 +414,8 @@ export function AppShell({
           providers.intervals ||
           providers.garmin ||
           providers.fitbit ||
-          providers.coros
+          providers.coros ||
+          providers.wahoo
         }
       />
       {providers.intervals && !demo ? (

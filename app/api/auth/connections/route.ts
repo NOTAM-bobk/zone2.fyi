@@ -25,6 +25,12 @@ import { validateAthleteConnection } from "@/lib/intervals/server";
 import { providersFromSession } from "@/lib/providers";
 import { todoistConnectFailure } from "@/lib/todoist/errors";
 import { validateTodoistConnection } from "@/lib/todoist/server";
+import {
+  ensureWahooTokens,
+  getWahooConnection,
+} from "@/lib/wahoo/session";
+import { unlinkWahooAccount } from "@/lib/wahoo/store";
+import { revokeWahooPermissions } from "@/lib/wahoo/tokens";
 import { connectRateLimiter } from "@/lib/security/rate-limit";
 import { isSameOriginRequest } from "@/lib/security/same-origin";
 import { readSessionFromCookies } from "@/lib/session-server";
@@ -349,6 +355,12 @@ export async function DELETE(request: NextRequest) {
     delete nextCredentials.corosResource;
     delete nextCredentials.corosRevocationEndpoint;
     delete nextCredentials.corosScope;
+  } else if (parsed.data.provider === "wahoo") {
+    delete nextCredentials.wahooAccessToken;
+    delete nextCredentials.wahooRefreshToken;
+    delete nextCredentials.wahooExpiresAt;
+    delete nextCredentials.wahooConnectedAt;
+    delete nextCredentials.wahooUserId;
   } else if (parsed.data.provider === "googleTasks") {
     delete nextCredentials.googleTasksAccessToken;
     delete nextCredentials.googleTasksRefreshToken;
@@ -386,12 +398,29 @@ export async function DELETE(request: NextRequest) {
     // Best effort: COROS may already have revoked the token.
     await revokeCorosToken(corosRevoke).catch(() => false);
   }
+  if (parsed.data.provider === "wahoo") {
+    // Best effort: revoke the Wahoo grant, then drop the webhook link and
+    // imported Wahoo activities for this account.
+    const connection = getWahooConnection(session);
+    if (connection) {
+      try {
+        const { accessToken } = await ensureWahooTokens(connection);
+        await revokeWahooPermissions(accessToken).catch(() => false);
+      } catch {
+        // The grant may already be gone; removal still continues.
+      }
+    }
+    if (session.account) {
+      await unlinkWahooAccount(session.account.id).catch(() => undefined);
+    }
+  }
 
   if (
     !providers.intervals &&
     !providers.garmin &&
     !providers.fitbit &&
     !providers.coros &&
+    !providers.wahoo &&
     !providers.strava &&
     !providers.todoist &&
     !providers.googleTasks &&

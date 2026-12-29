@@ -16,9 +16,10 @@ import {
  * Backend storage for connection keys.
  *
  * Only provider keys and tokens live here: intervals.icu, Garmin, Fitbit
- * (Google Health), Strava, Garmin MCP, Todoist, Google Tasks/Calendar, and AI
- * settings. Activities, wellness, streams, and other
- * fitness data are never uploaded or stored. Keys are encrypted with AES-GCM
+ * (Google Health), COROS, Wahoo, Strava, Garmin MCP, Todoist, Google
+ * Tasks/Calendar, and AI settings. Activities, wellness, streams, and other
+ * fitness data are never uploaded or stored here (Wahoo webhook workout
+ * summaries live in the separate mytempo_wahoo_activities table). Keys are encrypted with AES-GCM
  * using the deployment session secret before they reach Supabase, so the
  * database holds ciphertext only.
  *
@@ -58,6 +59,8 @@ const COROS_MCP_URL_PATTERN =
   /^https:\/\/(?:mcp|mcpus|mcpeu|mcpcn)\.coros\.com\/mcp$/;
 const COROS_ENDPOINT_PATTERN = /^https:\/\/[\x21-\x7E]{1,300}$/;
 const COROS_SCOPE_PATTERN = /^[A-Za-z0-9_.: /-]{1,200}$/;
+const WAHOO_TOKEN_PATTERN = /^[\x21-\x7E]{8,8192}$/;
+const WAHOO_USER_ID_PATTERN = /^\d{1,20}$/;
 
 export type ConnectionKeys = {
   apiKey?: string;
@@ -103,6 +106,11 @@ export type ConnectionKeys = {
   corosResource?: string;
   corosRevocationEndpoint?: string;
   corosScope?: string;
+  wahooAccessToken?: string;
+  wahooRefreshToken?: string;
+  wahooExpiresAt?: number;
+  wahooConnectedAt?: number;
+  wahooUserId?: string;
 };
 
 const connectionKeysSchema = z
@@ -150,6 +158,11 @@ const connectionKeysSchema = z
     corosResource: z.string().regex(COROS_ENDPOINT_PATTERN).optional(),
     corosRevocationEndpoint: z.string().regex(COROS_ENDPOINT_PATTERN).optional(),
     corosScope: z.string().regex(COROS_SCOPE_PATTERN).optional(),
+    wahooAccessToken: z.string().regex(WAHOO_TOKEN_PATTERN).optional(),
+    wahooRefreshToken: z.string().regex(WAHOO_TOKEN_PATTERN).optional(),
+    wahooExpiresAt: z.number().int().positive().optional(),
+    wahooConnectedAt: z.number().int().positive().optional(),
+    wahooUserId: z.string().regex(WAHOO_USER_ID_PATTERN).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -265,6 +278,23 @@ const connectionKeysSchema = z
         message: "COROS connection details are incomplete.",
       });
     }
+    const wahooCore = [
+      value.wahooAccessToken,
+      value.wahooRefreshToken,
+      value.wahooExpiresAt,
+      value.wahooConnectedAt,
+      value.wahooUserId,
+    ];
+    if (
+      wahooCore.some((item) => item !== undefined) &&
+      !wahooCore.every((item) => item !== undefined)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["wahooAccessToken"],
+        message: "Wahoo connection details are incomplete.",
+      });
+    }
   });
 
 const KEY_FIELDS = [
@@ -311,6 +341,11 @@ const KEY_FIELDS = [
   "corosResource",
   "corosRevocationEndpoint",
   "corosScope",
+  "wahooAccessToken",
+  "wahooRefreshToken",
+  "wahooExpiresAt",
+  "wahooConnectedAt",
+  "wahooUserId",
 ] as const satisfies readonly (keyof ConnectionKeys)[];
 
 /** Copy only provider keys and tokens out of a session-shaped object. */
@@ -351,6 +386,7 @@ export function hasConnectionKeys(keys: ConnectionKeys): boolean {
     googleCalendarRefreshToken?: string;
     fitbitRefreshToken?: string;
     corosRefreshToken?: string;
+    wahooRefreshToken?: string;
   };
   return Boolean(
     (keys.apiKey && keys.athleteId) ||
@@ -362,7 +398,8 @@ export function hasConnectionKeys(keys: ConnectionKeys): boolean {
       providers.googleTasksRefreshToken ||
       providers.googleCalendarRefreshToken ||
       providers.fitbitRefreshToken ||
-      providers.corosRefreshToken,
+      providers.corosRefreshToken ||
+      providers.wahooRefreshToken,
   );
 }
 

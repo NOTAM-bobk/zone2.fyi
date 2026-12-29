@@ -13,7 +13,10 @@ export default async function ActivityMetricsPage() {
   return (
     <ActivityMetricsView
       activitiesEnabled={
-        providers.intervals || providers.garmin || providers.fitbit
+        providers.intervals ||
+        providers.garmin ||
+        providers.fitbit ||
+        providers.wahoo
       }
     />
   );

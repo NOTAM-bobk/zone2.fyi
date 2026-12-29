@@ -43,6 +43,8 @@ const COROS_MCP_URL_PATTERN =
   /^https:\/\/(?:mcp|mcpus|mcpeu|mcpcn)\.coros\.com\/mcp$/;
 const COROS_ENDPOINT_PATTERN = /^https:\/\/[\x21-\x7E]{1,300}$/;
 const COROS_SCOPE_PATTERN = /^[A-Za-z0-9_.: /-]{1,200}$/;
+const WAHOO_TOKEN_PATTERN = /^[\x21-\x7E]{8,8192}$/;
+const WAHOO_USER_ID_PATTERN = /^\d{1,20}$/;
 const ACCOUNT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -119,6 +121,11 @@ const sessionPayloadSchema = z
     corosResource: z.string().regex(COROS_ENDPOINT_PATTERN).optional(),
     corosRevocationEndpoint: z.string().regex(COROS_ENDPOINT_PATTERN).optional(),
     corosScope: z.string().regex(COROS_SCOPE_PATTERN).optional(),
+    wahooAccessToken: z.string().regex(WAHOO_TOKEN_PATTERN).optional(),
+    wahooRefreshToken: z.string().regex(WAHOO_TOKEN_PATTERN).optional(),
+    wahooExpiresAt: z.number().int().positive().optional(),
+    wahooConnectedAt: z.number().int().positive().optional(),
+    wahooUserId: z.string().regex(WAHOO_USER_ID_PATTERN).optional(),
     demo: z.literal(true).optional(),
     demoDate: z
       .string()
@@ -269,6 +276,28 @@ const sessionPayloadSchema = z
         message: "A demo session cannot include a COROS connection.",
       });
     }
+    const wahooCore = [
+      value.wahooAccessToken,
+      value.wahooRefreshToken,
+      value.wahooExpiresAt,
+      value.wahooConnectedAt,
+      value.wahooUserId,
+    ];
+    const hasWahooAny = wahooCore.some((item) => item !== undefined);
+    if (hasWahooAny && !wahooCore.every((item) => item !== undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["wahooAccessToken"],
+        message: "Wahoo connection details are incomplete.",
+      });
+    }
+    if (value.demo === true && hasWahooAny) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["wahooAccessToken"],
+        message: "A demo session cannot include a Wahoo connection.",
+      });
+    }
     if (
       value.demo !== true &&
       value.account === undefined &&
@@ -279,7 +308,8 @@ const sessionPayloadSchema = z
       value.googleTasksRefreshToken === undefined &&
       value.googleCalendarRefreshToken === undefined &&
       value.fitbitRefreshToken === undefined &&
-      value.corosRefreshToken === undefined
+      value.corosRefreshToken === undefined &&
+      value.wahooRefreshToken === undefined
     ) {
       ctx.addIssue({
         code: "custom",
@@ -381,6 +411,12 @@ export type SessionInput = {
   corosResource?: string;
   corosRevocationEndpoint?: string;
   corosScope?: string;
+  /** Wahoo Cloud API OAuth tokens and the linked Wahoo user id. */
+  wahooAccessToken?: string;
+  wahooRefreshToken?: string;
+  wahooExpiresAt?: number;
+  wahooConnectedAt?: number;
+  wahooUserId?: string;
   /** Demo sessions need no credentials and are read-only. */
   demo?: true;
   /** Local date (YYYY-MM-DD) the demo viewer started on. */
@@ -485,6 +521,19 @@ export function sessionCredentials(session: SessionPayload): SessionInput {
             ? { corosRevocationEndpoint: session.corosRevocationEndpoint }
             : {}),
           ...(session.corosScope ? { corosScope: session.corosScope } : {}),
+        }
+      : {}),
+    ...(session.wahooAccessToken &&
+    session.wahooRefreshToken &&
+    session.wahooExpiresAt &&
+    session.wahooConnectedAt &&
+    session.wahooUserId
+      ? {
+          wahooAccessToken: session.wahooAccessToken,
+          wahooRefreshToken: session.wahooRefreshToken,
+          wahooExpiresAt: session.wahooExpiresAt,
+          wahooConnectedAt: session.wahooConnectedAt,
+          wahooUserId: session.wahooUserId,
         }
       : {}),
   };
@@ -772,6 +821,33 @@ export async function createSessionToken(
       throw new Error("Cannot create a session from invalid credentials.");
     }
   }
+  const hasWahoo =
+    input.wahooAccessToken !== undefined ||
+    input.wahooRefreshToken !== undefined ||
+    input.wahooExpiresAt !== undefined ||
+    input.wahooConnectedAt !== undefined ||
+    input.wahooUserId !== undefined;
+  if (hasWahoo) {
+    if (isDemo) {
+      throw new Error("Cannot create a session with credentials.");
+    }
+    if (
+      input.wahooAccessToken === undefined ||
+      input.wahooRefreshToken === undefined ||
+      input.wahooExpiresAt === undefined ||
+      input.wahooConnectedAt === undefined ||
+      input.wahooUserId === undefined ||
+      !WAHOO_TOKEN_PATTERN.test(input.wahooAccessToken) ||
+      !WAHOO_TOKEN_PATTERN.test(input.wahooRefreshToken) ||
+      !Number.isSafeInteger(input.wahooExpiresAt) ||
+      input.wahooExpiresAt <= 0 ||
+      !Number.isSafeInteger(input.wahooConnectedAt) ||
+      input.wahooConnectedAt <= 0 ||
+      !WAHOO_USER_ID_PATTERN.test(input.wahooUserId)
+    ) {
+      throw new Error("Cannot create a session from invalid credentials.");
+    }
+  }
   if (
     (input.googleCalendarId !== undefined &&
       !GOOGLE_CALENDAR_ID_PATTERN.test(input.googleCalendarId)) ||
@@ -824,7 +900,9 @@ export async function createSessionToken(
     input.todoistApiKey === undefined &&
     !hasGoogleTasks &&
     !hasGoogleCalendar &&
-    !hasFitbit
+    !hasFitbit &&
+    !hasCoros &&
+    !hasWahoo
   ) {
     throw new Error("Cannot create a session without a connected account.");
   }
@@ -932,6 +1010,15 @@ export async function createSessionToken(
           ...(input.corosScope !== undefined
             ? { corosScope: input.corosScope }
             : {}),
+        }
+      : {}),
+    ...(hasWahoo
+      ? {
+          wahooAccessToken: input.wahooAccessToken,
+          wahooRefreshToken: input.wahooRefreshToken,
+          wahooExpiresAt: input.wahooExpiresAt,
+          wahooConnectedAt: input.wahooConnectedAt,
+          wahooUserId: input.wahooUserId,
         }
       : {}),
     iat: issuedAt,

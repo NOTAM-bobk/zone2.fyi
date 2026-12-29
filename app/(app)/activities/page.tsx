@@ -32,7 +32,12 @@ export default async function ActivitiesPage({
       (session.corosAccessToken &&
         session.corosRefreshToken &&
         session.corosConnectedAt &&
-        session.corosMcpUrl),
+        session.corosMcpUrl) ||
+      (session.wahooAccessToken &&
+        session.wahooRefreshToken &&
+        session.wahooExpiresAt &&
+        session.wahooConnectedAt &&
+        session.wahooUserId),
   );
   const rawFrom = firstParam(params.from);
   const rawTo = firstParam(params.to);
