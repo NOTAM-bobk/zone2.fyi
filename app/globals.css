@@ -1306,8 +1306,10 @@
     position: fixed;
     inset: 0;
     margin: 0;
-    width: 100vw;
-    max-width: 100vw;
+    /* 100% (not 100vw) so a desktop scrollbar never makes the sheet wider
+       than the window and lets it slide sideways. */
+    width: 100%;
+    max-width: 100%;
     height: 100dvh;
     max-height: 100dvh;
     padding: 0;
@@ -1325,6 +1327,43 @@
 
   .sheet-panel {
     animation: sheet-rise 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Scrolling body of a sheet: vertical only. Touch drags never pan the
+     sheet left or right, and nothing inside can push it wider. */
+  .sheet-scroll {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sheet-scroll > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* iOS Safari gives date and time inputs a fixed intrinsic width, which
+     pushes grid cells wider than the sheet and causes sideways scrolling.
+     Let them shrink to their column and keep the value left aligned. */
+  .field-datetime {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    max-width: 100%;
+    display: flex;
+    align-items: center;
+  }
+
+  .field-datetime::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+  }
+
+  .field-datetime::-webkit-calendar-picker-indicator {
+    opacity: 0.55;
+    cursor: pointer;
   }
 }
 

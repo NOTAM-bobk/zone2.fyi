@@ -7,20 +7,12 @@ import {
   type CSSProperties,
   type MouseEvent,
 } from "react";
+import { CalendarDays, ChevronRight, X } from "lucide-react";
 import {
-  CalendarRange,
-  Dumbbell,
-  Flag,
-  HeartPulse,
-  Medal,
-  Palmtree,
-  StickyNote,
-  Target,
-  Thermometer,
-  Trophy,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+  EVENT_TYPE_GROUPS,
+  EVENT_TYPE_META,
+  toneTile,
+} from "@/components/calendar/event-type-meta";
 import { formatDayLong } from "@/lib/calendar-format";
 import type { DateKey } from "@/lib/date-keys";
 import {
@@ -28,64 +20,42 @@ import {
   type PlannedEventCategory,
 } from "@/lib/planning";
 
-type EventTypeMeta = {
-  description: string;
-  icon: LucideIcon;
-  tone: string;
-};
+const LABELS = new Map(
+  EVENT_CATEGORY_OPTIONS.map((option) => [option.value, option.label]),
+);
 
-const EVENT_TYPE_META: Record<PlannedEventCategory, EventTypeMeta> = {
-  WORKOUT: {
-    description: "A session with time, distance, or load targets.",
-    icon: Dumbbell,
-    tone: "var(--sport-run)",
-  },
-  RACE_A: {
-    description: "Your main race. The day the plan builds toward.",
-    icon: Trophy,
-    tone: "var(--zone-4)",
-  },
-  RACE_B: {
-    description: "A tune-up race before your main goal.",
-    icon: Medal,
-    tone: "var(--zone-3)",
-  },
-  RACE_C: {
-    description: "A practice race or a fun event.",
-    icon: Flag,
-    tone: "var(--sport-other)",
-  },
-  TARGET: {
-    description: "A goal such as a time or a distance.",
-    icon: Target,
-    tone: "var(--secondary)",
-  },
-  PLAN: {
-    description: "A training phase, such as base or build.",
-    icon: CalendarRange,
-    tone: "var(--chart-hr)",
-  },
-  HOLIDAY: {
-    description: "Time off. Training pauses for these days.",
-    icon: Palmtree,
-    tone: "var(--data)",
-  },
-  SICK: {
-    description: "Illness. Keep the calendar clear and rest.",
-    icon: Thermometer,
-    tone: "var(--chart-pace)",
-  },
-  INJURED: {
-    description: "Injury. Note what hurts and for how long.",
-    icon: HeartPulse,
-    tone: "var(--error)",
-  },
-  NOTE: {
-    description: "A reminder or note for a single day.",
-    icon: StickyNote,
-    tone: "var(--sport-other)",
-  },
-};
+function labelFor(category: PlannedEventCategory): string {
+  return LABELS.get(category) ?? category;
+}
+
+const OPTION_BASE =
+  "group relative flex w-full min-w-0 rounded-2xl border border-outline bg-surface text-left shadow-[0_1px_0_rgb(0_0_0/0.02)] transition-[border-color,background-color,box-shadow,transform] duration-150 hover:border-[color-mix(in_oklab,var(--type-tone)_45%,var(--outline))] hover:bg-[color-mix(in_oklab,var(--type-tone)_4%,var(--surface))] hover:shadow-[0_6px_18px_-10px_color-mix(in_oklab,var(--type-tone)_55%,transparent)] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+function TypeIcon({
+  category,
+  size = "md",
+}: {
+  category: PlannedEventCategory;
+  size?: "md" | "lg";
+}) {
+  const Icon = EVENT_TYPE_META[category].icon;
+  return (
+    <span
+      aria-hidden="true"
+      style={{ background: toneTile(size === "lg" ? 16 : 14) }}
+      className={
+        size === "lg"
+          ? "grid size-12 shrink-0 place-items-center rounded-2xl text-[var(--type-tone)] ring-1 ring-inset ring-[color-mix(in_oklab,var(--type-tone)_18%,transparent)]"
+          : "grid size-9 shrink-0 place-items-center rounded-xl text-[var(--type-tone)] ring-1 ring-inset ring-[color-mix(in_oklab,var(--type-tone)_16%,transparent)]"
+      }
+    >
+      <Icon
+        className={size === "lg" ? "size-[1.35rem]" : "size-[1.05rem]"}
+        strokeWidth={1.9}
+      />
+    </span>
+  );
+}
 
 /**
  * First step of adding an event: pick the type. The chosen type opens the
@@ -117,6 +87,10 @@ export function EventTypePicker({
     };
   }, []);
 
+  function toneStyle(category: PlannedEventCategory): CSSProperties {
+    return { "--type-tone": EVENT_TYPE_META[category].tone } as CSSProperties;
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -132,62 +106,135 @@ export function EventTypePicker({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[35rem] flex-col overflow-hidden rounded-t-2xl border border-outline bg-surface text-on-surface shadow-panel sm:max-h-[88dvh] sm:rounded-2xl">
-          <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
+        <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full min-w-0 max-w-[34rem] flex-col overflow-hidden rounded-t-[1.75rem] border border-outline bg-surface text-on-surface shadow-panel sm:max-h-[88dvh] sm:rounded-[1.75rem]">
+          <div
+            aria-hidden="true"
+            className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-outline-strong sm:hidden"
+          />
+          <div className="flex items-start justify-between gap-4 px-5 pb-3 pt-4 sm:px-6 sm:pt-6">
             <div className="min-w-0">
-              <p className="text-xs font-medium text-muted">
-                {formatDayLong(date)}
+              <p className="inline-flex items-center gap-1.5 rounded-full border border-outline bg-surface-muted px-2.5 py-1 text-[0.72rem] font-medium text-muted">
+                <CalendarDays aria-hidden="true" className="size-3.5" strokeWidth={1.9} />
+                <span className="truncate">{formatDayLong(date)}</span>
               </p>
               <h2
                 id={titleId}
-                className="display-title mt-0.5 text-[1.35rem] text-on-surface"
+                className="display-title mt-2.5 text-[1.5rem] leading-tight text-on-surface"
               >
-                What do you want to add?
+                Add to your calendar
               </h2>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close event type picker"
-              className="grid size-9 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-muted text-muted transition-colors hover:bg-surface-high hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <X aria-hidden="true" className="size-4" strokeWidth={1.9} />
+              <X aria-hidden="true" className="size-4" strokeWidth={2} />
             </button>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {EVENT_CATEGORY_OPTIONS.map((option, index) => {
-                const meta = EVENT_TYPE_META[option.value];
-                const Icon = meta.icon;
-                return (
-                  <li key={option.value}>
-                    <button
-                      ref={index === 0 ? firstOptionRef : undefined}
-                      type="button"
-                      onClick={() => onPick(option.value)}
-                      style={{ "--type-tone": meta.tone } as CSSProperties}
-                      className="group flex h-full w-full items-start gap-3 rounded-2xl border border-outline bg-surface p-3 text-left transition-colors duration-150 hover:border-[color-mix(in_oklab,var(--type-tone)_45%,var(--outline))] hover:bg-surface-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="grid size-9 shrink-0 place-items-center rounded-xl bg-[color-mix(in_oklab,var(--type-tone)_16%,var(--surface))] text-[var(--type-tone)] transition-colors duration-150 group-hover:bg-[color-mix(in_oklab,var(--type-tone)_24%,var(--surface))]"
-                      >
-                        <Icon className="size-[1.1rem]" strokeWidth={1.9} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold leading-tight text-on-surface">
-                          {option.label}
-                        </span>
-                        <span className="mt-0.5 block text-xs leading-snug text-muted">
-                          {meta.description}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+          <div className="sheet-scroll min-h-0 flex-1 px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-6">
+            <div className="space-y-6">
+              {EVENT_TYPE_GROUPS.map((group) => (
+                <section key={group.id} aria-labelledby={`${titleId}-${group.id}`}>
+                  <h3
+                    id={`${titleId}-${group.id}`}
+                    className="mb-2.5 text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-muted"
+                  >
+                    {group.label}
+                  </h3>
+
+                  {group.id === "training" ? (
+                    <ul className="grid grid-cols-2 gap-2.5">
+                      {group.categories.map((category, index) => {
+                        const meta = EVENT_TYPE_META[category];
+                        const featured = index === 0;
+                        return (
+                          <li key={category} className={featured ? "col-span-2" : undefined}>
+                            <button
+                              ref={featured ? firstOptionRef : undefined}
+                              type="button"
+                              onClick={() => onPick(category)}
+                              style={toneStyle(category)}
+                              className={
+                                featured
+                                  ? `${OPTION_BASE} items-center gap-3.5 p-3.5`
+                                  : `${OPTION_BASE} h-full flex-col items-start gap-2.5 p-3.5`
+                              }
+                            >
+                              <TypeIcon category={category} size={featured ? "lg" : "md"} />
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-[0.95rem] font-semibold leading-tight text-on-surface">
+                                  {labelFor(category)}
+                                </span>
+                                <span className="mt-1 block text-xs leading-snug text-muted">
+                                  {meta.description}
+                                </span>
+                              </span>
+                              {featured ? (
+                                <ChevronRight
+                                  aria-hidden="true"
+                                  className="size-4 shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-on-surface"
+                                />
+                              ) : null}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : group.id === "races" ? (
+                    <ul className="grid grid-cols-3 gap-2.5">
+                      {group.categories.map((category) => {
+                        const meta = EVENT_TYPE_META[category];
+                        return (
+                          <li key={category}>
+                            <button
+                              type="button"
+                              onClick={() => onPick(category)}
+                              style={toneStyle(category)}
+                              className={`${OPTION_BASE} h-full flex-col items-center gap-2 px-2 py-3.5 text-center`}
+                            >
+                              <TypeIcon category={category} />
+                              <span className="block min-w-0">
+                                <span className="block text-sm font-semibold leading-tight text-on-surface">
+                                  {labelFor(category)}
+                                </span>
+                                <span className="mt-0.5 block text-[0.7rem] font-medium leading-tight text-[color-mix(in_oklab,var(--type-tone)_70%,var(--muted))]">
+                                  {meta.short}
+                                </span>
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                      {group.categories.map((category) => {
+                        const meta = EVENT_TYPE_META[category];
+                        return (
+                          <li key={category}>
+                            <button
+                              type="button"
+                              onClick={() => onPick(category)}
+                              style={toneStyle(category)}
+                              title={meta.description}
+                              className={`${OPTION_BASE} h-full items-center gap-2.5 p-2.5 sm:flex-col sm:items-start sm:gap-2 sm:p-3`}
+                            >
+                              <TypeIcon category={category} />
+                              <span className="min-w-0 truncate text-sm font-semibold text-on-surface">
+                                {labelFor(category)}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              ))}
+            </div>
           </div>
         </div>
       </div>

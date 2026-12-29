@@ -5,20 +5,32 @@ import {
   useId,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
   type ReactNode,
 } from "react";
 import {
   Activity,
   CalendarCheck,
+  CalendarClock,
+  ChevronDown,
+  Gauge,
   Library,
   LoaderCircle,
+  NotebookPen,
+  RefreshCw,
   Trash2,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { EventLibraryPicker } from "@/components/calendar/event-library-picker";
+import {
+  EVENT_TYPE_META,
+  toneTile,
+} from "@/components/calendar/event-type-meta";
+import { SPORT_ICONS } from "@/components/ui/sport-mark";
 import { ApiClientError } from "@/lib/api-client";
+import { formatDayShort } from "@/lib/calendar-format";
 import {
   addDays,
   isValidDateKey,
@@ -48,6 +60,7 @@ import {
   type PlannedEventCategory,
   type EventWriteInput,
 } from "@/lib/planning";
+import { getSportGroup } from "@/lib/sports";
 import { distanceUnitLabel, type UnitSystem } from "@/lib/units";
 import {
   libraryWorkoutToEventFields,
@@ -77,6 +90,23 @@ const DEFAULT_SYNC_TARGETS: EventSyncTargets = {
   intervals: false,
 };
 
+/** One-tap sports shown as chips. Every other sport is in the More list. */
+const QUICK_SPORTS: readonly { value: string; label: string }[] = [
+  { value: "Run", label: "Run" },
+  { value: "Ride", label: "Ride" },
+  { value: "Swim", label: "Swim" },
+  { value: "WeightTraining", label: "Strength" },
+  { value: "Walk", label: "Walk" },
+];
+
+const REPEAT_SHORT_LABELS: Record<EventRepeatFrequency, string> = {
+  none: "Never",
+  daily: "Daily",
+  weekly: "Weekly",
+  biweekly: "Every 2 weeks",
+  monthly: "Monthly",
+};
+
 function SyncTargetRow({
   icon: Icon,
   label,
@@ -85,6 +115,7 @@ function SyncTargetRow({
   onToggle,
   detail,
   missingDetail,
+  labelId,
 }: {
   icon: LucideIcon;
   label: string;
@@ -93,26 +124,29 @@ function SyncTargetRow({
   onToggle: (next: boolean) => void;
   detail: string;
   missingDetail: string;
+  labelId: string;
 }) {
   return (
-    <li className="flex items-start gap-3 px-3.5 py-3">
+    <li className="flex items-center gap-3 px-3.5 py-3">
       <span
         aria-hidden="true"
         className={cn(
-          "mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg",
+          "grid size-8 shrink-0 place-items-center rounded-lg",
           connected
-            ? "bg-primary-container/40 text-primary"
-            : "bg-surface-muted text-muted",
+            ? "bg-primary-container/60 text-primary"
+            : "bg-surface-container text-muted",
         )}
       >
         <Icon className="size-4" strokeWidth={1.8} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span id={`${label}-sync`} className="text-sm font-medium text-on-surface">{label}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span id={labelId} className="text-sm font-medium text-on-surface">
+            {label}
+          </span>
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 text-[0.68rem] font-medium",
+              "inline-flex items-center gap-1 text-[0.68rem] font-medium",
               connected ? "text-secondary" : "text-muted",
             )}
           >
@@ -126,14 +160,14 @@ function SyncTargetRow({
             {connected ? "Connected" : "Not connected"}
           </span>
         </span>
-        <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+        <span className="mt-0.5 block text-xs leading-snug text-muted">
           {connected ? detail : missingDetail}
         </span>
       </span>
       <ToggleSwitch
         checked={connected && checked}
         disabled={!connected}
-        labelledBy={`${label}-sync`}
+        labelledBy={labelId}
         onChange={onToggle}
       />
     </li>
@@ -154,7 +188,7 @@ const API_FIELD_TO_FORM: Record<string, EventFormField> = {
 
 function fieldClass(hasError: boolean): string {
   return cn(
-    "h-11 w-full rounded-xl border bg-surface px-3 text-sm text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
+    "h-11 w-full min-w-0 rounded-xl border bg-surface px-3 text-sm text-on-surface shadow-[0_1px_0_rgb(0_0_0/0.02)] outline-none transition-[border-color,box-shadow] placeholder:text-muted/70 hover:border-outline-strong focus-visible:border-[color-mix(in_oklab,var(--type-tone)_55%,var(--outline))] focus-visible:ring-[3px] focus-visible:ring-[color-mix(in_oklab,var(--type-tone)_18%,transparent)] disabled:opacity-60",
     hasError ? "border-error" : "border-outline",
   );
 }
@@ -179,14 +213,14 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <div className={className}>
+    <div className={cn("min-w-0", className)}>
       <label
         htmlFor={htmlFor}
-        className="flex items-baseline justify-between gap-2 text-xs font-semibold text-on-surface"
+        className="flex items-baseline justify-between gap-2 text-xs font-medium text-muted"
       >
         <span>{label}</span>
         {optional ? (
-          <span className="text-[0.68rem] font-normal text-muted">Optional</span>
+          <span className="text-[0.68rem] font-normal text-muted/80">Optional</span>
         ) : null}
       </label>
       <div className="mt-1.5">{children}</div>
@@ -195,7 +229,7 @@ function Field({
           {error}
         </p>
       ) : hint ? (
-        <p id={errorId} className="mt-1.5 text-[0.68rem] leading-relaxed text-muted">
+        <p id={errorId} className="mt-1.5 text-[0.7rem] leading-relaxed text-muted">
           {hint}
         </p>
       ) : null}
@@ -203,29 +237,148 @@ function Field({
   );
 }
 
-function FormSection({
+/** A titled card that groups one step of the form. */
+function FormCard({
+  icon: Icon,
   title,
-  columns = 2,
+  aside,
   children,
+  labelledBy,
 }: {
+  icon: LucideIcon;
   title: string;
-  columns?: 2 | 3;
+  aside?: ReactNode;
   children: ReactNode;
+  labelledBy: string;
 }) {
   return (
-    <section className="space-y-4">
-      <h3 className="text-[0.72rem] font-medium text-muted">
-        {title}
-      </h3>
-      <div
+    <section
+      aria-labelledby={labelledBy}
+      className="min-w-0 rounded-2xl border border-outline bg-surface-muted/50 p-4 sm:p-5"
+    >
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h3
+          id={labelledBy}
+          className="flex items-center gap-2 text-[0.8rem] font-semibold text-on-surface"
+        >
+          <Icon aria-hidden="true" className="size-4 text-muted" strokeWidth={1.9} />
+          {title}
+        </h3>
+        {aside}
+      </div>
+      <div className="space-y-4">{children}</div>
+    </section>
+  );
+}
+
+/** Pill button for single-choice rows (sports, repeat). */
+function ChoiceChip({
+  selected,
+  disabled,
+  onClick,
+  children,
+  icon: Icon,
+}: {
+  selected: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  icon?: LucideIcon;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full border px-3.5 text-[0.8rem] font-medium transition-[background-color,border-color,color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50",
+        selected
+          ? "border-transparent bg-on-surface text-surface shadow-[0_4px_12px_-6px_rgb(0_0_0/0.45)]"
+          : "border-outline bg-surface text-on-surface hover:border-outline-strong hover:bg-surface-container",
+      )}
+    >
+      {Icon ? (
+        <Icon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
+      ) : null}
+      <span className="truncate">{children}</span>
+    </button>
+  );
+}
+
+/** Large number tile used for the planned targets. */
+function TargetTile({
+  id,
+  name,
+  label,
+  unit,
+  value,
+  onChange,
+  placeholder,
+  error,
+  errorId,
+  disabled,
+  inputMode,
+  min,
+  max,
+  step,
+}: {
+  id: string;
+  name: EventFormField;
+  label: string;
+  unit?: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  error?: string;
+  errorId: string;
+  disabled: boolean;
+  inputMode: "decimal" | "numeric";
+  min: string;
+  max?: string;
+  step: string;
+}) {
+  return (
+    <div className="min-w-0">
+      <label
+        htmlFor={id}
         className={cn(
-          "grid gap-4",
-          columns === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2",
+          "block cursor-text rounded-xl border bg-surface px-3 pb-2.5 pt-2 shadow-[0_1px_0_rgb(0_0_0/0.02)] transition-[border-color,box-shadow] focus-within:border-[color-mix(in_oklab,var(--type-tone)_55%,var(--outline))] focus-within:ring-[3px] focus-within:ring-[color-mix(in_oklab,var(--type-tone)_18%,transparent)] hover:border-outline-strong",
+          error ? "border-error" : "border-outline",
         )}
       >
-        {children}
-      </div>
-    </section>
+        <span className="block truncate text-[0.68rem] font-medium text-muted">
+          {label}
+        </span>
+        <span className="mt-0.5 flex min-w-0 items-baseline gap-1">
+          <input
+            id={id}
+            name={name}
+            type="number"
+            inputMode={inputMode}
+            min={min}
+            max={max}
+            step={step}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            disabled={disabled}
+            placeholder={placeholder}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            className="tnum w-full min-w-0 appearance-none bg-transparent p-0 text-lg font-semibold text-on-surface outline-none placeholder:font-medium placeholder:text-muted/45 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+          {unit ? (
+            <span className="shrink-0 text-xs font-medium text-muted">{unit}</span>
+          ) : null}
+        </span>
+      </label>
+      {error ? (
+        <p id={errorId} className="mt-1.5 text-xs font-medium text-error">
+          {error}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -580,6 +733,45 @@ export function EventEditor({
     }
   }
 
+  const typeMeta =
+    EVENT_TYPE_META[values.category as PlannedEventCategory] ??
+    EVENT_TYPE_META.WORKOUT;
+  const TypeIcon = typeMeta.icon;
+  const typeLabel =
+    EVENT_CATEGORY_OPTIONS.find((option) => option.value === values.category)
+      ?.label ?? "Event";
+  const toneStyle = { "--type-tone": typeMeta.tone } as CSSProperties;
+  const quickSport = QUICK_SPORTS.some((sport) => sport.value === values.type);
+  const moreSportOptions = sportOptions.filter(
+    (option) => !QUICK_SPORTS.some((sport) => sport.value === option.value),
+  );
+  const whenSummary = [
+    values.startDate && isValidDateKey(values.startDate)
+      ? formatDayShort(values.startDate as DateKey)
+      : null,
+    values.allDay ? "All day" : timeLabel(values.startTime),
+    values.endDate && isValidDateKey(values.endDate)
+      ? `to ${formatDayShort(values.endDate as DateKey)}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const namePlaceholder = isNote
+    ? "e.g. Travel week"
+    : values.category === "HOLIDAY"
+      ? "e.g. Family holiday"
+      : values.category === "SICK"
+        ? "e.g. Flu"
+        : values.category === "INJURED"
+          ? "e.g. Shin pain"
+          : values.category === "TARGET"
+            ? "e.g. Sub-3:30 marathon"
+            : values.category === "PLAN"
+              ? "e.g. Base phase"
+              : values.category.startsWith("RACE_")
+                ? "e.g. Autumn half marathon"
+                : "e.g. Easy run";
+
   return (
     <>
     <dialog
@@ -595,19 +787,45 @@ export function EventEditor({
       }}
     >
       <div className="pointer-events-none flex h-full w-full items-end justify-center sm:items-center sm:p-6">
-        <div className="sheet-panel pointer-events-auto flex max-h-[92dvh] w-full max-w-[600px] flex-col overflow-hidden rounded-t-2xl bg-surface text-on-surface shadow-panel sm:max-h-[88dvh] sm:rounded-2xl">
-          <div className="flex items-start justify-between gap-4 border-b border-outline px-5 pb-4 pt-5 sm:px-6">
-            <div className="min-w-0">
+        <div
+          style={toneStyle}
+          className="sheet-panel pointer-events-auto flex max-h-[94dvh] w-full min-w-0 max-w-[40rem] flex-col overflow-hidden rounded-t-[1.75rem] border border-outline bg-surface text-on-surface shadow-panel sm:max-h-[90dvh] sm:rounded-[1.75rem]"
+        >
+          <header
+            className="relative flex shrink-0 items-center gap-3.5 border-b border-outline px-5 pb-4 pt-6 sm:px-6 sm:pb-5 sm:pt-6"
+            style={{
+              backgroundImage: `linear-gradient(180deg, ${toneTile(7)} 0%, var(--surface) 100%)`,
+            }}
+          >
+            <span
+              aria-hidden="true"
+              className="absolute left-1/2 top-2.5 h-1 w-10 -translate-x-1/2 rounded-full bg-outline-strong sm:hidden"
+            />
+            <span
+              aria-hidden="true"
+              style={{ background: toneTile(18) }}
+              className="grid size-12 shrink-0 place-items-center rounded-2xl text-[var(--type-tone)] ring-1 ring-inset ring-[color-mix(in_oklab,var(--type-tone)_20%,transparent)]"
+            >
+              <TypeIcon className="size-[1.35rem]" strokeWidth={1.9} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-[color-mix(in_oklab,var(--type-tone)_75%,var(--muted))]">
+                {isEdit ? "Edit event" : "New event"}
+              </p>
               <h2
                 id={`${formId}-title`}
-                className="display-title text-[clamp(1.35rem,4.5vw,1.6rem)] text-on-surface"
+                className="display-title mt-0.5 truncate text-[1.4rem] leading-tight text-on-surface"
               >
-                {isEdit ? "Edit event" : "New event"}
+                {values.name.trim() || typeLabel}
               </h2>
-              <p className="mt-1 text-xs leading-relaxed text-muted">
-                {isEdit
-                  ? "Change the details or remove this event."
-                  : "Drafts stay on this device. Use Cancel at the bottom to close."}
+              <p className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted">
+                <span className="truncate tnum">{whenSummary || typeLabel}</span>
+                {!isEdit ? (
+                  <span className="hidden shrink-0 items-center gap-1 rounded-full bg-surface-container px-2 py-0.5 text-[0.65rem] font-medium sm:inline-flex">
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-secondary" />
+                    Draft saved
+                  </span>
+                ) : null}
               </p>
             </div>
             {isEdit ? (
@@ -616,120 +834,72 @@ export function EventEditor({
                 onClick={requestClose}
                 disabled={isBusy}
                 aria-label="Close event editor"
-                className="grid size-10 shrink-0 place-items-center rounded-xl border border-outline-strong bg-surface text-muted transition-colors hover:bg-surface-muted hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                className="grid size-9 shrink-0 place-items-center self-start rounded-full bg-surface-muted text-muted transition-colors hover:bg-surface-high hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
               >
-                <X aria-hidden="true" className="size-5" />
+                <X aria-hidden="true" className="size-4" strokeWidth={2} />
               </button>
             ) : null}
-          </div>
+          </header>
 
           <form
             ref={formRef}
             onSubmit={handleSubmit}
             noValidate
-            className="flex min-h-0 flex-1 flex-col"
+            className="flex min-h-0 min-w-0 flex-1 flex-col"
           >
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 sm:py-6">
+            <div className="sheet-scroll min-h-0 flex-1 px-4 py-4 sm:px-6 sm:py-5">
+              <div className="space-y-3.5">
               {serverError ? (
                 <div
                   role="alert"
-                  className="mb-5 rounded-xl border border-error/35 bg-error-container/60 px-4 py-3 text-sm text-on-error-container"
+                  className="rounded-xl border border-error/35 bg-error-container/60 px-4 py-3 text-sm text-on-error-container"
                 >
                   {serverError}
                 </div>
               ) : null}
 
-              {!isEdit ? (
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-outline bg-surface-muted/45 px-4 py-3.5">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-on-surface">
-                      Saved workout
-                    </p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                      Load a saved workout to fill this event.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setLibraryOpen(true)}
-                    disabled={isBusy}
-                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-outline-strong bg-surface px-3.5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+              {!isEdit && showsTargets ? (
+                <button
+                  type="button"
+                  onClick={() => setLibraryOpen(true)}
+                  disabled={isBusy}
+                  className="group flex w-full min-w-0 items-center gap-3 rounded-2xl border border-dashed border-outline-strong bg-surface px-4 py-3 text-left transition-colors hover:border-[color-mix(in_oklab,var(--type-tone)_50%,var(--outline))] hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-container text-on-surface"
                   >
-                    <Library aria-hidden="true" className="size-4" strokeWidth={1.8} />
-                    Get from library
-                  </button>
-                </div>
+                    <Library className="size-4" strokeWidth={1.8} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-on-surface">
+                      Start from a saved workout
+                    </span>
+                    <span className="block truncate text-xs text-muted">
+                      Fills the name, sport, time and distance.
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs font-semibold text-[var(--type-tone)] transition-transform group-hover:translate-x-0.5">
+                    Library →
+                  </span>
+                </button>
               ) : null}
 
               {!isEdit && libraryMessage ? (
                 <p
                   role="status"
-                  className="mb-5 rounded-xl border border-secondary/30 bg-secondary-container/40 px-4 py-2.5 text-xs font-medium text-on-surface"
+                  className="rounded-xl border border-secondary/30 bg-secondary-container/40 px-4 py-2.5 text-xs font-medium text-on-surface"
                 >
                   {libraryMessage}
                 </p>
               ) : null}
 
-              <div className="space-y-6">
-                <FormSection title="Details">
-                <Field
-                  label="Type"
-                  htmlFor={`${formId}-category`}
-                  error={errors.category}
-                  errorId={errorId("category")}
-                >
-                  <select
-                    id={`${formId}-category`}
-                    name="category"
-                    value={values.category}
-                    onChange={(event) =>
-                      handleCategoryChange(
-                        event.target.value as EventFormValues["category"],
-                      )
-                    }
-                    disabled={isBusy}
-                    aria-invalid={errors.category ? true : undefined}
-                    className={fieldClass(Boolean(errors.category))}
-                  >
-                    {EVENT_CATEGORY_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-
-                {showsSport ? (
-                  <Field
-                    label="Sport / activity"
-                    htmlFor={`${formId}-type`}
-                    error={errors.type}
-                    errorId={errorId("type")}
-                  >
-                    <select
-                      id={`${formId}-type`}
-                      name="type"
-                      value={values.type}
-                      onChange={(event) => setField("type", event.target.value)}
-                      disabled={isBusy}
-                      aria-invalid={errors.type ? true : undefined}
-                      className={fieldClass(Boolean(errors.type))}
-                    >
-                      {sportOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                ) : null}
-
+              <FormCard icon={TypeIcon} title="Details" labelledBy={`${formId}-details`}>
                 <Field
                   label="Name"
                   htmlFor={`${formId}-name`}
                   error={errors.name}
                   errorId={errorId("name")}
-                  className="sm:col-span-2"
                 >
                   <input
                     ref={nameInputRef}
@@ -742,132 +912,311 @@ export function EventEditor({
                     disabled={isBusy}
                     required
                     autoComplete="off"
-                    placeholder={
-                      isNote
-                        ? "e.g. Travel week"
-                        : values.category === "HOLIDAY"
-                          ? "e.g. Family holiday"
-                          : values.category === "SICK"
-                            ? "e.g. Flu"
-                            : values.category === "INJURED"
-                              ? "e.g. Shin pain"
-                              : values.category === "TARGET"
-                                ? "e.g. Sub-3:30 marathon"
-                                : values.category === "PLAN"
-                                  ? "e.g. Base phase"
-                                  : values.category.startsWith("RACE_")
-                                    ? "e.g. Autumn half marathon"
-                                    : "e.g. Easy run"
-                    }
+                    placeholder={namePlaceholder}
                     aria-invalid={errors.name ? true : undefined}
                     aria-describedby={describedBy("name")}
-                    className={fieldClass(Boolean(errors.name))}
+                    className={cn(
+                      fieldClass(Boolean(errors.name)),
+                      "h-12 text-base font-medium",
+                    )}
                   />
                 </Field>
-                </FormSection>
 
-                <FormSection title="Schedule">
                 <Field
-                  label="Date"
-                  htmlFor={`${formId}-startDate`}
-                  error={errors.startDate}
-                  errorId={errorId("startDate")}
+                  label="Type"
+                  htmlFor={`${formId}-category`}
+                  error={errors.category}
+                  errorId={errorId("category")}
                 >
-                  <input
-                    id={`${formId}-startDate`}
-                    name="startDate"
-                    type="date"
-                    value={values.startDate}
-                    min={MIN_DATE_KEY}
-                    max={MAX_DATE_KEY}
-                    onChange={(event) =>
-                      setField("startDate", event.target.value)
-                    }
-                    disabled={isBusy}
-                    required
-                    aria-invalid={errors.startDate ? true : undefined}
-                    aria-describedby={describedBy("startDate")}
-                    className={cn(fieldClass(Boolean(errors.startDate)), "tnum")}
-                  />
+                  <div className="relative">
+                    <TypeIcon
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--type-tone)]"
+                      strokeWidth={1.9}
+                    />
+                    <select
+                      id={`${formId}-category`}
+                      name="category"
+                      value={values.category}
+                      onChange={(event) =>
+                        handleCategoryChange(
+                          event.target.value as EventFormValues["category"],
+                        )
+                      }
+                      disabled={isBusy}
+                      aria-invalid={errors.category ? true : undefined}
+                      className={cn(
+                        fieldClass(Boolean(errors.category)),
+                        "appearance-none pl-9 pr-9 font-medium",
+                      )}
+                    >
+                      {EVENT_CATEGORY_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted"
+                    />
+                  </div>
                 </Field>
 
-                {!values.allDay ? (
+                {showsSport ? (
+                  <div className="min-w-0">
+                    <p
+                      id={`${formId}-sport-label`}
+                      className="text-xs font-medium text-muted"
+                    >
+                      Sport
+                    </p>
+                    <div
+                      role="radiogroup"
+                      aria-labelledby={`${formId}-sport-label`}
+                      className="mt-1.5 flex min-w-0 flex-wrap gap-2"
+                    >
+                      {QUICK_SPORTS.map((sport) => (
+                        <ChoiceChip
+                          key={sport.value}
+                          selected={values.type === sport.value}
+                          disabled={isBusy}
+                          icon={SPORT_ICONS[getSportGroup(sport.value)]}
+                          onClick={() => setField("type", sport.value)}
+                        >
+                          {sport.label}
+                        </ChoiceChip>
+                      ))}
+                      <div className="relative min-w-0">
+                        <label htmlFor={`${formId}-type`} className="sr-only">
+                          More sports
+                        </label>
+                        <select
+                          id={`${formId}-type`}
+                          name="type"
+                          value={quickSport ? "" : values.type}
+                          onChange={(event) => {
+                            if (event.target.value) {
+                              setField("type", event.target.value);
+                            }
+                          }}
+                          disabled={isBusy}
+                          aria-invalid={errors.type ? true : undefined}
+                          className={cn(
+                            "h-9 max-w-[11rem] appearance-none truncate rounded-full border pl-3.5 pr-8 text-[0.8rem] font-medium outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50",
+                            quickSport
+                              ? "border-outline bg-surface text-on-surface hover:border-outline-strong hover:bg-surface-container"
+                              : "border-transparent bg-on-surface text-surface",
+                          )}
+                        >
+                          <option value="" disabled>
+                            More sports
+                          </option>
+                          {moreSportOptions.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={cn(
+                            "pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2",
+                            quickSport ? "text-muted" : "text-surface",
+                          )}
+                        />
+                      </div>
+                    </div>
+                    {errors.type ? (
+                      <p id={errorId("type")} className="mt-1.5 text-xs font-medium text-error">
+                        {errors.type}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </FormCard>
+
+              <FormCard
+                icon={CalendarClock}
+                title="When"
+                labelledBy={`${formId}-when`}
+                aside={
+                  <label className="flex items-center gap-2.5 text-xs font-medium text-on-surface">
+                    <span id={`${formId}-allday`}>All day</span>
+                    <ToggleSwitch
+                      checked={values.allDay}
+                      disabled={isBusy}
+                      labelledBy={`${formId}-allday`}
+                      onChange={(next) => {
+                        setField("allDay", next);
+                        clearError("startTime");
+                      }}
+                    />
+                  </label>
+                }
+              >
+                <div className="grid grid-cols-2 gap-3">
                   <Field
-                    label="Start time"
-                    htmlFor={`${formId}-startTime`}
-                    error={errors.startTime}
-                    errorId={errorId("startTime")}
+                    label="Date"
+                    htmlFor={`${formId}-startDate`}
+                    error={errors.startDate}
+                    errorId={errorId("startDate")}
+                    className={values.allDay && !showsEndDate ? "col-span-2" : undefined}
                   >
                     <input
-                      id={`${formId}-startTime`}
-                      name="startTime"
-                      type="time"
-                      value={values.startTime}
+                      id={`${formId}-startDate`}
+                      name="startDate"
+                      type="date"
+                      value={values.startDate}
+                      min={MIN_DATE_KEY}
+                      max={MAX_DATE_KEY}
                       onChange={(event) =>
-                        setField("startTime", event.target.value)
+                        setField("startDate", event.target.value)
                       }
                       disabled={isBusy}
                       required
-                      aria-invalid={errors.startTime ? true : undefined}
-                      aria-describedby={describedBy("startTime")}
+                      aria-invalid={errors.startDate ? true : undefined}
+                      aria-describedby={describedBy("startDate")}
                       className={cn(
-                        fieldClass(Boolean(errors.startTime)),
-                        "tnum",
+                        fieldClass(Boolean(errors.startDate)),
+                        "field-datetime tnum",
+                      )}
+                    />
+                  </Field>
+
+                  {!values.allDay ? (
+                    <Field
+                      label="Start time"
+                      htmlFor={`${formId}-startTime`}
+                      error={errors.startTime}
+                      errorId={errorId("startTime")}
+                    >
+                      <input
+                        id={`${formId}-startTime`}
+                        name="startTime"
+                        type="time"
+                        value={values.startTime}
+                        onChange={(event) =>
+                          setField("startTime", event.target.value)
+                        }
+                        disabled={isBusy}
+                        required
+                        aria-invalid={errors.startTime ? true : undefined}
+                        aria-describedby={describedBy("startTime")}
+                        className={cn(
+                          fieldClass(Boolean(errors.startTime)),
+                          "field-datetime tnum",
+                        )}
+                      />
+                    </Field>
+                  ) : showsEndDate ? (
+                    <Field
+                      label="End date"
+                      htmlFor={`${formId}-endDate`}
+                      error={errors.endDate}
+                      errorId={errorId("endDate")}
+                      optional
+                    >
+                      <input
+                        id={`${formId}-endDate`}
+                        name="endDate"
+                        type="date"
+                        value={values.endDate}
+                        min={
+                          values.startDate && isValidDateKey(values.startDate)
+                            ? values.startDate
+                            : MIN_DATE_KEY
+                        }
+                        max={endMax}
+                        onChange={(event) =>
+                          setField("endDate", event.target.value)
+                        }
+                        disabled={isBusy}
+                        aria-invalid={errors.endDate ? true : undefined}
+                        aria-describedby={describedBy("endDate")}
+                        className={cn(
+                          fieldClass(Boolean(errors.endDate)),
+                          "field-datetime tnum",
+                        )}
+                      />
+                    </Field>
+                  ) : null}
+                </div>
+
+                {showsEndDate && !values.allDay ? (
+                  <Field
+                    label="End date"
+                    htmlFor={`${formId}-endDate`}
+                    error={errors.endDate}
+                    errorId={errorId("endDate")}
+                    hint="Leave empty for a single day."
+                    optional
+                  >
+                    <input
+                      id={`${formId}-endDate`}
+                      name="endDate"
+                      type="date"
+                      value={values.endDate}
+                      min={
+                        values.startDate && isValidDateKey(values.startDate)
+                          ? values.startDate
+                          : MIN_DATE_KEY
+                      }
+                      max={endMax}
+                      onChange={(event) =>
+                        setField("endDate", event.target.value)
+                      }
+                      disabled={isBusy}
+                      aria-invalid={errors.endDate ? true : undefined}
+                      aria-describedby={describedBy(
+                        "endDate",
+                        "Leave empty for a single day.",
+                      )}
+                      className={cn(
+                        fieldClass(Boolean(errors.endDate)),
+                        "field-datetime tnum",
                       )}
                     />
                   </Field>
                 ) : null}
 
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-outline bg-surface-muted/60 px-3.5 py-3 text-sm sm:col-span-2">
-                  <input
-                    type="checkbox"
-                    name="allDay"
-                    checked={values.allDay}
-                    onChange={(event) => {
-                      setField("allDay", event.target.checked);
-                      clearError("startTime");
-                    }}
-                    disabled={isBusy}
-                    className="mt-0.5 size-4 accent-[var(--primary)]"
-                  />
-                  <span>
-                    <span className="block font-semibold text-on-surface">
-                      All day
-                    </span>
-                    <span className="mt-0.5 block text-xs text-muted">
-                      No start time. Midnight events from intervals.icu show as
-                      all day.
-                    </span>
-                  </span>
-                </label>
+                {showsEndDate && values.allDay ? (
+                  <p className="-mt-1 text-[0.7rem] text-muted">
+                    Leave the end date empty for a single day. The last day is
+                    included.
+                  </p>
+                ) : null}
 
                 {!isEdit ? (
-                  <>
-                    <Field
-                      label="Repeat"
-                      htmlFor={`${formId}-repeat`}
-                      error={errors.repeat}
-                      errorId={errorId("repeat")}
+                  <div className="min-w-0 border-t border-outline pt-4">
+                    <p
+                      id={`${formId}-repeat-label`}
+                      className="flex items-center gap-1.5 text-xs font-medium text-muted"
                     >
-                      <select
-                        id={`${formId}-repeat`}
-                        name="repeat"
-                        value={values.repeat}
-                        onChange={(event) =>
-                          handleRepeatChange(
-                            event.target.value as EventRepeatFrequency,
-                          )
-                        }
-                        disabled={isBusy}
-                        className={fieldClass(Boolean(errors.repeat))}
-                      >
-                        {EVENT_REPEAT_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
+                      <RefreshCw aria-hidden="true" className="size-3.5" strokeWidth={2} />
+                      Repeat
+                    </p>
+                    <div
+                      role="radiogroup"
+                      aria-labelledby={`${formId}-repeat-label`}
+                      className="mt-1.5 flex min-w-0 flex-wrap gap-2"
+                    >
+                      {EVENT_REPEAT_OPTIONS.map((option) => (
+                        <ChoiceChip
+                          key={option.value}
+                          selected={values.repeat === option.value}
+                          disabled={isBusy}
+                          onClick={() => handleRepeatChange(option.value)}
+                        >
+                          {REPEAT_SHORT_LABELS[option.value]}
+                        </ChoiceChip>
+                      ))}
+                    </div>
+                    {errors.repeat ? (
+                      <p id={errorId("repeat")} className="mt-1.5 text-xs font-medium text-error">
+                        {errors.repeat}
+                      </p>
+                    ) : null}
 
                     {values.repeat !== "none" ? (
                       <Field
@@ -876,6 +1225,7 @@ export function EventEditor({
                         error={errors.repeatUntil}
                         errorId={errorId("repeatUntil")}
                         hint={repeatHint}
+                        className="mt-3.5 sm:max-w-[50%] sm:pr-1.5"
                       >
                         <input
                           id={`${formId}-repeatUntil`}
@@ -900,167 +1250,92 @@ export function EventEditor({
                           )}
                           className={cn(
                             fieldClass(Boolean(errors.repeatUntil)),
-                            "tnum",
+                            "field-datetime tnum",
                           )}
                         />
                       </Field>
-                    ) : (
-                      <div className="hidden sm:block" aria-hidden="true" />
-                    )}
-                  </>
+                    ) : null}
+                  </div>
                 ) : null}
+              </FormCard>
 
-                {showsEndDate ? (
-                  <Field
-                    label="End date"
-                    htmlFor={`${formId}-endDate`}
-                    error={errors.endDate}
-                    errorId={errorId("endDate")}
-                    hint="Leave empty for a single day. The last day is included."
-                    optional
-                    className="sm:col-span-2"
-                  >
-                    <input
-                      id={`${formId}-endDate`}
-                      name="endDate"
-                      type="date"
-                      value={values.endDate}
-                      min={
-                        values.startDate && isValidDateKey(values.startDate)
-                          ? values.startDate
-                          : MIN_DATE_KEY
-                      }
-                      max={endMax}
-                      onChange={(event) =>
-                        setField("endDate", event.target.value)
-                      }
-                      disabled={isBusy}
-                      aria-invalid={errors.endDate ? true : undefined}
-                      aria-describedby={describedBy(
-                        "endDate",
-                        "Leave empty for a single day. The last day is included.",
-                      )}
-                      className={cn(fieldClass(Boolean(errors.endDate)), "tnum")}
-                    />
-                  </Field>
-                ) : null}
-                </FormSection>
-
-                {showsTargets ? (
-                  <FormSection title="Targets" columns={3}>
-                    <Field
+              {showsTargets ? (
+                <FormCard
+                  icon={Gauge}
+                  title="Targets"
+                  labelledBy={`${formId}-targets`}
+                  aside={<span className="text-[0.68rem] text-muted">Optional</span>}
+                >
+                  <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                    <TargetTile
+                      id={`${formId}-durationMinutes`}
+                      name="durationMinutes"
                       label="Duration"
-                      htmlFor={`${formId}-durationMinutes`}
+                      unit="min"
+                      value={values.durationMinutes}
+                      onChange={(next) => setField("durationMinutes", next)}
+                      placeholder="60"
                       error={errors.durationMinutes}
                       errorId={errorId("durationMinutes")}
-                      optional
-                    >
-                      <div className="relative">
-                        <input
-                          id={`${formId}-durationMinutes`}
-                          name="durationMinutes"
-                          type="number"
-                          inputMode="decimal"
-                          min="1"
-                          max="10080"
-                          step="any"
-                          value={values.durationMinutes}
-                          onChange={(event) =>
-                            setField("durationMinutes", event.target.value)
-                          }
-                          disabled={isBusy}
-                          placeholder="60"
-                          aria-invalid={
-                            errors.durationMinutes ? true : undefined
-                          }
-                          aria-describedby={describedBy("durationMinutes")}
-                          className={cn(
-                            fieldClass(Boolean(errors.durationMinutes)),
-                            "tnum pr-12",
-                          )}
-                        />
-                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
-                          min
-                        </span>
-                      </div>
-                    </Field>
-
-                    <Field
-                      label={`Distance (${distanceUnit})`}
-                      htmlFor={`${formId}-distance`}
+                      disabled={isBusy}
+                      inputMode="decimal"
+                      min="1"
+                      max="10080"
+                      step="any"
+                    />
+                    <TargetTile
+                      id={`${formId}-distance`}
+                      name="distance"
+                      label="Distance"
+                      unit={distanceUnit}
+                      value={values.distance}
+                      onChange={(next) => setField("distance", next)}
+                      placeholder={distanceUnit === "mi" ? "6.2" : "10"}
                       error={errors.distance}
                       errorId={errorId("distance")}
-                      optional
-                    >
-                      <div className="relative">
-                        <input
-                          id={`${formId}-distance`}
-                          name="distance"
-                          type="number"
-                          inputMode="decimal"
-                          min="0"
-                          step="any"
-                          value={values.distance}
-                          onChange={(event) =>
-                            setField("distance", event.target.value)
-                          }
-                          disabled={isBusy}
-                          placeholder={distanceUnit === "mi" ? "6.2" : "10"}
-                          aria-invalid={errors.distance ? true : undefined}
-                          aria-describedby={describedBy("distance")}
-                          className={cn(
-                            fieldClass(Boolean(errors.distance)),
-                            "tnum pr-10",
-                          )}
-                        />
-                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-muted">
-                          {distanceUnit}
-                        </span>
-                      </div>
-                    </Field>
-
-                    <Field
-                      label="Planned load"
-                      htmlFor={`${formId}-load`}
+                      disabled={isBusy}
+                      inputMode="decimal"
+                      min="0"
+                      step="any"
+                    />
+                    <TargetTile
+                      id={`${formId}-load`}
+                      name="load"
+                      label="Load"
+                      value={values.load}
+                      onChange={(next) => setField("load", next)}
+                      placeholder="80"
                       error={errors.load}
                       errorId={errorId("load")}
-                      optional
-                    >
-                      <input
-                        id={`${formId}-load`}
-                        name="load"
-                        type="number"
-                        inputMode="numeric"
-                        min="1"
-                        max="10000"
-                        step="1"
-                        value={values.load}
-                        onChange={(event) =>
-                          setField("load", event.target.value)
-                        }
-                        disabled={isBusy}
-                        placeholder="80"
-                        aria-invalid={errors.load ? true : undefined}
-                        aria-describedby={describedBy("load")}
-                        className={cn(
-                          fieldClass(Boolean(errors.load)),
-                          "tnum",
-                        )}
-                      />
-                    </Field>
-                  </FormSection>
-                ) : null}
+                      disabled={isBusy}
+                      inputMode="numeric"
+                      min="1"
+                      max="10000"
+                      step="1"
+                    />
+                  </div>
+                </FormCard>
+              ) : null}
 
-                <FormSection title="Notes">
-                <Field
-                  label="Description"
-                  htmlFor={`${formId}-description`}
-                  error={errors.description}
-                  errorId={errorId("description")}
-                  hint={descriptionHint}
-                  optional
-                  className="sm:col-span-2"
-                >
+              <FormCard
+                icon={NotebookPen}
+                title="Notes"
+                labelledBy={`${formId}-notes`}
+                aside={
+                  <span
+                    className={cn(
+                      "tnum text-[0.68rem]",
+                      values.description.length > 900 ? "text-error" : "text-muted",
+                    )}
+                  >
+                    {values.description.length}/1,000
+                  </span>
+                }
+              >
+                <div className="min-w-0">
+                  <label htmlFor={`${formId}-description`} className="sr-only">
+                    Description
+                  </label>
                   <textarea
                     id={`${formId}-description`}
                     name="description"
@@ -1071,73 +1346,84 @@ export function EventEditor({
                     }
                     maxLength={1000}
                     disabled={isBusy}
-                    placeholder="Session notes, cues, or reminders."
+                    placeholder="Session notes, cues or reminders."
                     aria-invalid={errors.description ? true : undefined}
                     aria-describedby={describedBy(
                       "description",
                       descriptionHint,
                     )}
                     className={cn(
-                      "min-h-24 w-full resize-y rounded-xl border bg-surface px-3 py-2.5 text-sm leading-relaxed text-on-surface outline-none transition-colors placeholder:text-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
-                      errors.description ? "border-error" : "border-outline",
+                      fieldClass(Boolean(errors.description)),
+                      "block h-auto min-h-24 resize-y py-2.5 leading-relaxed",
                     )}
                   />
-                </Field>
-                </FormSection>
+                  {errors.description ? (
+                    <p id={errorId("description")} className="mt-1.5 text-xs font-medium text-error">
+                      {errors.description}
+                    </p>
+                  ) : (
+                    <span id={errorId("description")} className="sr-only">
+                      {descriptionHint}
+                    </span>
+                  )}
+                </div>
+              </FormCard>
 
-                {!isEdit ? (
-                  <section
-                    aria-labelledby={`${formId}-sync`}
-                    className="space-y-3"
+              {!isEdit ? (
+                <section
+                  aria-labelledby={`${formId}-sync`}
+                  className="min-w-0"
+                >
+                  <h3
+                    id={`${formId}-sync`}
+                    className="mb-2 px-1 text-[0.7rem] font-semibold uppercase tracking-[0.08em] text-muted"
                   >
-                    <h3
-                      id={`${formId}-sync`}
-                      className="text-[0.72rem] font-medium text-muted"
-                    >
-                      Sync to
-                    </h3>
-                    <ul className="divide-y divide-outline overflow-hidden rounded-xl border border-outline bg-surface-muted/35">
-                      <SyncTargetRow
-                        icon={CalendarCheck}
-                        label="Google Calendar"
-                        connected={syncTargets.googleCalendar}
-                        checked={syncEnabled.googleCalendar}
-                        onToggle={(next) =>
-                          setSyncEnabled((previous) => ({
-                            ...previous,
-                            googleCalendar: next,
-                          }))
-                        }
-                        detail="Planned workouts and races copy to your Google Calendar after you save."
-                        missingDetail="Connect Google Calendar in Settings to copy planned workouts and races."
-                      />
-                      <SyncTargetRow
-                        icon={Activity}
-                        label="intervals.icu calendar"
-                        connected={syncTargets.intervals}
-                        checked={syncEnabled.intervals}
-                        onToggle={(next) =>
-                          setSyncEnabled((previous) => ({
-                            ...previous,
-                            intervals: next,
-                          }))
-                        }
-                        detail="New events save to your intervals.icu calendar."
-                        missingDetail="New events stay in your zone2 calendar."
-                      />
-                    </ul>
-                  </section>
-                ) : null}
+                    Sync to
+                  </h3>
+                  <ul className="divide-y divide-outline overflow-hidden rounded-2xl border border-outline bg-surface">
+                    <SyncTargetRow
+                      icon={CalendarCheck}
+                      label="Google Calendar"
+                      labelId={`${formId}-sync-google`}
+                      connected={syncTargets.googleCalendar}
+                      checked={syncEnabled.googleCalendar}
+                      onToggle={(next) =>
+                        setSyncEnabled((previous) => ({
+                          ...previous,
+                          googleCalendar: next,
+                        }))
+                      }
+                      detail="Planned workouts and races copy over after you save."
+                      missingDetail="Connect it in Settings to copy workouts and races."
+                    />
+                    <SyncTargetRow
+                      icon={Activity}
+                      label="intervals.icu"
+                      labelId={`${formId}-sync-intervals`}
+                      connected={syncTargets.intervals}
+                      checked={syncEnabled.intervals}
+                      onToggle={(next) =>
+                        setSyncEnabled((previous) => ({
+                          ...previous,
+                          intervals: next,
+                        }))
+                      }
+                      detail="New events save to your intervals.icu calendar."
+                      missingDetail="New events stay in your zone2 calendar."
+                    />
+                  </ul>
+                </section>
+              ) : null}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 border-t border-outline bg-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-6">
+            <footer className="flex min-w-0 items-center gap-2.5 border-t border-outline bg-surface px-4 pb-[calc(0.875rem+env(safe-area-inset-bottom))] pt-3.5 sm:px-6 sm:pb-4">
               {canDelete ? (
                 confirmingDelete ? (
                   <div
                     role="group"
                     aria-label="Confirm delete"
-                    className="flex flex-wrap items-center gap-2 rounded-xl border border-error/40 bg-error-container/50 px-3 py-2 text-xs text-on-error-container"
+                    className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-error/40 bg-error-container/50 px-3 py-2 text-xs text-on-error-container"
                   >
                     <span className="font-medium">Delete this event?</span>
                     <button
@@ -1169,27 +1455,39 @@ export function EventEditor({
                     type="button"
                     onClick={() => setConfirmingDelete(true)}
                     disabled={isBusy}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-error/50 px-4 text-sm font-semibold text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                    aria-label="Delete event"
+                    className="inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-full border border-error/40 text-error transition-colors hover:bg-error-container/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:h-11 sm:w-auto sm:px-4 sm:text-sm sm:font-semibold"
                   >
                     <Trash2 aria-hidden="true" className="size-4" />
-                    Delete
+                    <span className="hidden sm:inline">Delete</span>
                   </button>
                 )
-              ) : null}
+              ) : (
+                <p className="hidden min-w-0 flex-1 truncate text-xs text-muted sm:block">
+                  {repeatHint && !errors.repeatUntil && values.repeat !== "none"
+                    ? repeatHint.split(".")[0]
+                    : whenSummary}
+                </p>
+              )}
 
-              <div className="ml-auto flex items-center gap-2.5">
+              <div
+                className={cn(
+                  "flex min-w-0 items-center gap-2.5",
+                  confirmingDelete ? "ml-auto" : "flex-1 sm:ml-auto sm:flex-none",
+                )}
+              >
                 <button
                   type="button"
                   onClick={requestClose}
                   disabled={isBusy}
-                  className="inline-flex h-10 items-center justify-center rounded-xl border border-outline-strong bg-surface px-4 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50"
+                  className="inline-flex h-11 flex-1 items-center justify-center rounded-full border border-outline-strong bg-surface px-5 text-sm font-medium text-on-surface transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:flex-none"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isBusy}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-on-surface px-5 text-sm font-semibold text-surface transition-colors hover:bg-on-surface/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+                  className="inline-flex h-11 flex-[1.6] items-center justify-center gap-2 rounded-full bg-on-surface px-6 text-sm font-semibold text-surface shadow-[0_8px_20px_-10px_rgb(0_0_0/0.55)] transition-[background-color,transform] hover:bg-on-surface/90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60 sm:flex-none"
                 >
                   {isBusy ? (
                     <LoaderCircle
@@ -1200,7 +1498,7 @@ export function EventEditor({
                   {isEdit ? "Save changes" : "Add event"}
                 </button>
               </div>
-            </div>
+            </footer>
           </form>
         </div>
       </div>
@@ -1213,4 +1511,12 @@ export function EventEditor({
     />
     </>
   );
+}
+
+/** "07:00" -> "7:00 AM" in the viewer's locale. */
+function timeLabel(value: string): string | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const date = new Date(2000, 0, 1, Number(match[1]), Number(match[2]));
+  return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
