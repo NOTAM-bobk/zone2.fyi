@@ -41,7 +41,8 @@ export default async function ToolsPage({
       providers.suunto ||
       providers.withings ||
       providers.oura ||
-      providers.whoop,
+      providers.whoop ||
+      providers.concept2,
   );
   const fitbitOnly =
     (providers.fitbit ||
@@ -51,7 +52,8 @@ export default async function ToolsPage({
       providers.suunto ||
       providers.withings ||
       providers.oura ||
-      providers.whoop) &&
+      providers.whoop ||
+      providers.concept2) &&
     !providers.intervals &&
     !providers.garmin;
   const hasTrainingData = Boolean(

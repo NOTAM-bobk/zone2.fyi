@@ -9,6 +9,7 @@ export const WEARABLE_PROVIDER_IDS = [
   "withings",
   "oura",
   "whoop",
+  "concept2",
 ] as const;
 
 export type WearableProviderId = (typeof WEARABLE_PROVIDER_IDS)[number];
@@ -103,6 +104,17 @@ export const WEARABLE_META: Record<WearableProviderId, WearableMeta> = {
     developerUrl: "https://developer.whoop.com",
     liveByDefault: false,
   },
+  concept2: {
+    id: "concept2",
+    name: "Concept2",
+    summary: "Rowing workouts from the Concept2 Logbook",
+    description:
+      "Sign in with Concept2 to pull rowing, SkiErg, and BikeErg workouts from your Concept2 Logbook.",
+    readNote:
+      "Read-only. Rowing, SkiErg, and BikeErg workouts from your Concept2 Logbook. Concept2 does not give sleep or wellness data, so zone2.fyi leaves those empty.",
+    developerUrl: "https://log.concept2.com/developers",
+    liveByDefault: true,
+  },
 };
 
 export const WEARABLE_NAME: Record<WearableProviderId, string> = {
@@ -111,4 +123,5 @@ export const WEARABLE_NAME: Record<WearableProviderId, string> = {
   withings: "Withings",
   oura: "Oura",
   whoop: "WHOOP",
+  concept2: "Concept2",
 };

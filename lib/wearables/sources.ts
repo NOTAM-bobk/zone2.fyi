@@ -1,5 +1,6 @@
 import type { WearableProviderId } from "./catalog";
 import type { WearableHttpContext } from "./http";
+import { checkConcept2, pullConcept2 } from "./providers/concept2";
 import { checkOura, pullOura } from "./providers/oura";
 import { checkPolar, pullPolar } from "./providers/polar";
 import { checkSuunto, pullSuunto } from "./providers/suunto";
@@ -28,6 +29,8 @@ export function pullWearableData(
       return pullOura(context, range);
     case "whoop":
       return pullWhoop(context, range);
+    case "concept2":
+      return pullConcept2(context, range);
   }
 }
 
@@ -47,5 +50,7 @@ export function checkWearableConnection(
       return checkOura(context);
     case "whoop":
       return checkWhoop(context);
+    case "concept2":
+      return checkConcept2(context);
   }
 }

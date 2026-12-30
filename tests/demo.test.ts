@@ -98,6 +98,7 @@ describe("demo session", () => {
       withings: false,
       oura: false,
       whoop: false,
+      concept2: false,
       strava: false,
       garminMcp: false,
 

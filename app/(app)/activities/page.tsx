@@ -35,7 +35,8 @@ export default async function ActivitiesPage({
       providers.suunto ||
       providers.withings ||
       providers.oura ||
-      providers.whoop,
+      providers.whoop ||
+      providers.concept2,
   );
   const rawFrom = firstParam(params.from);
   const rawTo = firstParam(params.to);

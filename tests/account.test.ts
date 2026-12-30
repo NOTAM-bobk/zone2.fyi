@@ -847,6 +847,7 @@ describe("account profile, sync data, and sessions", () => {
       withings: false,
       oura: false,
       whoop: false,
+      concept2: false,
       strava: false,
       garminMcp: false,
 

@@ -30,6 +30,7 @@ export default async function CalendarPage({
     !providers.withings &&
     !providers.oura &&
     !providers.whoop &&
+    !providers.concept2 &&
     !account
   ) {
     return <ConnectRequired title="Calendar" provider="wearable" />;

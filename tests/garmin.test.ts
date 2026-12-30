@@ -553,6 +553,7 @@ describe("Garmin session and validation support", () => {
       withings: false,
       oura: false,
       whoop: false,
+      concept2: false,
       strava: false,
       garminMcp: false,
 
@@ -586,6 +587,7 @@ describe("Garmin session and validation support", () => {
       withings: false,
       oura: false,
       whoop: false,
+      concept2: false,
       strava: false,
       garminMcp: false,
 
@@ -611,6 +613,7 @@ describe("Garmin session and validation support", () => {
       withings: false,
       oura: false,
       whoop: false,
+      concept2: false,
       strava: false,
       garminMcp: false,
 

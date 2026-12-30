@@ -17,7 +17,14 @@ export type WearableReturnTo = "/settings" | "/onboarding";
 const oauthStateSchema = z
   .object({
     v: z.literal(1),
-    provider: z.enum(["polar", "suunto", "withings", "oura", "whoop"]),
+    provider: z.enum([
+      "polar",
+      "suunto",
+      "withings",
+      "oura",
+      "whoop",
+      "concept2",
+    ]),
     state: z.string().regex(/^[A-Za-z0-9_-]{16,200}$/),
     returnTo: z.enum(["/settings", "/onboarding"]),
     iat: z.number().int().nonnegative(),

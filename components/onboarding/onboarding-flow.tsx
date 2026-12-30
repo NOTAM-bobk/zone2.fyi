@@ -19,8 +19,10 @@ import {
   Check,
   ChevronRight,
   CircleHelp,
+  Compass,
   ExternalLink,
   Flag,
+  Flame,
   Footprints,
   Gauge,
   HeartPulse,
@@ -29,6 +31,8 @@ import {
   ListChecks,
   LoaderCircle,
   Mars,
+  Moon,
+  Scale,
   Sprout,
   Trophy,
   Users,
@@ -73,6 +77,14 @@ import type { CorosNotice } from "@/lib/coros/notices";
 import type { FitbitNotice } from "@/lib/fitbit/notices";
 import type { GoogleNotice } from "@/lib/google/notices";
 import type { MascotPose } from "@/lib/mascot";
+import type { WahooNotice } from "@/lib/wahoo/notices";
+import {
+  WEARABLE_META,
+  WEARABLE_NAME,
+  parseWearableProviderId,
+  type WearableProviderId,
+} from "@/lib/wearables/catalog";
+import type { WearableNotice } from "@/lib/wearables/notices";
 import {
   PEER_AGE_BANDS,
   PEER_AGE_BAND_LABELS,
@@ -113,7 +125,18 @@ import {
 import type { UnitSystem } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
-type WearableProvider = "intervals" | "garmin" | "fitbit" | "coros";
+type WearableProvider =
+  | "intervals"
+  | "garmin"
+  | "fitbit"
+  | "coros"
+  | "polar"
+  | "suunto"
+  | "withings"
+  | "oura"
+  | "whoop"
+  | "wahoo"
+  | "concept2";
 
 type StepId =
   | "profile"
@@ -229,6 +252,48 @@ const WEARABLES: readonly {
     name: "COROS",
     summary: "Watch data and workouts",
     icon: Watch,
+  },
+  {
+    id: "polar",
+    name: "Polar",
+    summary: "Exercises, activity, sleep, and weight",
+    icon: HeartPulse,
+  },
+  {
+    id: "suunto",
+    name: "Suunto",
+    summary: "Workouts, activity, and sleep",
+    icon: Compass,
+  },
+  {
+    id: "withings",
+    name: "Withings",
+    summary: "Weight, body fat, sleep, and steps",
+    icon: Scale,
+  },
+  {
+    id: "oura",
+    name: "Oura",
+    summary: "Sleep, HRV, readiness, and activity",
+    icon: Moon,
+  },
+  {
+    id: "whoop",
+    name: "WHOOP",
+    summary: "Recovery, sleep, cycles, and workouts",
+    icon: Flame,
+  },
+  {
+    id: "wahoo",
+    name: "Wahoo",
+    summary: "ELEMNT, KICKR, and workout sync",
+    icon: Bike,
+  },
+  {
+    id: "concept2",
+    name: "Concept2",
+    summary: "Rowing workouts from the Concept2 Logbook",
+    icon: Waves,
   },
 ];
 
@@ -677,11 +742,27 @@ export function OnboardingFlow({
   fitbitNotice = null,
   fitbitNoticeSignupUrl = null,
   corosNotice = null,
+  wearableConfigured = {},
+  wahooConfigured = false,
+  wearableNotices = {},
+  wahooNotice = null,
 }: {
   account: AccountInfo;
   providers: Pick<
     ProviderStatus,
-    "intervals" | "garmin" | "fitbit" | "coros" | "googleTasks" | "googleCalendar"
+    | "intervals"
+    | "garmin"
+    | "fitbit"
+    | "coros"
+    | "polar"
+    | "suunto"
+    | "withings"
+    | "oura"
+    | "whoop"
+    | "wahoo"
+    | "concept2"
+    | "googleTasks"
+    | "googleCalendar"
   >;
   googleConfigured?: boolean;
   fitbitConfigured?: boolean;
@@ -692,6 +773,10 @@ export function OnboardingFlow({
   /** Link to Google Health when the notice explains an unlinked account. */
   fitbitNoticeSignupUrl?: string | null;
   corosNotice?: CorosNotice | null;
+  wearableConfigured?: Partial<Record<WearableProviderId, boolean>>;
+  wahooConfigured?: boolean;
+  wearableNotices?: Partial<Record<WearableProviderId, WearableNotice>>;
+  wahooNotice?: WahooNotice | null;
 }) {
   const { preferences, setPreference } = usePreferences();
   const todayKey = useTodayKey();
@@ -745,10 +830,16 @@ export function OnboardingFlow({
     garmin: providers.garmin || Boolean(connectedNow.garmin),
     fitbit: providers.fitbit,
     coros: providers.coros,
+    polar: providers.polar,
+    suunto: providers.suunto,
+    withings: providers.withings,
+    oura: providers.oura,
+    whoop: providers.whoop,
+    wahoo: providers.wahoo,
+    concept2: providers.concept2,
   };
   const unitSystem = useUnitSystem(connected.intervals);
-  const hasWearable =
-    connected.intervals || connected.garmin || connected.fitbit || connected.coros;
+  const hasWearable = Object.values(connected).some(Boolean);
   const wearables = WEARABLES.filter(
     (wearable) => wearable.id !== "fitbit" || showFitbit,
   );
@@ -785,9 +876,19 @@ export function OnboardingFlow({
     ? "/coach"
     : connected.intervals
       ? "/calendar"
-      : connected.garmin || connected.fitbit || connected.coros
+      : connected.garmin ||
+          connected.fitbit ||
+          connected.coros ||
+          connected.polar ||
+          connected.suunto ||
+          connected.withings ||
+          connected.oura ||
+          connected.whoop ||
+          connected.concept2
         ? "/fitness"
-        : "/calendar";
+        : connected.wahoo
+          ? "/activities"
+          : "/calendar";
 
   const accentLabel = optionLabel(ACCENT_OPTIONS, preferences.accent, "Neutral");
   const themeLabel = optionLabel(THEME_OPTIONS, preferences.theme, "System");
@@ -808,6 +909,13 @@ export function OnboardingFlow({
     ...(connected.garmin ? ["Garmin Connect"] : []),
     ...(connected.fitbit ? ["Fitbit"] : []),
     ...(connected.coros ? ["COROS"] : []),
+    ...(connected.polar ? [WEARABLE_NAME.polar] : []),
+    ...(connected.suunto ? [WEARABLE_NAME.suunto] : []),
+    ...(connected.withings ? [WEARABLE_NAME.withings] : []),
+    ...(connected.oura ? [WEARABLE_NAME.oura] : []),
+    ...(connected.whoop ? [WEARABLE_NAME.whoop] : []),
+    ...(connected.wahoo ? ["Wahoo"] : []),
+    ...(connected.concept2 ? [WEARABLE_NAME.concept2] : []),
   ];
   const wearableSummary =
     listNames(connectedWearableNames) || "Not connected yet";
@@ -1011,6 +1119,18 @@ export function OnboardingFlow({
 
   const activeWearableMeta =
     WEARABLES.find((item) => item.id === activeWearable) ?? WEARABLES[0]!;
+  const activeWearableId = parseWearableProviderId(activeWearable);
+  const activeWearableNotice: WearableNotice | WahooNotice | null =
+    activeWearableId
+      ? (wearableNotices[activeWearableId] ?? null)
+      : activeWearable === "wahoo"
+        ? wahooNotice
+        : null;
+  const activeWearableConfigured = activeWearableId
+    ? (wearableConfigured[activeWearableId] ?? false)
+    : activeWearable === "wahoo"
+      ? wahooConfigured
+      : false;
 
   const cleanedName = cleanDisplayNameInput(nameInput);
   const nameTyped = nameInput.trim().length > 0;
@@ -1832,6 +1952,14 @@ export function OnboardingFlow({
                   aria-label={`${activeWearableMeta.name} connection`}
                   className={cn(formColumnClass, "mt-4")}
                 >
+                  {activeWearableNotice ? (
+                    <InlineAlert
+                      tone={activeWearableNotice.tone}
+                      className="mb-3"
+                    >
+                      <span>{activeWearableNotice.message}</span>
+                    </InlineAlert>
+                  ) : null}
                   {connected[activeWearable] ? (
                     <div className="flex items-center gap-4 rounded-2xl border border-[color-mix(in_oklab,var(--data)_30%,transparent)] bg-data-soft p-4">
                       <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-on-secondary">
@@ -1844,6 +1972,88 @@ export function OnboardingFlow({
                       <p className="text-sm font-semibold text-on-surface">
                         {activeWearableMeta.name} is connected.
                       </p>
+                    </div>
+                  ) : activeWearableId ? (
+                    <div className="rounded-2xl border border-outline bg-surface-muted/40 px-4 pb-5 pt-5 sm:px-5">
+                      <p className="text-sm leading-5 text-muted">
+                        {WEARABLE_META[activeWearableId].description}
+                      </p>
+                      {activeWearableConfigured ? (
+                        <>
+                          {/* OAuth start is a server redirect, so it needs a full page load. */}
+                          <a
+                            href={`/api/wearables/${activeWearableId}/oauth/start?returnTo=/onboarding`}
+                            className={buttonClassName({ className: "mt-4" })}
+                          >
+                            <Link2
+                              aria-hidden="true"
+                              className="size-4"
+                              strokeWidth={1.9}
+                            />
+                            Connect {WEARABLE_NAME[activeWearableId]}
+                            <ArrowRight
+                              aria-hidden="true"
+                              className="size-4"
+                              strokeWidth={1.9}
+                            />
+                          </a>
+                          <p className="mt-3 text-xs leading-relaxed text-muted">
+                            You sign in on {WEARABLE_NAME[activeWearableId]}.
+                            zone2.fyi never sees your{" "}
+                            {WEARABLE_NAME[activeWearableId]} password.{" "}
+                            {WEARABLE_META[activeWearableId].readNote}
+                          </p>
+                        </>
+                      ) : (
+                        <InlineAlert tone="info" className="mt-4">
+                          <span>
+                            {WEARABLE_META[activeWearableId].approvalNote ??
+                              `${WEARABLE_NAME[activeWearableId]} is coming soon. Connections are not switched on yet.`}
+                          </span>
+                        </InlineAlert>
+                      )}
+                    </div>
+                  ) : activeWearable === "wahoo" ? (
+                    <div className="rounded-2xl border border-outline bg-surface-muted/40 px-4 pb-5 pt-5 sm:px-5">
+                      <p className="text-sm leading-5 text-muted">
+                        Sign in with Wahoo to import workouts and send workouts
+                        from the workout builder to ELEMNT computers and KICKR
+                        trainers.
+                      </p>
+                      {wahooConfigured ? (
+                        <>
+                          {/* OAuth start is a server redirect, so it needs a full page load. */}
+                          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                          <a
+                            href="/api/wahoo/oauth/start?returnTo=/onboarding"
+                            className={buttonClassName({ className: "mt-4" })}
+                          >
+                            <Link2
+                              aria-hidden="true"
+                              className="size-4"
+                              strokeWidth={1.9}
+                            />
+                            Connect Wahoo
+                            <ArrowRight
+                              aria-hidden="true"
+                              className="size-4"
+                              strokeWidth={1.9}
+                            />
+                          </a>
+                          <p className="mt-3 text-xs leading-relaxed text-muted">
+                            You sign in on Wahoo. zone2.fyi never sees your Wahoo
+                            password. Workouts map to the activity log, and the
+                            builder can send workouts to your ELEMNT or KICKR.
+                          </p>
+                        </>
+                      ) : (
+                        <InlineAlert tone="info" className="mt-4">
+                          <span>
+                            Wahoo is coming soon. Connections are not switched on
+                            yet.
+                          </span>
+                        </InlineAlert>
+                      )}
                     </div>
                   ) : activeWearable === "coros" ? (
                     <div className="rounded-2xl border border-outline bg-surface-muted/40 px-4 pb-5 pt-5 sm:px-5">
@@ -1896,14 +2106,15 @@ export function OnboardingFlow({
                         />
                       </a>
                     </div>
-                  ) : (
+                  ) : activeWearable === "intervals" ||
+                    activeWearable === "garmin" ? (
                     <div className="rounded-2xl border border-outline bg-surface-muted/40 px-4 pb-5 pt-1 sm:px-5">
                       <AddConnectionForm
                         provider={activeWearable}
                         onConnected={handleConnected}
                       />
                     </div>
-                  )}
+                  ) : null}
                 </div>
               </>
             ) : null}

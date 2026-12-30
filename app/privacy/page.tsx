@@ -537,9 +537,18 @@ export default function PrivacyPage() {
           calendar. Todoist tasks are read-only in zone2.fyi. Your token is
           stored in your encrypted session cookie and, by default, your
           account connection store; removing the connection deletes the
-          stored token. WHOOP and Apple Health are shown as coming soon. They
-          are not connected yet, and this page will describe each one before
-          it launches.
+          stored token. If you connect Polar, Suunto, Withings, Oura, WHOOP, or
+          Concept2, sign-in happens on the provider&apos;s pages and zone2.fyi
+          never sees your password. zone2.fyi reads workouts and, where the
+          provider gives it, wellness data such as sleep, HRV, resting heart
+          rate, steps, weight, body fat, readiness, and body temperature trend,
+          and stores the synced summaries in your zone2 account. Concept2 gives
+          workouts only, and WHOOP gives no body weight. Tokens are stored in
+          your encrypted session cookie and, by default, your account
+          connection store, and refresh automatically. Removing a wearable
+          deletes its tokens and synced workouts and wellness days. Apple
+          Health is not connected yet and will be described here before it
+          launches.
         </p>
       </LegalSection>
 

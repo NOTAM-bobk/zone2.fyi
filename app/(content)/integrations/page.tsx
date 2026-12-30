@@ -21,7 +21,7 @@ export default function IntegrationsPage() {
       label="Integrations"
       eyebrow="Integrations"
       title="Bring your training data together."
-      lede="Garmin Connect, intervals.icu, Strava automations, and activity upload work today. COROS, WHOOP, and Apple Health are on the way."
+      lede="Garmin Connect, intervals.icu, Strava automations, Fitbit (Google Health), COROS, Wahoo, Polar, Suunto, Withings, Oura, WHOOP, Concept2, and activity upload. Apple Health is on the way."
       metaTitle={title}
       metaDescription={description}
       groups={[

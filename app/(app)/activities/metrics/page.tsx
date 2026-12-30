@@ -22,7 +22,8 @@ export default async function ActivityMetricsPage() {
         providers.suunto ||
         providers.withings ||
         providers.oura ||
-        providers.whoop
+        providers.whoop ||
+        providers.concept2
       }
     />
   );

@@ -442,6 +442,7 @@ export async function DELETE(request: NextRequest) {
     !providers.withings &&
     !providers.oura &&
     !providers.whoop &&
+    !providers.concept2 &&
     !providers.strava &&
     !providers.todoist &&
     !providers.googleTasks &&

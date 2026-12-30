@@ -16,7 +16,8 @@ export default async function FitnessPage() {
       providers.suunto ||
       providers.withings ||
       providers.oura ||
-      providers.whoop,
+      providers.whoop ||
+      providers.concept2,
   );
   const hasTrainingData = Boolean(
     session.demo ||

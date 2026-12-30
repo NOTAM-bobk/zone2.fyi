@@ -38,6 +38,7 @@ import {
   Server,
   Sparkles,
   Watch,
+  Waves,
   type LucideIcon,
 } from "lucide-react";
 import { SettingsAccountSection } from "@/components/account/settings-account-section";
@@ -209,6 +210,13 @@ const CONNECTIONS: readonly ConnectionMeta[] = [
     iconClass: "bg-primary-container text-on-primary-container",
   },
   {
+    id: "concept2",
+    name: "Concept2",
+    summary: "Rowing workouts from the Concept2 Logbook",
+    icon: Waves,
+    iconClass: "bg-data-soft text-data",
+  },
+  {
     id: "strava",
     name: "Strava",
     summary: "Rename, describe, and tag activities",
@@ -268,6 +276,7 @@ const CONNECTION_GROUPS: readonly ConnectionGroup[] = [
       "withings",
       "oura",
       "whoop",
+      "concept2",
       "strava",
     ],
   },
@@ -357,7 +366,7 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavEntry[] }[] = [
         label: "Connections",
         icon: Link2,
         keywords:
-          "intervals.icu garmin connect fitbit coros wahoo elemnt kickr polar suunto withings oura whoop strava mcp todoist google tasks calendar ai coach key token upload add activity sources wearable storage sleep hrv recovery",
+          "intervals.icu garmin connect fitbit coros wahoo elemnt kickr polar suunto withings oura whoop concept2 rowing erg strava mcp todoist google tasks calendar ai coach key token upload add activity sources wearable storage sleep hrv recovery",
       },
       {
         id: "api",

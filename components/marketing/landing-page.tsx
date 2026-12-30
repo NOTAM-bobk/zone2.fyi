@@ -139,7 +139,7 @@ const FAQS = [
   },
   {
     q: "Which devices and apps does zone2.fyi sync with?",
-    a: "Garmin Connect is the default connection. It brings your activities and recovery, including sleep, HRV, resting heart rate, body battery and stress. You can also connect intervals.icu for calendar, activities, fitness and chats, and Strava for automation rules. FIT, TCX, GPX and ZIP uploads, and manual sessions, work too.",
+    a: "Garmin Connect is the default connection. It brings your activities and recovery, including sleep, HRV, resting heart rate, body battery and stress. You can also connect intervals.icu for calendar, activities, fitness and chats; Strava for automation rules; Fitbit through Google Health; COROS; Wahoo; Polar; Suunto; Withings; Oura; WHOOP; and the Concept2 Logbook for rowing workouts. FIT, TCX, GPX and ZIP uploads, and manual sessions, work too.",
   },
   {
     q: "Is zone2.fyi free?",
@@ -161,7 +161,7 @@ const FAQS = [
 
 const CTA_INCLUDES = [
   "The full intervals.icu replacement",
-  "Garmin Connect first; intervals.icu and Strava optional",
+  "Garmin Connect first; intervals.icu, Strava, Polar, Suunto, Withings, Oura, WHOOP, Wahoo, Concept2 and more optional",
   "AI Coach and Athlete Brain built in",
 ] as const;
 
@@ -548,9 +548,10 @@ export function LandingPage() {
             </ul>
 
             <p className="feature-foot" data-reveal>
-              Start with Garmin Connect. Add intervals.icu and Strava if you use them. FIT, TCX,
-              GPX, ZIP and manual sessions work too. Your history stays with your providers and
-              loads when you need it.
+              Start with Garmin Connect. Add intervals.icu and Strava if you use them. Fitbit
+              through Google Health, COROS, Wahoo, Polar, Suunto, Withings, Oura, WHOOP, and the
+              Concept2 Logbook connect directly too. FIT, TCX, GPX, ZIP and manual sessions work
+              too. Your history stays with your providers and loads when you need it.
             </p>
           </div>
         </section>
@@ -809,7 +810,8 @@ export function LandingPage() {
             <p>&copy; 2026 zone2.fyi · train@zone2.fyi</p>
             <p>
               Independent app. Not affiliated with intervals.icu, TrainingPeaks, Strava, Garmin,
-              COROS, Fitbit, Google, Polar, Suunto, WHOOP or Final Surge.
+              COROS, Fitbit, Google, Polar, Suunto, Withings, Oura, WHOOP, Wahoo, Concept2 or
+              Final Surge.
             </p>
           </div>
         </div>

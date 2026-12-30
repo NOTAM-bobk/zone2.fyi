@@ -93,6 +93,7 @@ export type SettingsSearchParams = {
   withings?: string | string[];
   oura?: string | string[];
   whoop?: string | string[];
+  concept2?: string | string[];
   welcome?: string | string[];
 };
 
@@ -126,6 +127,7 @@ export async function loadSettingsPanelProps(
       providers.withings ||
       providers.oura ||
       providers.whoop ||
+      providers.concept2 ||
       session.aiApiKey,
   );
   const fitbitNotice = buildFitbitNotice(params);

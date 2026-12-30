@@ -6,11 +6,18 @@ import type { WearableProviderId } from "./catalog";
  * Client IDs and secrets are read from server environment variables only:
  * POLAR_CLIENT_ID / POLAR_CLIENT_SECRET, SUUNTO_CLIENT_ID / SUUNTO_CLIENT_SECRET,
  * WITHINGS_CLIENT_ID / WITHINGS_CLIENT_SECRET, OURA_CLIENT_ID / OURA_CLIENT_SECRET,
- * and WHOOP_CLIENT_ID / WHOOP_CLIENT_SECRET (also needs WHOOP_ENABLED=1
- * because WHOOP apps need approval before live use).
+ * WHOOP_CLIENT_ID / WHOOP_CLIENT_SECRET (also needs WHOOP_ENABLED=1
+ * because WHOOP apps need approval before live use), and
+ * CONCEPT2_CLIENT_ID / CONCEPT2_CLIENT_SECRET.
  */
 
-type EnvPrefix = "POLAR" | "SUUNTO" | "WITHINGS" | "OURA" | "WHOOP";
+type EnvPrefix =
+  | "POLAR"
+  | "SUUNTO"
+  | "WITHINGS"
+  | "OURA"
+  | "WHOOP"
+  | "CONCEPT2";
 
 type ProviderDefinition = {
   id: WearableProviderId;
@@ -101,6 +108,17 @@ export const WEARABLE_DEFINITIONS: Record<
     tokenAuth: "body",
     defaultExpiresInSeconds: 3_600,
     requiresApprovalFlag: true,
+  },
+  concept2: {
+    id: "concept2",
+    name: "Concept2",
+    envPrefix: "CONCEPT2",
+    authorizeUrl: "https://log.concept2.com/oauth/authorize",
+    tokenUrl: "https://log.concept2.com/oauth/access_token",
+    apiBase: "https://log.concept2.com/api",
+    scopes: ["user:read", "results:read"],
+    tokenAuth: "body",
+    defaultExpiresInSeconds: 3_600,
   },
 };
 

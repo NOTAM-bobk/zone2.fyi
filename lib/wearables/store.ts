@@ -83,7 +83,7 @@ export type WearableSyncState = {
   skippedDuplicates: number;
 };
 
-const PROVIDER_PATTERN = /^(polar|suunto|withings|oura|whoop)$/;
+const PROVIDER_PATTERN = /^(polar|suunto|withings|oura|whoop|concept2)$/;
 
 function providerOf(value: unknown): WearableProviderId | null {
   return typeof value === "string" && PROVIDER_PATTERN.test(value)
@@ -110,6 +110,7 @@ const WELLNESS_PRIORITY: Record<WearableProviderId, number> = {
   polar: 2,
   suunto: 3,
   withings: 4,
+  concept2: 5,
 };
 
 function rowToActivity(row: Row): StoredWearableActivity | null {

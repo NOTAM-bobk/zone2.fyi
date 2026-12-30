@@ -80,6 +80,7 @@ const wearablesSchema = z
     withings: wearableConnectionSchema.optional(),
     oura: wearableConnectionSchema.optional(),
     whoop: wearableConnectionSchema.optional(),
+    concept2: wearableConnectionSchema.optional(),
   })
   .strict();
 
@@ -468,7 +469,7 @@ export type SessionInput = {
   wahooExpiresAt?: number;
   wahooConnectedAt?: number;
   wahooUserId?: string;
-  /** Polar, Suunto, Withings, Oura, and WHOOP connections. */
+  /** Polar, Suunto, Withings, Oura, WHOOP, and Concept2 connections. */
   wearables?: WearableConnections;
   /** Demo sessions need no credentials and are read-only. */
   demo?: true;

@@ -83,6 +83,7 @@ const wearableConnectionsKeysSchema = z
     withings: wearableConnectionKeysSchema.optional(),
     oura: wearableConnectionKeysSchema.optional(),
     whoop: wearableConnectionKeysSchema.optional(),
+    concept2: wearableConnectionKeysSchema.optional(),
   })
   .strict();
 

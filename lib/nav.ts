@@ -141,9 +141,10 @@ export function getNavUnavailableReason(
         providers.suunto ||
         providers.withings ||
         providers.oura ||
-        providers.whoop
+        providers.whoop ||
+        providers.concept2
         ? null
-        : "Unavailable until intervals.icu, Garmin, Fitbit, COROS, Wahoo, Polar, Suunto, Withings, Oura, or WHOOP is connected.";
+        : "Unavailable until intervals.icu, Garmin, Fitbit, COROS, Wahoo, Polar, Suunto, Withings, Oura, WHOOP, or Concept2 is connected.";
     case "fitness":
     case "fatigue":
       // Accounts without a wearable can use Fitness & wellness from their
@@ -158,9 +159,10 @@ export function getNavUnavailableReason(
         providers.withings ||
         providers.oura ||
         providers.whoop ||
+        providers.concept2 ||
         hasAccount
         ? null
-        : "Unavailable until intervals.icu, Garmin, Fitbit, COROS, Wahoo, Polar, Suunto, Withings, Oura, or WHOOP is connected.";
+        : "Unavailable until intervals.icu, Garmin, Fitbit, COROS, Wahoo, Polar, Suunto, Withings, Oura, WHOOP, or Concept2 is connected.";
     case "weather":
     case "tools":
       // Calculators and curves from uploaded activity files work with no

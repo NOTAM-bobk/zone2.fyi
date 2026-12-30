@@ -13,7 +13,11 @@ export const ROTATING_BRANDS = [
   "Strava",
   "Polar",
   "Suunto",
+  "Withings",
+  "Oura",
   "WHOOP",
+  "Wahoo",
+  "Concept2",
 ] as const;
 
 /** How long the resting word stays before the next cycle, in ms. */

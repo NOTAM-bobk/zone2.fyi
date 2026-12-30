@@ -193,6 +193,7 @@ export const removeConnectionSchema = z.object({
     "withings",
     "oura",
     "whoop",
+    "concept2",
     "strava",
     "garminMcp",
     "todoist",

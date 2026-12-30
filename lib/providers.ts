@@ -12,6 +12,7 @@ export type ProviderId =
   | "withings"
   | "oura"
   | "whoop"
+  | "concept2"
   | "strava"
   | "garminMcp"
   | "todoist"
@@ -53,7 +54,7 @@ type SessionProviders = {
   wahooUserId?: string;
   wearables?: Partial<
     Record<
-      "polar" | "suunto" | "withings" | "oura" | "whoop",
+      "polar" | "suunto" | "withings" | "oura" | "whoop" | "concept2",
       {
         accessToken?: string;
         refreshToken?: string;
@@ -68,7 +69,13 @@ type SessionProviders = {
 
 function hasWearable(
   session: SessionProviders | null | undefined,
-  provider: "polar" | "suunto" | "withings" | "oura" | "whoop",
+  provider:
+    | "polar"
+    | "suunto"
+    | "withings"
+    | "oura"
+    | "whoop"
+    | "concept2",
 ): boolean {
   const entry = session?.wearables?.[provider];
   return Boolean(
@@ -118,6 +125,7 @@ export function providersFromSession(
     withings: !demo && hasWearable(session, "withings"),
     oura: !demo && hasWearable(session, "oura"),
     whoop: !demo && hasWearable(session, "whoop"),
+    concept2: !demo && hasWearable(session, "concept2"),
     strava:
       !demo &&
       Boolean(
@@ -160,7 +168,8 @@ export function sessionHomePath(
     providers.suunto ||
     providers.withings ||
     providers.oura ||
-    providers.whoop
+    providers.whoop ||
+    providers.concept2
   ) {
     return "/fitness";
   }

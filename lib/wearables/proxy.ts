@@ -1,6 +1,6 @@
 /**
  * Wearable-backed answers for the intervals.icu proxy routes. When a session
- * has Polar, Suunto, Withings, Oura, or WHOOP but no intervals.icu, Garmin,
+ * has Polar, Suunto, Withings, Oura, WHOOP, or Concept2 but no intervals.icu, Garmin,
  * Fitbit, COROS, or Wahoo, the Calendar, Activities, Activity detail, and
  * Fitness & wellness pages read the same allowlisted shapes from the workouts
  * and wellness days stored by the sync job.

@@ -64,6 +64,7 @@ type AddableProviderId = Exclude<
   | "withings"
   | "oura"
   | "whoop"
+  | "concept2"
   | "googleTasks"
   | "googleCalendar"
 >;
