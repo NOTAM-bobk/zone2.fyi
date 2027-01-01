@@ -19,7 +19,7 @@ const GOOGLE_TAG_SOURCES =
   "https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com";
 const DATASITE_SOURCE = "https://app.datasite.sh";
 const TRUSTPILOT_SOURCE = "https://widget.trustpilot.com";
-const FOOTER_BADGE_SOURCES = "https://twelve.tools https://cdn.openhunts.com";
+const FOOTER_BADGE_SOURCES = "https://twelve.tools https://cdn.openhunts.com https://launchbuck.com";
 
 export function buildCsp(nonce: string, options: CspOptions): string {
   const styleSource = options.isDev

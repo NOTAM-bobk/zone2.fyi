@@ -804,7 +804,21 @@ export function LandingPage() {
             </nav>
           </div>
 
-          <FooterBadges />
+          <FooterBadges>
+            <a
+              href="https://launchbuck.com/p/zone2-fyi"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="https://launchbuck.com/badges/card-neutral.png"
+                alt="zone2.fyi — Featured on LaunchBuck"
+                width={190}
+                height={58}
+              />
+            </a>
+          </FooterBadges>
 
           <div className="footer-bottom">
             <p>&copy; 2026 zone2.fyi · train@zone2.fyi</p>

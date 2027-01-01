@@ -41,7 +41,7 @@ describe("buildCsp", () => {
       .split("; ")
       .find((directive) => directive.startsWith("img-src "));
     expect(imgSrc).toBe(
-      "img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://twelve.tools https://cdn.openhunts.com",
+      "img-src 'self' blob: data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://www.googletagmanager.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://twelve.tools https://cdn.openhunts.com https://launchbuck.com",
     );
     expect(csp).not.toContain("img-src *");
     expect(csp).not.toContain("https:;");
