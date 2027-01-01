@@ -818,6 +818,17 @@ export function LandingPage() {
                 height={58}
               />
             </a>
+            <a href="https://peerpush.com/p/zone2fyi" target="_blank" rel="noopener">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="https://peerpush.com/p/zone2fyi/badge.png"
+                alt="zone2.fyi on PeerPush"
+                width={230}
+                height={65}
+                loading="lazy"
+                style={{ width: 230, height: "auto" }}
+              />
+            </a>
           </FooterBadges>
 
           <div className="footer-bottom">
